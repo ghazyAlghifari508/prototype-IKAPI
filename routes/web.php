@@ -54,11 +54,11 @@ Route::get('/buku/{book:slug}/cuplikan', function (string $book) {
 */
 Route::controller(AuthDemoController::class)->group(function () {
     Route::middleware('guest')->get('/masuk', 'login')->name('login');
-    Route::get('/daftar', 'register')->name('register');
-    Route::get('/lupa-kata-sandi', 'forgotPassword')->name('password.request');
+    Route::middleware('guest')->get('/daftar', 'register')->name('register');
+    Route::middleware('guest')->get('/lupa-kata-sandi', 'forgotPassword')->name('password.request');
     Route::get('/verifikasi-email', 'verifyEmail')->name('verification.notice');
-    Route::get('/onboarding', 'onboarding')->name('onboarding');
-    Route::get('/status-pendaftaran-penerbit', 'publisherStatus')->name('publisher.status');
+    Route::middleware('auth')->get('/onboarding', 'onboarding')->name('onboarding');
+    Route::middleware('auth')->get('/status-pendaftaran-penerbit', 'publisherStatus')->name('publisher.status');
 });
 
 Route::post('/masuk', [LoginController::class, 'store'])
@@ -73,16 +73,22 @@ Route::post('/keluar', [LoginController::class, 'destroy'])
 | P06 groups B-E - account, checkout simulation, library/reader, agenda and help. Named routes are the ones the
 | buyer header, account sidebar and Navigation.php already point at; the prototype's own pages link to each other.
 */
-Route::controller(BuyerPagesController::class)->group(function () {
+Route::controller(BuyerPagesController::class)->middleware(['auth', 'active'])->group(function () {
     Route::get('/akun/profil', 'profile')->name('profile.show');
     Route::get('/akun/pengaturan', 'settings')->name('profile.settings');
-    Route::get('/akun/bantuan', 'help')->name('help');
-    Route::get('/akun/bantuan/chatbot', 'chatbot')->name('help.chatbot');
     Route::get('/keranjang', 'cart')->name('cart');
     Route::get('/akun/pesanan', 'orders')->name('orders');
     Route::get('/akun/perpustakaan', 'library')->name('library');
     Route::get('/akun/perpustakaan/{book}/baca', 'reader')->name('reader');
     Route::get('/akun/ulasan', 'reviews')->name('reviews');
+});
+
+Route::controller(BuyerPagesController::class)->middleware('auth')->group(function () {
+    Route::get('/akun/bantuan', 'help')->name('help');
+    Route::get('/akun/bantuan/chatbot', 'chatbot')->name('help.chatbot');
+});
+
+Route::controller(BuyerPagesController::class)->group(function () {
     Route::get('/agenda', 'agenda')->name('agenda');
     Route::get('/agenda/{event}', 'agendaShow')->name('agenda.show');
 });
@@ -104,15 +110,20 @@ Route::prefix('komunitas')->name('community')->group(function () {
 | kept, no second form is introduced. All screens are frontend-only (fixtures + browser state, no payout backend).
 */
 Route::prefix('penerbit')->name('publisher.')->group(function () {
-    Route::get('/', [PublisherController::class, 'dashboard'])->name('dashboard');
-    Route::get('/buku', [PublisherController::class, 'books'])->name('books');
-    Route::get('/pesanan', [PublisherController::class, 'orders'])->name('orders');
-    Route::get('/keuangan', [PublisherController::class, 'finance'])->name('payouts');
-    Route::get('/ulasan', [PublisherController::class, 'reviews'])->name('reviews');
-    Route::get('/pengaturan', [PublisherController::class, 'settings'])->name('settings');
-    Route::get('/invoice/{order?}', [PublisherController::class, 'invoice'])->name('invoice');
-    Route::get('/masuk', [PublisherController::class, 'loginAlias'])->name('login');
-    Route::get('/daftar', [PublisherController::class, 'registerAlias'])->name('register');
+    Route::middleware(['auth', 'role:publisher', 'publisher.approved'])->group(function () {
+        Route::get('/', [PublisherController::class, 'dashboard'])->name('dashboard');
+        Route::get('/buku', [PublisherController::class, 'books'])->name('books');
+        Route::get('/pesanan', [PublisherController::class, 'orders'])->name('orders');
+        Route::get('/keuangan', [PublisherController::class, 'finance'])->name('payouts');
+        Route::get('/ulasan', [PublisherController::class, 'reviews'])->name('reviews');
+        Route::get('/pengaturan', [PublisherController::class, 'settings'])->name('settings');
+        Route::get('/invoice/{order?}', [PublisherController::class, 'invoice'])->name('invoice');
+    });
+
+    Route::middleware('guest')->group(function () {
+        Route::get('/masuk', [PublisherController::class, 'loginAlias'])->name('login');
+        Route::get('/daftar', [PublisherController::class, 'registerAlias'])->name('register');
+    });
 });
 
 /*
@@ -120,14 +131,17 @@ Route::prefix('penerbit')->name('publisher.')->group(function () {
 | the moderation screens read the same browser demo state the buyer community pages write (P07).
 */
 Route::prefix('admin')->name('admin.')->group(function () {
-    Route::get('/', [AdminController::class, 'dashboard'])->name('dashboard');
-    Route::get('/pengguna', [AdminController::class, 'users'])->name('users');
-    Route::get('/katalog', [AdminController::class, 'catalog'])->name('catalog');
-    Route::get('/moderasi-ulasan', [AdminController::class, 'reviewModeration'])->name('review-moderation');
-    Route::get('/monitoring', [AdminController::class, 'monitoring'])->name('monitoring');
-    Route::get('/pencairan', [AdminController::class, 'payouts'])->name('payouts');
-    Route::get('/komunitas', [AdminController::class, 'communities'])->name('communities');
-    Route::get('/moderasi-diskusi', [AdminController::class, 'discussionModeration'])->name('discussion-moderation');
+    Route::middleware(['auth', 'role:admin'])->group(function () {
+        Route::get('/', [AdminController::class, 'dashboard'])->name('dashboard');
+        Route::get('/pengguna', [AdminController::class, 'users'])->name('users');
+        Route::get('/katalog', [AdminController::class, 'catalog'])->name('catalog');
+        Route::get('/moderasi-ulasan', [AdminController::class, 'reviewModeration'])->name('review-moderation');
+        Route::get('/monitoring', [AdminController::class, 'monitoring'])->name('monitoring');
+        Route::get('/pencairan', [AdminController::class, 'payouts'])->name('payouts');
+        Route::get('/komunitas', [AdminController::class, 'communities'])->name('communities');
+        Route::get('/moderasi-diskusi', [AdminController::class, 'discussionModeration'])->name('discussion-moderation');
+    });
+
     Route::middleware('guest')->get('/masuk', [AdminController::class, 'login'])->name('login');
 });
 
