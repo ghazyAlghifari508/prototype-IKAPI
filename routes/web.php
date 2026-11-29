@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\AuthDemoController;
 use App\Http\Controllers\BuyerPagesController;
 use App\Http\Controllers\CommunityController;
@@ -47,17 +48,26 @@ Route::get('/buku/{book:slug}/cuplikan', function (string $book) {
 })->name('books.preview');
 
 /*
-| P06 group A - simulated auth screens. Routes are named for the buyer header/menu registry (Navigation.php)
-| and never touch Laravel Auth: the prototype validates in the browser and stores an explicit demo session.
+| P06 group A - authentication screens. GET pages keep the Blade prototype;
+| POST /masuk is the shared Laravel credential/session endpoint used by the
+| buyer, publisher and administrator forms, and POST /keluar ends the session.
 */
 Route::controller(AuthDemoController::class)->group(function () {
-    Route::get('/masuk', 'login')->name('login');
+    Route::middleware('guest')->get('/masuk', 'login')->name('login');
     Route::get('/daftar', 'register')->name('register');
     Route::get('/lupa-kata-sandi', 'forgotPassword')->name('password.request');
     Route::get('/verifikasi-email', 'verifyEmail')->name('verification.notice');
     Route::get('/onboarding', 'onboarding')->name('onboarding');
     Route::get('/status-pendaftaran-penerbit', 'publisherStatus')->name('publisher.status');
 });
+
+Route::post('/masuk', [LoginController::class, 'store'])
+    ->middleware(['guest', 'throttle:login'])
+    ->name('login.store');
+
+Route::post('/keluar', [LoginController::class, 'destroy'])
+    ->middleware('auth')
+    ->name('logout');
 
 /*
 | P06 groups B-E - account, checkout simulation, library/reader, agenda and help. Named routes are the ones the
@@ -118,7 +128,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('/pencairan', [AdminController::class, 'payouts'])->name('payouts');
     Route::get('/komunitas', [AdminController::class, 'communities'])->name('communities');
     Route::get('/moderasi-diskusi', [AdminController::class, 'discussionModeration'])->name('discussion-moderation');
-    Route::get('/masuk', [AdminController::class, 'login'])->name('login');
+    Route::middleware('guest')->get('/masuk', [AdminController::class, 'login'])->name('login');
 });
 
 /*
