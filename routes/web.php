@@ -18,6 +18,7 @@ require __DIR__.'/web/catalog.php';
 require __DIR__.'/web/auth.php';
 require __DIR__.'/web/account.php';
 require __DIR__.'/web/cart.php';
+require __DIR__.'/web/checkout-payment.php';
 require __DIR__.'/web/orders.php';
 require __DIR__.'/web/library.php';
 require __DIR__.'/web/reader.php';

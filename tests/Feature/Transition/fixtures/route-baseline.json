@@ -478,5 +478,27 @@
             "guest",
             "throttle:login"
         ]
+    },
+    {
+        "method": "POST",
+        "uri": "keranjang/checkout/preview",
+        "name": "checkout.preview",
+        "middleware": [
+            "web",
+            "auth",
+            "active",
+            "role:buyer"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "keranjang/checkout",
+        "name": "checkout.store",
+        "middleware": [
+            "web",
+            "auth",
+            "active",
+            "role:buyer"
+        ]
     }
 ]
