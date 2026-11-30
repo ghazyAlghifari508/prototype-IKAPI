@@ -17,6 +17,7 @@
 @php
     $items = \App\Support\Navigation::items($persona);
     $href = static fn (?string $name): string => $name !== null && \Illuminate\Support\Facades\Route::has($name) ? route($name) : '#';
+    $logoutReady = auth()->check() && \Illuminate\Support\Facades\Route::has('logout');
 @endphp
 
 <!-- SIDEBAR -->
@@ -49,9 +50,20 @@
         <span class="block truncate text-[11px] text-muted">{{ $account['subtitle'] }}</span>
       </span>
     </a>
-    <a href="{{ $href($logoutHref) }}" aria-label="Keluar" title="Keluar"
-      class="focus-ring grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[#B42318] transition-colors hover:bg-[#FEF3F2]">
-      <span class="material-symbols-outlined text-[20px]">logout</span>
-    </a>
+    @if ($logoutReady)
+      {{-- Real B6 logout (POST /keluar, CSRF). Same icon, size and hover treatment as the legacy link. --}}
+      <form method="POST" action="{{ route('logout') }}" class="shrink-0">
+        @csrf
+        <button type="submit" aria-label="Keluar" title="Keluar"
+          class="focus-ring grid h-10 w-10 place-items-center rounded-xl text-[#B42318] transition-colors hover:bg-[#FEF3F2]">
+          <span class="material-symbols-outlined text-[20px]">logout</span>
+        </button>
+      </form>
+    @else
+      <a href="{{ $href($logoutHref) }}" aria-label="Keluar" title="Keluar"
+        class="focus-ring grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[#B42318] transition-colors hover:bg-[#FEF3F2]">
+        <span class="material-symbols-outlined text-[20px]">logout</span>
+      </a>
+    @endif
   </div>
 </aside>
