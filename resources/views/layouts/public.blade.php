@@ -26,15 +26,22 @@
 
   @hasSection('no_header')
   @else
+  @php($viewer = \App\Support\Presentation\ViewerIdentity::current())
   @include('partials.public.header', [
       'z' => trim($__env->yieldContent('header_z', 'z-50')),
       'container' => trim($__env->yieldContent('header_container', 'wide')),
-      'account' => trim($__env->yieldContent('account', 'guest')),
+      // A page may force 'guest'/'member' (proof/demo screens). Otherwise the real B6 session decides.
+      'account' => trim($__env->yieldContent('account')) ?: ($viewer['authenticated'] ? 'member' : 'guest'),
+      'accountName' => $viewer['name'] !== '' ? $viewer['name'] : null,
+      'accountInitials' => $viewer['initials'] !== '' ? $viewer['initials'] : null,
+      'accountEmail' => $viewer['email'] !== '' ? $viewer['email'] : null,
       'cartCount' => $__env->yieldContent('cart_count') === '' ? null : (int) trim($__env->yieldContent('cart_count')),
       'cartActive' => trim($__env->yieldContent('cart_active')) === '1',
       'currentRoute' => trim($__env->yieldContent('current_route')) ?: null,
       'searchPlaceholder' => trim($__env->yieldContent('search_placeholder', 'Cari judul, penulis, atau topik buku...')),
-      'identityIds' => trim($__env->yieldContent('identity_ids')) === '1',
+      // When the real identity is present the legacy demo sync ids are omitted on purpose, so a
+      // localStorage demo profile can never overwrite the authenticated name/email in the header.
+      'identityIds' => trim($__env->yieldContent('identity_ids')) === '1' && ! $viewer['authenticated'],
       'cartBadgeEmpty' => trim($__env->yieldContent('cart_badge_empty')) === '1',
       'accountPill' => trim($__env->yieldContent('account_pill', '1')) === '1',
       'navActiveSm' => trim($__env->yieldContent('nav_active_sm', '1')) === '1',
@@ -58,8 +65,12 @@
   {{-- Floating chatbot: the prototype loads chatbot-widget.js on beranda, katalog, agenda, detail agenda,
        komunitas and the chatbot page only. Pages opt in with @section('chatbot', '1'). --}}
   @hasSection('chatbot')
-    @vite('resources/js/ikapi/buyer/chatbot-widget.js')
+    @if (\App\Support\Frontend\DemoPreview::enabled())
+      @vite('resources/js/ikapi/buyer/chatbot-widget.js')
+    @endif
   @endif
+
+  @include('components.ikapi.session-context')
 
   @stack('scripts')
 </body>

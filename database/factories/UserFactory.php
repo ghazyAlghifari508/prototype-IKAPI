@@ -2,6 +2,8 @@
 
 namespace Database\Factories;
 
+use App\Enums\AccountStatus;
+use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -30,6 +32,8 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
+            'role' => UserRole::Buyer,
+            'status' => AccountStatus::Active,
         ];
     }
 
@@ -41,5 +45,30 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'email_verified_at' => null,
         ]);
+    }
+
+    public function buyer(): static
+    {
+        return $this->state(fn () => ['role' => UserRole::Buyer]);
+    }
+
+    public function publisher(): static
+    {
+        return $this->state(fn () => ['role' => UserRole::Publisher]);
+    }
+
+    public function admin(): static
+    {
+        return $this->state(fn () => ['role' => UserRole::Admin]);
+    }
+
+    public function inactive(): static
+    {
+        return $this->state(fn () => ['status' => AccountStatus::Inactive]);
+    }
+
+    public function suspended(): static
+    {
+        return $this->state(fn () => ['status' => AccountStatus::Suspended]);
     }
 }

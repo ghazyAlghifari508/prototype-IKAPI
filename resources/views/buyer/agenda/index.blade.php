@@ -58,8 +58,6 @@
 
 @section('header_z', 'z-40')
 
-@section('account', 'guest')
-
 @section('current_route', 'agenda')
 
 @section('cart_count', '2')

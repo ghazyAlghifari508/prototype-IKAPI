@@ -45,7 +45,8 @@
         : 'h-11 w-full rounded-xl border border-border-subtle bg-surface-neutral text-[14px] text-ink-body outline-none transition-all placeholder:text-ink-muted focus:border-primary focus:bg-white focus:ring-2 focus:ring-[#673de633]';
     $padding = $icon ? 'pl-10 pr-4' : 'px-4';
     $iconClass = $tone === 'portal' ? 'text-muted' : 'text-ink-muted';
-    $errorClass = $tone === 'portal' ? 'mt-1 hidden text-[12px] text-[#B42318]' : 'mt-1 hidden text-[12px] text-red-600';
+    // The line stays hidden until a server/validation message exists (same visual as the prototype).
+    $errorClass = ($tone === 'portal' ? 'mt-1 text-[12px] text-[#B42318]' : 'mt-1 text-[12px] text-red-600').($error ? '' : ' hidden');
 @endphp
 
 <div class="space-y-1.5">
@@ -64,6 +65,7 @@
       @if ($autocomplete) autocomplete="{{ $autocomplete }}" @endif
       @if ($required) required @endif
       aria-describedby="{{ $fieldId }}-error"
+      @if ($error) aria-invalid="true" @endif
       {{ $attributes->merge(['class' => $inputBase.' '.$padding]) }}>
     {{ $slot }}
   </div>
