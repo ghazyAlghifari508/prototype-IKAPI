@@ -1,31 +1,26 @@
 /*
-| Payment presentation and prototype simulation - owner: Ghazy (UC-11..16, contracts C-10/C-11).
+| Payment presentation + real Sandbox initiation - owner: Ghazy (UC-11..16).
 |
-| Split out of the former p6/checkout/cart.js (B9 Task H). Contains the payment method selector,
-| order-details drawer, countdown label, and the four simulated status panels that shipped with the
-| prototype. Midtrans is NOT implemented here: no Snap script, no token, no webhook, no status
-| polling, no fulfillment.
+| Real path: POST /keranjang/pembayaran -> Midtrans Snap.js with the server token.
+| Demo path: only when the server-controlled demo preview is enabled AND no real order context
+| exists. Snap callbacks never mark an order paid; onSuccess shows "verification needed".
 |
-| Authority boundary:
-|   - every status shown by this module is a LOCAL DEMO state (`setDemoPaymentStatus`), never a
-|     persisted payment/order status;
-|   - it never calls a payment endpoint and never grants an entitlement or an invoice;
-|   - when the server-controlled demo preview is disabled (production default), the simulation is
-|     replaced by an honest "not available" message instead of a fake success.
-|
-| Interface published to other modules:
-|   window.IkapiCheckoutPayment = { open(reference), close(), selectMethod(code, name) }
-| The inline prototype handlers still call the global functions below (markup compatibility).
+| Authority boundary: the server owns amounts, order state and payment state.
 */
 import { onReady } from '../shared.js';
 import { demoPreviewEnabled } from '../shared/session-context.js';
 import { notifyInfo } from '../shared/notifications.js';
+import { requestJson } from '../shared/http.js';
 
 onReady(function () {
     if (!document.querySelector('#cart-filled-view')) return;
 
     const previewEnabled = demoPreviewEnabled();
     let selectedPaymentMethodName = 'GoPay / QRIS';
+    let realOrder = null;
+    let realPayment = null;
+    let initiating = false;
+    let countdownTimer = null;
 
     function notify(message, icon = 'info') {
         if (window.IkapiCart && window.IkapiCart.showToast) return window.IkapiCart.showToast(message, icon);
@@ -34,6 +29,10 @@ onReady(function () {
 
     function unavailable() {
         notify('Pembayaran belum tersedia pada versi ini.', 'info');
+    }
+
+    function formatRupiah(number) {
+        return 'Rp ' + Number(number || 0).toLocaleString('id-ID');
     }
 
     function hideAllSnapSubviews() {
@@ -60,11 +59,6 @@ onReady(function () {
     }
 
     function openSnap(reference) {
-        if (!previewEnabled) {
-            unavailable();
-            return;
-        }
-
         const label = document.getElementById('snap-order-id-label');
         if (label && reference) label.textContent = `Order ID #${reference}`;
 
@@ -107,9 +101,174 @@ onReady(function () {
         }
     }
 
-    /* Select payment method -> current prototype behaviour is a pending-state simulation. Disabled
-       preview: honest unavailable, no simulated transition. */
+    function uiMethodToInternal(code) {
+        return {
+            qris: 'qris',
+            'va-bca': 'va_bca',
+            'va-mandiri': 'va_mandiri',
+            'va-bni': 'va_bni',
+            'va-bri': 'va_bri',
+            shopeepay: 'shopeepay',
+            credit_card: 'credit_card',
+        }[code] || null;
+    }
+
+    function setTotals(amount) {
+        ['snap-total-display', 'order-details-total', 'status-berhasil-total', 'status-menunggu-total'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = formatRupiah(amount);
+        });
+    }
+
+    function startCountdown(expiresAtIso, serverTimeIso) {
+        if (countdownTimer) {
+            clearInterval(countdownTimer);
+            countdownTimer = null;
+        }
+
+        const label = document.getElementById('snap-countdown-timer');
+        if (!label) return;
+
+        const expiresAt = Date.parse(expiresAtIso || '');
+        if (!Number.isFinite(expiresAt)) {
+            label.textContent = 'Batas waktu pembayaran';
+            return;
+        }
+
+        const serverNow = Date.parse(serverTimeIso || '');
+        const offset = Number.isFinite(serverNow) ? serverNow - Date.now() : 0;
+
+        const tick = () => {
+            const remaining = Math.max(0, expiresAt - (Date.now() + offset));
+            if (remaining <= 0) {
+                label.textContent = 'Batas waktu pembayaran telah berakhir';
+                clearInterval(countdownTimer);
+                countdownTimer = null;
+                return;
+            }
+            const totalSeconds = Math.floor(remaining / 1000);
+            const hours = String(Math.floor(totalSeconds / 3600)).padStart(2, '0');
+            const minutes = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
+            const seconds = String(totalSeconds % 60).padStart(2, '0');
+            label.textContent = `Selesaikan dalam ${hours}:${minutes}:${seconds}`;
+        };
+
+        tick();
+        countdownTimer = setInterval(tick, 1000);
+    }
+
+    function applyOrderContext(order) {
+        realOrder = order || null;
+        if (!realOrder) return;
+
+        const reference = realOrder.reference || realOrder.order_reference || '';
+        const label = document.getElementById('snap-order-id-label');
+        if (label) label.textContent = `Order ID #${reference}`;
+
+        setTotals(realOrder.total ?? realOrder.amount);
+        startCountdown(realOrder.order_payment_expires_at || realOrder.payment_expires_at, realOrder.server_time);
+
+        ['status-success-order-id', 'status-pending-order-id', 'status-failed-order-id', 'status-expired-order-id'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = `Order ID #${reference}`;
+        });
+    }
+
+    function snapCallbacks() {
+        return {
+            onSuccess() {
+                // Snap callback is provider evidence only; verified finalization is backend-owned.
+                hideAllSnapSubviews();
+                document.getElementById('status-menunggu')?.classList.remove('hidden');
+                notify('Pembayaran sedang diverifikasi. Silakan periksa kembali status pembayaran Anda.', 'info');
+            },
+            onPending() {
+                hideAllSnapSubviews();
+                document.getElementById('status-menunggu')?.classList.remove('hidden');
+                notify('Pembayaran menunggu diselesaikan.', 'sync');
+            },
+            onError() {
+                hideAllSnapSubviews();
+                document.getElementById('status-gagal')?.classList.remove('hidden');
+                notify('Terjadi kendala pada pembayaran. Silakan coba lagi.', 'error');
+            },
+            onClose() {
+                // Closing the popup never cancels the persisted attempt.
+                notify('Sesi pembayaran disimpan. Anda dapat melanjutkan pembayaran ini.', 'info');
+            },
+        };
+    }
+
+    function openSnapToken(token) {
+        if (!window.snap || typeof window.snap.pay !== 'function') {
+            notify('Snap pembayaran gagal dimuat. Muat ulang halaman untuk melanjutkan.', 'error');
+            return;
+        }
+
+        window.snap.pay(token, snapCallbacks());
+    }
+
+    async function initiateRealPayment(uiCode, name) {
+        if (!realOrder || initiating) return true;
+
+        const method = uiMethodToInternal(uiCode);
+        if (!method) {
+            notify('Metode pembayaran belum didukung.', 'info');
+            return true;
+        }
+
+        if (realPayment && realPayment.session && realPayment.session.available
+            && realPayment.method === method && realPayment.session.token) {
+            openSnapToken(realPayment.session.token);
+            return true;
+        }
+
+        initiating = true;
+        selectedPaymentMethodName = name || selectedPaymentMethodName;
+        notify(`Menghubungkan ke ${name}...`, 'sync');
+
+        try {
+            const payload = await requestJson('/keranjang/pembayaran', {
+                method: 'POST',
+                body: { order_id: realOrder.order_id || realOrder.id, method },
+            });
+
+            realPayment = payload.data || null;
+            const methodLabel = document.getElementById('status-pending-method');
+            if (methodLabel) methodLabel.textContent = name || method;
+
+            if (realPayment?.session?.available && realPayment.session.token) {
+                openSnapToken(realPayment.session.token);
+            } else {
+                hideAllSnapSubviews();
+                document.getElementById('status-menunggu')?.classList.remove('hidden');
+                notify('Pembayaran sedang diproses. Muat ulang status beberapa saat lagi.', 'sync');
+            }
+        } catch (error) {
+            const code = error && error.payload && error.payload.code;
+            const message = (error && error.payload && error.payload.message)
+                || 'Pesanan belum dapat dibayar. Silakan coba lagi.';
+            hideAllSnapSubviews();
+            if (code === 'order_not_payable') {
+                document.getElementById('status-kedaluwarsa')?.classList.remove('hidden');
+            } else {
+                document.getElementById('status-gagal')?.classList.remove('hidden');
+            }
+            notify(message, 'error');
+        } finally {
+            initiating = false;
+        }
+
+        return true;
+    }
+
+    /* Real order available -> real initiation. Otherwise demo preview only. */
     function selectPaymentMethod(code, name) {
+        if (realOrder) {
+            void initiateRealPayment(code, name);
+            return;
+        }
+
         if (!previewEnabled) {
             unavailable();
             return;
@@ -125,7 +284,7 @@ onReady(function () {
         }, 400);
     }
 
-    /* Explicit demo-only state switch used by the QA panel in the prototype markup. */
+    /* Demo-only state switch for the preview QA panel. */
     function setDemoPaymentStatus(status) {
         if (!previewEnabled) {
             unavailable();
@@ -145,14 +304,58 @@ onReady(function () {
         }
     }
 
-    /* Does NOT make the payment successful: there is no verified gateway response in the prototype. */
-    function checkPaymentStatus() {
-        if (!previewEnabled) {
-            unavailable();
+    /* Reads only buyer-owned local payment state; no provider reconciliation in G4. */
+    async function checkPaymentStatus() {
+        if (!realPayment) {
+            if (!previewEnabled) {
+                unavailable();
+                return;
+            }
+            notify('Memeriksa status transaksi...', 'sync');
             return;
         }
 
-        notify('Memeriksa status transaksi ke gateway...', 'sync');
+        try {
+            const payload = await requestJson(`/keranjang/pembayaran/${realPayment.payment_id}`, { method: 'GET' });
+            realPayment = payload.data || realPayment;
+            const status = realPayment.payment_status;
+
+            if (status === 'failed') {
+                hideAllSnapSubviews();
+                document.getElementById('status-gagal')?.classList.remove('hidden');
+                notify('Pembayaran sebelumnya gagal. Silakan mulai pembayaran baru.', 'error');
+            } else if (status === 'expired' || status === 'cancelled') {
+                hideAllSnapSubviews();
+                document.getElementById('status-kedaluwarsa')?.classList.remove('hidden');
+                notify('Sesi pembayaran sudah tidak aktif.', 'info');
+            } else {
+                hideAllSnapSubviews();
+                document.getElementById('status-menunggu')?.classList.remove('hidden');
+                notify('Status tersimpan: menunggu pembayaran.', 'sync');
+            }
+        } catch (error) {
+            notify('Status pembayaran belum dapat dimuat.', 'error');
+        }
+    }
+
+    async function resumePayment(paymentId) {
+        try {
+            const payload = await requestJson(`/keranjang/pembayaran/${paymentId}`, { method: 'GET' });
+            const data = payload.data;
+            realPayment = data;
+            applyOrderContext({
+                order_id: data.order_id,
+                reference: data.order_reference,
+                total: data.amount,
+                currency: data.currency,
+                order_payment_expires_at: data.order_payment_expires_at,
+                server_time: data.server_time,
+            });
+            openSnap(data.order_reference);
+            notify('Sesi pembayaran ditemukan. Pilih metode untuk melanjutkan.', 'info');
+        } catch (error) {
+            notify('Sesi pembayaran tidak ditemukan atau bukan milik akun ini.', 'error');
+        }
     }
 
     document.addEventListener('keydown', (e) => {
@@ -165,13 +368,11 @@ onReady(function () {
         if (e.target.id === 'snap-overlay') closeSnapOverlay();
     });
 
-    // The QA status panel is a development aid; hide it entirely when the preview is off.
     if (!previewEnabled) {
         const qaPanel = document.querySelector('#snap-selection-view details');
         if (qaPanel) qaPanel.classList.add('hidden');
     }
 
-    // Prototype markup calls these from inline handlers; ES modules are scoped, so publish them.
     Object.assign(window, {
         backToSnapSelector,
         checkPaymentStatus,
@@ -186,6 +387,17 @@ onReady(function () {
         open: openSnap,
         close: closeSnapOverlay,
         selectMethod: selectPaymentMethod,
+        setOrderContext: applyOrderContext,
+        setPaymentContext: (payment) => { realPayment = payment || null; },
+        resume: resumePayment,
+        initiate: initiateRealPayment,
         previewEnabled,
     };
+
+    window.IkapiCheckoutOrder = null;
+
+    const resumeId = new URLSearchParams(window.location.search).get('payment');
+    if (resumeId) {
+        void resumePayment(resumeId);
+    }
 });

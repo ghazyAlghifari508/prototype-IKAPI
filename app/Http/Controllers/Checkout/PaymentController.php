@@ -1,0 +1,112 @@
+<?php
+
+namespace App\Http\Controllers\Checkout;
+
+use App\Exceptions\Checkout\PaymentException;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Checkout\InitiatePaymentRequest;
+use App\Models\Payment;
+use App\Models\User;
+use App\Services\Payments\InitiatePayment;
+use App\Services\Payments\PaymentSessionStore;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Gate;
+
+class PaymentController extends Controller
+{
+    public function store(InitiatePaymentRequest $request, InitiatePayment $initiate): JsonResponse
+    {
+        /** @var User $buyer */
+        $buyer = $request->user();
+
+        try {
+            $outcome = $initiate->execute(
+                $buyer,
+                (int) $request->validated('order_id'),
+                (string) $request->validated('method'),
+            );
+        } catch (PaymentException $exception) {
+            return $this->error($exception);
+        }
+
+        $payment = $outcome['payment'];
+        $order = $outcome['order'];
+        $session = $outcome['session'];
+
+        return response()->json([
+            'ok' => true,
+            'data' => [
+                'payment_id' => (int) $payment->id,
+                'order_id' => (int) $order->id,
+                'order_reference' => (string) $order->reference,
+                'merchant_reference' => (string) $payment->merchant_reference,
+                'method' => (string) $payment->method,
+                'status' => $payment->status->value,
+                'amount' => (int) $payment->amount,
+                'currency' => (string) $payment->currency,
+                'order_payment_expires_at' => $this->iso($order->payment_expires_at),
+                'expires_at' => $this->iso($payment->expires_at),
+                'server_time' => now()->toIso8601String(),
+                'resumed' => $outcome['resumed'],
+                'processing' => $outcome['processing'],
+                'session' => [
+                    'available' => $session !== null,
+                    'token' => $session['token'] ?? null,
+                    'redirect_url' => $session['redirect_url'] ?? null,
+                ],
+            ],
+        ], $outcome['processing'] ? 202 : 200);
+    }
+
+    public function show(Payment $payment, PaymentSessionStore $sessions): JsonResponse
+    {
+        Gate::authorize('view', $payment);
+
+        $order = $payment->order;
+        $session = $sessions->get($payment);
+
+        return response()->json([
+            'ok' => true,
+            'data' => [
+                'payment_id' => (int) $payment->id,
+                'order_id' => (int) $payment->order_id,
+                'order_reference' => (string) $order->reference,
+                'merchant_reference' => (string) $payment->merchant_reference,
+                'method' => (string) $payment->method,
+                'amount' => (int) $payment->amount,
+                'currency' => (string) $payment->currency,
+                'payment_status' => $payment->status->value,
+                'order_status' => $order->status->value,
+                'order_payment_expires_at' => $this->iso($order->payment_expires_at),
+                'expires_at' => $this->iso($payment->expires_at),
+                'server_time' => now()->toIso8601String(),
+                'session_availability' => $session !== null,
+                'session' => [
+                    'available' => $session !== null,
+                    'token' => $session['token'] ?? null,
+                    'redirect_url' => $session['redirect_url'] ?? null,
+                ],
+            ],
+        ]);
+    }
+
+    private function error(PaymentException $exception): JsonResponse
+    {
+        return response()->json([
+            'ok' => false,
+            'code' => $exception->errorCode,
+            'message' => $exception->getMessage(),
+            'details' => $exception->details,
+        ], $exception->status);
+    }
+
+    private function iso(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        return CarbonImmutable::parse((string) $value)->toIso8601String();
+    }
+}

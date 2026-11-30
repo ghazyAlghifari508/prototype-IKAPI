@@ -1,3 +1,8 @@
+{{-- Official Midtrans Sandbox Snap.js; Client Key only, never the Server Key. --}}
+@if (filled(config('services.midtrans.client_key')) && ! config('services.midtrans.is_production'))
+<script src="https://app.sandbox.midtrans.com/snap/snap.js" data-client-key="{{ config('services.midtrans.client_key') }}"></script>
+@endif
+
 {{--
   Payment overlay + cart toast - owner: Ghazy. Extracted verbatim from buyer/checkout/cart.blade.php.
   This is the prototype simulation: no Midtrans script, token, webhook or persisted mutation. The

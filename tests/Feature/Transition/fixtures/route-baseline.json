@@ -500,5 +500,27 @@
             "active",
             "role:buyer"
         ]
+    },
+    {
+        "method": "POST",
+        "uri": "keranjang/pembayaran",
+        "name": "payment.store",
+        "middleware": [
+            "web",
+            "auth",
+            "active",
+            "role:buyer"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "keranjang/pembayaran/{payment}",
+        "name": "payment.show",
+        "middleware": [
+            "web",
+            "auth",
+            "active",
+            "role:buyer"
+        ]
     }
 ]
