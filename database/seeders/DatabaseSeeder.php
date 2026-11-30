@@ -2,19 +2,24 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
+/**
+ * Default `php artisan db:seed` entry point.
+ *
+ * Intentionally empty: B8 development accounts and synthetic business records
+ * are available only through the explicit, guarded command
+ *
+ *     php artisan db:seed --class=DevelopmentSeeder
+ *
+ * This keeps framework setup, shared staging and production safe from demo
+ * credentials. There is no approved mandatory reference dataset yet, so no
+ * reference seeder is registered here either.
+ */
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // User::factory(10)->create();
+        //
     }
 }

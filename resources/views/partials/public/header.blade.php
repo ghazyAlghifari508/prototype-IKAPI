@@ -39,6 +39,8 @@
     // The prototype is inconsistent here: beranda styles the current tab `text-[14px]`, agenda does not (it
     // inherits 16px and is 15px wider). Both variants are reproduced instead of "cleaning up" one of them.
     $navActiveSm = $navActiveSm ?? true;
+    $viewer = \App\Support\Presentation\ViewerIdentity::current();
+    $logoutReady = $viewer['authenticated'] && \Illuminate\Support\Facades\Route::has('logout');
     $buyerNav = \App\Support\Navigation::items('buyer', $currentRoute);
     $accountNav = \App\Support\Navigation::items('account', $currentRoute);
     $cartReady = \Illuminate\Support\Facades\Route::has('cart');
@@ -100,10 +102,21 @@
                 @endforeach
               </div>
               <div class="pt-1 border-t border-border-subtle">
-                <a href="{{ \Illuminate\Support\Facades\Route::has('login') ? route('login') : '#' }}" class="flex items-center gap-2.5 px-4 py-2 text-[13px] text-red-600 hover:bg-red-50 transition-colors font-semibold">
-                  <span class="material-symbols-outlined text-[18px]">logout</span>
-                  <span>Keluar Akun</span>
-                </a>
+                @if ($logoutReady)
+                  {{-- Real B6 logout: POST /keluar with CSRF. Same visual treatment as the legacy link. --}}
+                  <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="flex w-full items-center gap-2.5 px-4 py-2 text-[13px] text-red-600 hover:bg-red-50 transition-colors font-semibold">
+                      <span class="material-symbols-outlined text-[18px]">logout</span>
+                      <span>Keluar Akun</span>
+                    </button>
+                  </form>
+                @else
+                  <a href="{{ \Illuminate\Support\Facades\Route::has('login') ? route('login') : '#' }}" class="flex items-center gap-2.5 px-4 py-2 text-[13px] text-red-600 hover:bg-red-50 transition-colors font-semibold">
+                    <span class="material-symbols-outlined text-[18px]">logout</span>
+                    <span>Keluar Akun</span>
+                  </a>
+                @endif
               </div>
             </div>
           </div>
