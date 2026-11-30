@@ -1,0 +1,18 @@
+# B12 / 08 — PIC Readiness Assessment
+
+| PIC | Branch | Infrastructure | Development data | Contracts | Entry points | Instructions | Remaining blockers | Readiness |
+|---|---|---|---|---|---|---|---|---|
+| Fadli | `fadli` | User model, buyer profile, B6 auth, B7 policies, auth views | 1 admin, 7 buyers incl. inactive/suspended/unverified | identity-access | Auth controllers/views, full routing | Assignment + prompt | Email-verification enforcement policy; feature completion is PIC work | READY WITH NON-BLOCKING LIMITATIONS |
+| Ghazy | `ghazy` | Buyer identity, cart models, books/prices, order/payment models, enums, policies, checkout views/JS | Carts, orders, payments incl. retry and multi-publisher | cart-checkout, checkout-orders, payment-gateway, payment-fulfillment | Checkout page, payment modal, JS modules | Assignment + prompt | Midtrans credentials, D-09 mapping, D-12 fee, expiry/retry policy | READY WITH NON-BLOCKING LIMITATIONS |
+| Falih | `falih` | Cart models, books, entitlements, progress, bookmarks, review models, `readBook` Gate | Seeded carts, owned books, reviews | cart-checkout, library-reader, reviews-moderation | Cart/reader/library/review pages and JS | Assignment + prompt | Protected full-book delivery mechanism; D-11 | READY WITH NON-BLOCKING LIMITATIONS |
+| Dimas | `dimas` | Publisher identity/approval, profile, bank account, books, earnings, withdrawals, review replies | Publishers, books, earnings, withdrawals | publisher-catalog, publisher-finance-withdrawals | Publisher dashboard/books/finance/reviews | Assignment + prompt | D-12 commission, D-13 withdrawal rules, D-18 payout, D-14 proof | READY WITH NON-BLOCKING LIMITATIONS |
+| Devina | `devina` | Orders/payments/snapshots, entitlements, admin login, publisher verification state | Paid orders, entitlements, verification records | orders-history-invoice, library-reader, identity-access | Invoice/library/admin-login entry points | Assignment + prompt | UC-41 ownership ambiguity; D-17 invoice medium | PARTIALLY READY — UC-41 BLOCKED; OTHER UC READY |
+| Lydia | `lydia` | Admin identity/policies, catalog/content models, moderation, withdrawal lifecycle | Admin account, content, reports, withdrawals | reviews-moderation, content-community, publisher-finance-withdrawals | Admin routes/controllers/views | Assignment + prompt | UC-45 actor conflict; UC-46 definition; community unassigned; UC-41 ambiguity | READY WITH NON-BLOCKING LIMITATIONS |
+| Vayola | `vayola` | Book/category/publisher models, visibility policies, catalog data | 16 books, 4 categories, publisher relations | publisher-catalog | Catalog/home/detail/preview routes + JS | Assignment + prompt | Preview asset availability; viewing history deferred (D-30) | READY WITH NON-BLOCKING LIMITATIONS |
+| Aprila | `april` | Orders/payment statuses, library source, content, publisher attribution, withdrawal records | Paid orders, history, agenda/news, publisher books | orders-history-invoice, content-community, publisher-catalog | History/library-search/content/publisher listings | Assignment + prompt | UC-25 boundary, D-14 proof dependency | READY WITH NON-BLOCKING LIMITATIONS |
+
+## Readiness meaning
+
+- **READY WITH NON-BLOCKING LIMITATIONS**: all required shared infrastructure, data and contracts exist; remaining items are approved decisions or expected feature work that do not prevent starting the first roadmap phase.
+- **PARTIALLY READY — SPECIFIC FEATURE BLOCKED**: Devina can start UC-22/23/39/40 immediately; UC-41 cannot start until the coordinator resolves the Devina/Lydia ownership conflict.
+- No PIC is **NOT READY** for their full assignment.

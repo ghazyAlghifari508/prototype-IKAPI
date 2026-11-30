@@ -1,7 +1,6 @@
 {{--
-  Buyer/publisher login (demo).
-  Source: docs/design/prototype-copy/user/masuk_login_desktop.html (482 lines). Markup, classes, ids and copy are verbatim; only links,
-  asset URLs and the shell come from the app. See docs/migration/p6-buyer-flows.md.
+  Buyer/publisher login. Real Laravel session authentication (POST /masuk, shared credential verification);
+  markup and copy stay as the prototype. Source: docs/design/prototype-copy/user/masuk_login_desktop.html.
 --}}
 
 @php
@@ -46,39 +45,27 @@ html, body { margin: 0; padding: 0; }
   </div>
 
   <!-- Error banner -->
-  <div class="hidden items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-red-700" id="validation-banner" role="alert">
+  <div class="{{ $errors->any() ? 'flex' : 'hidden' }} items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-red-700" id="validation-banner" role="alert">
     <span class="material-symbols-outlined mt-0.5 shrink-0 text-[20px]">error</span>
-    <p class="flex-1 text-[13px] font-semibold" id="error-title">Kredensial belum lengkap</p>
+    <p class="flex-1 text-[13px] font-semibold" id="error-title">{{ $errors->first() ?: 'Kredensial belum lengkap' }}</p>
     <button type="button" class="focus-ring text-ink-muted hover:text-ink-body" aria-label="Tutup pesan" onclick="hideBanner()">
       <span class="material-symbols-outlined text-[18px]">close</span>
     </button>
   </div>
 
-  <!-- Pending approval panel (publisher only): compact summary, detail lives on the status page -->
-  <div class="hidden rounded-2xl border border-border-subtle bg-surface-soft p-5" id="pending-panel" role="status">
-    <p class="flex items-center gap-2 text-[13px] font-semibold text-ink-muted">
-      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">hourglass_top</span>
-      <span>Menunggu persetujuan</span>
-    </p>
-    <h2 class="mt-2.5 text-[16px] font-bold text-ink-body">Pengajuan akun penerbit masih ditinjau</h2>
-    <p class="mt-1 text-[13px] leading-relaxed text-ink-muted">Akses Dashboard Penerbit tersedia setelah pendaftaran disetujui oleh tim IKAPI.</p>
-    <a href="{{ $links('publisher.status') }}" class="focus-ring mt-4 flex h-10 w-full items-center justify-center rounded-xl bg-primary text-[13.5px] font-semibold text-white hover:bg-primary-hover">
-      Lihat Status Pengajuan
-    </a>
-    <button type="button" id="pending-back" class="focus-ring mt-2 h-10 w-full rounded-xl border border-border-subtle bg-white text-[13.5px] font-semibold text-ink-body hover:bg-surface-neutral">Kembali ke Formulir Masuk</button>
-  </div>
-
   <!-- Login form -->
-  <form class="space-y-4" id="auth-form" novalidate="">
+  <form class="space-y-4" id="auth-form" method="POST" action="{{ route('login.store') }}" novalidate="">
+    @csrf
+    <input type="hidden" name="next" value="{{ request('next') }}">
     <div class="space-y-1.5">
       <label class="block text-[13px] font-bold text-ink-body" for="email-field">Alamat Email <span class="text-red-500">*</span></label>
       <div class="relative flex items-center">
         <span class="pointer-events-none absolute left-0 pl-3.5 text-ink-muted">
           <span class="material-symbols-outlined text-[19px]">alternate_email</span>
         </span>
-        <input id="email-field" name="email" type="email" autocomplete="username" required="" placeholder="nama@email.com" aria-describedby="email-error-msg" class="h-11 w-full rounded-xl border border-border-subtle bg-surface-neutral pl-10 pr-4 text-[14px] text-ink-body outline-none transition-all placeholder:text-ink-muted focus:border-primary focus:bg-white focus:ring-2 focus:ring-[#673de633]">
+        <input id="email-field" name="email" type="email" value="{{ old('email') }}" autocomplete="username" required="" placeholder="nama@email.com" aria-describedby="email-error-msg" class="h-11 w-full rounded-xl border border-border-subtle bg-surface-neutral pl-10 pr-4 text-[14px] text-ink-body outline-none transition-all placeholder:text-ink-muted focus:border-primary focus:bg-white focus:ring-2 focus:ring-[#673de633]">
       </div>
-      <p id="email-error-msg" class="hidden text-[12px] text-red-600">Masukkan format alamat email yang benar.</p>
+      <p id="email-error-msg" class="{{ $errors->has('email') ? '' : 'hidden' }} text-[12px] text-red-600">{{ $errors->first('email') }}</p>
     </div>
 
     <div class="space-y-1.5">
@@ -95,11 +82,11 @@ html, body { margin: 0; padding: 0; }
           <span class="material-symbols-outlined text-[19px]" id="pw-visibility-icon">visibility</span>
         </button>
       </div>
-      <p id="password-error-msg" class="hidden text-[12px] text-red-600">Kata sandi wajib diisi.</p>
+      <p id="password-error-msg" class="{{ $errors->has('password') ? '' : 'hidden' }} text-[12px] text-red-600">{{ $errors->first('password') }}</p>
     </div>
 
     <label class="flex items-center gap-2 text-[13px] select-none">
-      <input type="checkbox" id="remember-device" checked="" class="h-4 w-4 cursor-pointer rounded border-border-subtle accent-primary text-primary">
+      <input type="checkbox" id="remember-device" name="remember" value="1" checked="" class="h-4 w-4 cursor-pointer rounded border-border-subtle accent-primary text-primary">
       <span class="text-ink-muted">Ingat saya di peramban ini</span>
     </label>
 
@@ -131,39 +118,6 @@ html, body { margin: 0; padding: 0; }
     <p class="text-[13px] text-ink-muted" id="switch-text">Belum memiliki akun IKAPI Store?</p>
     <a id="switch-link" class="focus-ring mt-1 inline-block rounded text-[13px] font-semibold text-primary hover:text-primary-hover hover:underline" href="{{ $links('register') }}">Daftar Sekarang</a>
   </div>
-
-  <!-- Demo helpers (reviewer only) -->
-  <details class="rounded-xl border border-border-subtle bg-surface-neutral px-3.5 py-2.5 text-[12px]" id="demo-block-buyer">
-    <summary class="cursor-pointer font-semibold text-ink-muted">Mode Demo - Pembeli</summary>
-    <div class="mt-2.5 space-y-2">
-      <p class="text-ink-muted">Akun demo pembeli: <span class="font-semibold text-ink-body">pembeli@demo.ikapi.id</span> / <span class="font-semibold text-ink-body">demo12345</span></p>
-      <div class="flex flex-wrap gap-1.5" role="group" aria-label="Skenario demo pembeli">
-        <button type="button" data-demo="default" class="demo-chip focus-ring rounded-lg border border-border-subtle bg-white px-2.5 py-1 font-semibold text-ink-body">Default</button>
-        <button type="button" data-demo="validation" class="demo-chip focus-ring rounded-lg border border-border-subtle bg-white px-2.5 py-1 font-semibold text-ink-body">Validasi kosong</button>
-        <button type="button" data-demo="invalid" class="demo-chip focus-ring rounded-lg border border-border-subtle bg-white px-2.5 py-1 font-semibold text-ink-body">Kredensial salah</button>
-        <button type="button" data-demo="loading" class="demo-chip focus-ring rounded-lg border border-border-subtle bg-white px-2.5 py-1 font-semibold text-ink-body">Sedang masuk</button>
-        <button type="button" data-demo="network" class="demo-chip focus-ring rounded-lg border border-border-subtle bg-white px-2.5 py-1 font-semibold text-ink-body">Gagal jaringan</button>
-      </div>
-    </div>
-  </details>
-
-  <details class="hidden rounded-xl border border-border-subtle bg-surface-neutral px-3.5 py-2.5 text-[12px]" id="demo-block-publisher">
-    <summary class="cursor-pointer font-semibold text-ink-muted">Mode Demo - Penerbit</summary>
-    <div class="mt-2.5 space-y-2">
-      <ul class="space-y-1 text-ink-body">
-        <li><span class="font-semibold">Disetujui</span> - penerbit@demo.ikapi.id</li>
-        <li><span class="font-semibold">Menunggu persetujuan</span> - pending@demo.ikapi.id</li>
-        <li>Kata sandi demo: <span class="font-semibold">demo12345</span></li>
-      </ul>
-      <div class="flex flex-wrap gap-1.5" role="group" aria-label="Skenario demo penerbit">
-        <button type="button" data-demo="default" class="demo-chip focus-ring rounded-lg border border-border-subtle bg-white px-2.5 py-1 font-semibold text-ink-body">Default</button>
-        <button type="button" data-demo="pending" class="demo-chip focus-ring rounded-lg border border-border-subtle bg-white px-2.5 py-1 font-semibold text-ink-body">Menunggu persetujuan</button>
-        <button type="button" data-demo="invalid" class="demo-chip focus-ring rounded-lg border border-border-subtle bg-white px-2.5 py-1 font-semibold text-ink-body">Kredensial salah</button>
-        <button type="button" data-demo="loading" class="demo-chip focus-ring rounded-lg border border-border-subtle bg-white px-2.5 py-1 font-semibold text-ink-body">Sedang masuk</button>
-        <button type="button" data-demo="network" class="demo-chip focus-ring rounded-lg border border-border-subtle bg-white px-2.5 py-1 font-semibold text-ink-body">Gagal jaringan</button>
-      </div>
-    </div>
-  </details>
 
   <p class="text-center text-[12px] text-ink-muted">
     <a class="focus-ring rounded hover:underline" href="{{ $links('home') }}">Kembali ke Beranda</a>
