@@ -23,7 +23,7 @@ return new class extends Migration
             $table->index(['book_id', 'status', 'published_at'], 'reviews_book_status_published_index');
             $table->index(['status', 'created_at'], 'reviews_status_created_index');
         });
-        DB::statement("ALTER TABLE `reviews` ADD CONSTRAINT `chk_reviews_rating_range` CHECK (`rating` BETWEEN 1 AND 5)");
+        DB::statement('ALTER TABLE `reviews` ADD CONSTRAINT `chk_reviews_rating_range` CHECK (`rating` BETWEEN 1 AND 5)');
     }
 
     public function down(): void

@@ -27,7 +27,7 @@ return new class extends Migration
             $table->index(['publisher_profile_id', 'order_id'], 'order_items_publisher_order_index');
             $table->index('book_id');
         });
-        DB::statement("ALTER TABLE `order_items` ADD CONSTRAINT `chk_order_items_quantity_positive` CHECK (`quantity` >= 1)");
+        DB::statement('ALTER TABLE `order_items` ADD CONSTRAINT `chk_order_items_quantity_positive` CHECK (`quantity` >= 1)');
     }
 
     public function down(): void

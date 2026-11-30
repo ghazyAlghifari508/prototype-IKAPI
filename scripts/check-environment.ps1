@@ -185,6 +185,15 @@ if ($null -ne $php) {
     }
 }
 
+# Make an explicitly provided PHP usable by wrapper commands (composer.bat/phar)
+# without requiring the caller to modify the system PATH.
+if ($null -ne $php) {
+    $phpDir = Split-Path -Parent $php
+    if ($phpDir -and (($env:PATH -split ';') -notcontains $phpDir)) {
+        $env:PATH = $phpDir + ';' + $env:PATH
+    }
+}
+
 # 3. Composer
 $composer = Resolve-Tool $ComposerPath
 $composerVersion = ''
@@ -231,6 +240,14 @@ if ($null -eq $node) {
     }
 }
 
+# npm.cmd resolves "node" through PATH; make -NodePath usable the same way as -PhpPath.
+if ($null -ne $node) {
+    $nodeDir = Split-Path -Parent $node
+    if ($nodeDir -and (($env:PATH -split ';') -notcontains $nodeDir)) {
+        $env:PATH = $nodeDir + ';' + $env:PATH
+    }
+}
+
 $npm = Resolve-Tool $NpmPath
 if ($npm -ne $null -and $npm -match '\.ps1$') {
     $npmCmd = $npm -replace '\.ps1$','.cmd'
@@ -271,7 +288,7 @@ if (-not $envExists) {
     if (-not [string]::IsNullOrWhiteSpace($envMap['APP_KEY'])) {
         Write-Result 'PASS' 'APP_KEY is present (value not shown).'
     } else {
-        Add-Warning 'APP_KEY is empty.' 'Run: php artisan key:generate --skip-if-set'
+        Add-Warning 'APP_KEY is empty.' 'Run: php artisan key:generate (only when APP_KEY is empty)'
     }
 }
 
@@ -311,12 +328,17 @@ if (-not $envExists -or -not $vendorReady -or $null -eq $php) {
     $appResult = Invoke-Capture $php @($artisan,'--version')
     if ($appResult.Code -eq 0) {
         Write-Result 'PASS' ("Laravel bootstraps: " + $appResult.Output.Trim())
-        $migrationResult = Invoke-Capture $php @($artisan,'migrate:status','--no-interaction')
-        if ($migrationResult.Code -ne 0) {
-            Add-Failure 'config' 'Database connection/migration status failed.' 'Verify MySQL is running, the database exists and .env credentials are correct. Run: php artisan migrate:status'
+        $dbResult = Invoke-Capture $php @($artisan,'db:show','--no-interaction')
+        if ($dbResult.Code -ne 0) {
+            Add-Failure 'config' 'Database connection failed.' 'Verify MySQL is running, the database exists and .env credentials are correct.'
         } else {
             Write-Result 'PASS' 'Database connection is reachable.'
-            if ($migrationResult.Output -match 'Pending') {
+            $migrationResult = Invoke-Capture $php @($artisan,'migrate:status','--no-interaction')
+            if ($migrationResult.Code -ne 0 -and $migrationResult.Output -match 'Migration table not found') {
+                Add-Warning 'No migrations have been applied yet.' 'Run: php artisan migrate'
+            } elseif ($migrationResult.Code -ne 0) {
+                Add-Failure 'config' 'Migration status could not be read.' 'Run: php artisan migrate:status'
+            } elseif ($migrationResult.Output -match 'Pending') {
                 Add-Warning 'Pending migrations were detected.' 'Run: php artisan migrate'
             } else {
                 Write-Result 'PASS' 'No pending migrations detected.'

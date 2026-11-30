@@ -28,7 +28,7 @@ return new class extends Migration
             $table->index('gateway_transaction_id');
             $table->index(['status', 'expires_at'], 'payments_status_expires_index');
         });
-        DB::statement("ALTER TABLE `payments` ADD CONSTRAINT `chk_payments_amount_positive` CHECK (`amount` > 0)");
+        DB::statement('ALTER TABLE `payments` ADD CONSTRAINT `chk_payments_amount_positive` CHECK (`amount` > 0)');
     }
 
     public function down(): void

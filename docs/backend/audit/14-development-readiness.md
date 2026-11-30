@@ -27,7 +27,7 @@ Sumber: `composer.json` `"scripts"`, `package.json` `"scripts"`.
 
 | Script | Isi | Efek samping |
 |---|---|---|
-| `composer setup` | `composer install` → copy `.env` bila belum ada → `key:generate --skip-if-set` → **`migrate --seed`** → `npm install` → `npm run build` | **Menulis DB** (migration + seeder) dan membuat `public/build`. Aman untuk lokal kosong, **jangan** dijalankan di environment dengan data |
+| `composer setup` | `composer install` → copy `.env` bila belum ada → `key:generate` only when `APP_KEY` is empty → **`migrate --seed`** → `npm install` → `npm run build` | **Menulis DB** (migration + seeder) dan membuat `public/build`. Aman untuk lokal kosong, **jangan** dijalankan di environment dengan data |
 | `composer dev` | `artisan dev` (perintah `dev` tersedia: “Run the dev processes”) | Menjalankan proses dev (server + vite); tidak saya jalankan |
 | `composer lint` / `lint:check` | `pint --parallel` / `--test` | Format / cek format; `pint.json` ada |
 | `composer types:check` | `phpstan analyse` | `phpstan.neon` + `larastan/larastan` |

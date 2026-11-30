@@ -43,7 +43,7 @@ Edit `.env` with your local MySQL credentials. Never paste the file into chat or
 Only when `APP_KEY=` is empty:
 
 ```powershell
-php artisan key:generate --skip-if-set
+php artisan key:generate   # only when APP_KEY is empty
 ```
 
 A valid key is never regenerated: it would break encrypted bank fields, cookies and sessions.

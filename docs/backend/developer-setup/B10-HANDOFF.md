@@ -50,7 +50,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-local.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-local.ps1 -WithDevelopmentData
 composer install
 npm ci
-php artisan key:generate --skip-if-set
+php artisan key:generate   # only when APP_KEY is empty
 php artisan migrate
 php artisan db:seed --class=DevelopmentSeeder
 php artisan serve

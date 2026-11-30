@@ -21,7 +21,7 @@ return new class extends Migration
             $table->unique(['user_id', 'book_id']);
             $table->index(['user_id', 'last_read_at'], 'reading_progress_user_last_read_index');
         });
-        DB::statement("ALTER TABLE `reading_progress` ADD CONSTRAINT `chk_reading_progress_percent_range` CHECK (`progress_percent` BETWEEN 0 AND 100)");
+        DB::statement('ALTER TABLE `reading_progress` ADD CONSTRAINT `chk_reading_progress_percent_range` CHECK (`progress_percent` BETWEEN 0 AND 100)');
     }
 
     public function down(): void

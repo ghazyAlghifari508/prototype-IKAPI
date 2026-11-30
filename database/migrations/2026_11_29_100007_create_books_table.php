@@ -30,7 +30,7 @@ return new class extends Migration
             $table->index(['status', 'published_at'], 'books_status_published_index');
             $table->fullText(['title', 'author_name'], 'books_title_author_fulltext');
         });
-        DB::statement("ALTER TABLE `books` ADD CONSTRAINT `chk_books_discount_range` CHECK (`discount_percent` BETWEEN 0 AND 100)");
+        DB::statement('ALTER TABLE `books` ADD CONSTRAINT `chk_books_discount_range` CHECK (`discount_percent` BETWEEN 0 AND 100)');
     }
 
     public function down(): void

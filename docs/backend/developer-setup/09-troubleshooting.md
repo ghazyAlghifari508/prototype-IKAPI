@@ -46,7 +46,7 @@ Format: **Problem / Typical error / Possible causes / Verify / Safe resolution /
 ## 6. `.env` missing or APP_KEY empty
 
 - **Verify:** checker reports “Environment file not initialized” / “APP_KEY is empty”.
-- **Fix:** `Copy-Item .env.example .env`; fill DB values; `php artisan key:generate --skip-if-set`.
+- **Fix:** `Copy-Item .env.example .env`; fill DB values; `php artisan key:generate` (only when `APP_KEY` is empty).
 - **Do not:** regenerate an APP_KEY that is already valid; it breaks encrypted data/sessions.
 - **Contact:** existing encrypted bank/session data must be preserved but the key was lost.
 

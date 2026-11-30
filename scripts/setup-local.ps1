@@ -188,7 +188,7 @@ try {
     # 4. APP_KEY only when empty
     $envMap = Read-EnvFile $EnvFile
     if ([string]::IsNullOrWhiteSpace($envMap['APP_KEY'])) {
-        Invoke-Required 'Generate APP_KEY' $php @('artisan','key:generate','--skip-if-set','--no-interaction')
+        Invoke-Required 'Generate APP_KEY' $php @('artisan','key:generate','--no-interaction')
         $envMap = Read-EnvFile $EnvFile
         if ([string]::IsNullOrWhiteSpace($envMap['APP_KEY'])) { throw 'APP_KEY is still empty after key generation.' }
         Write-Step 'PASS' 'APP_KEY initialized'
@@ -196,9 +196,11 @@ try {
         Write-Step 'PASS' 'Existing APP_KEY preserved'
     }
 
-    # 5. Actual database connection before mutation
+    # 5. Actual database connection before mutation.
+    # db:show only needs a reachable database; migrate:status fails on a brand-new
+    # empty database because the migrations table does not exist yet.
     Write-Host '==> Verify database connection'
-    & $php artisan migrate:status --no-interaction
+    & $php artisan db:show --no-interaction | Out-Null
     if ($LASTEXITCODE -ne 0) {
         $dbName = $envMap['DB_DATABASE']
         throw ("Cannot reach database '$dbName'. Create it manually first, then rerun setup:" + [Environment]::NewLine +

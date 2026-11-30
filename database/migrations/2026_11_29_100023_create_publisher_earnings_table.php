@@ -23,7 +23,7 @@ return new class extends Migration
             $table->index(['publisher_profile_id', 'status'], 'publisher_earnings_publisher_status_index');
             $table->index(['publisher_profile_id', 'available_at'], 'publisher_earnings_publisher_available_index');
         });
-        DB::statement("ALTER TABLE `publisher_earnings` ADD CONSTRAINT `chk_publisher_earnings_net_formula` CHECK (`net_amount` = `gross_amount` - `platform_fee_amount`)");
+        DB::statement('ALTER TABLE `publisher_earnings` ADD CONSTRAINT `chk_publisher_earnings_net_formula` CHECK (`net_amount` = `gross_amount` - `platform_fee_amount`)');
     }
 
     public function down(): void

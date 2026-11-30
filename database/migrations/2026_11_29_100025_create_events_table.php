@@ -26,7 +26,7 @@ return new class extends Migration
             $table->timestamps();
             $table->index(['status', 'starts_at'], 'events_status_starts_index');
         });
-        DB::statement("ALTER TABLE `events` ADD CONSTRAINT `chk_events_schedule_order` CHECK (`ends_at` IS NULL OR `ends_at` >= `starts_at`)");
+        DB::statement('ALTER TABLE `events` ADD CONSTRAINT `chk_events_schedule_order` CHECK (`ends_at` IS NULL OR `ends_at` >= `starts_at`)');
     }
 
     public function down(): void
