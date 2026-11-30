@@ -51,6 +51,8 @@
     </div>
   </main>
 
+  @include('components.ikapi.session-context')
+
   @stack('scripts')
 </body>
 </html>
