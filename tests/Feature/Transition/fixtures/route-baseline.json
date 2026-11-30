@@ -1,0 +1,482 @@
+[
+    {
+        "method": "GET|HEAD",
+        "uri": "/",
+        "name": "home",
+        "middleware": [
+            "web"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "admin",
+        "name": "admin.dashboard",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "admin/katalog",
+        "name": "admin.catalog",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "admin/komunitas",
+        "name": "admin.communities",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "admin/masuk",
+        "name": "admin.login",
+        "middleware": [
+            "web",
+            "guest"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "admin/moderasi-diskusi",
+        "name": "admin.discussion-moderation",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "admin/moderasi-ulasan",
+        "name": "admin.review-moderation",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "admin/monitoring",
+        "name": "admin.monitoring",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "admin/pencairan",
+        "name": "admin.payouts",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "admin/pengguna",
+        "name": "admin.users",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "agenda",
+        "name": "agenda",
+        "middleware": [
+            "web"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "agenda/{event}",
+        "name": "agenda.show",
+        "middleware": [
+            "web"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "akun/bantuan",
+        "name": "help",
+        "middleware": [
+            "web",
+            "auth"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "akun/bantuan/chatbot",
+        "name": "help.chatbot",
+        "middleware": [
+            "web",
+            "auth"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "akun/pengaturan",
+        "name": "profile.settings",
+        "middleware": [
+            "web",
+            "auth",
+            "active"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "akun/perpustakaan",
+        "name": "library",
+        "middleware": [
+            "web",
+            "auth",
+            "active"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "akun/perpustakaan/{book}/baca",
+        "name": "reader",
+        "middleware": [
+            "web",
+            "auth",
+            "active"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "akun/pesanan",
+        "name": "orders",
+        "middleware": [
+            "web",
+            "auth",
+            "active"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "akun/profil",
+        "name": "profile.show",
+        "middleware": [
+            "web",
+            "auth",
+            "active"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "akun/ulasan",
+        "name": "reviews",
+        "middleware": [
+            "web",
+            "auth",
+            "active"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "buku/{book}",
+        "name": "books.show",
+        "middleware": [
+            "web"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "buku/{book}/cuplikan",
+        "name": "books.preview",
+        "middleware": [
+            "web"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "daftar",
+        "name": "register",
+        "middleware": [
+            "web",
+            "guest"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "katalog",
+        "name": "books.index",
+        "middleware": [
+            "web"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "keranjang",
+        "name": "cart",
+        "middleware": [
+            "web",
+            "auth",
+            "active"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "komunitas",
+        "name": "community",
+        "middleware": [
+            "web"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "komunitas/{community}",
+        "name": "community.show",
+        "middleware": [
+            "web"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "komunitas/{community}/diskusi",
+        "name": "community.discussion",
+        "middleware": [
+            "web"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "komunitas/{community}/diskusi/{topic}",
+        "name": "community.topic",
+        "middleware": [
+            "web"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "komunitas/{community}/diskusi/{topic}/balas/{reply?}",
+        "name": "community.reply",
+        "middleware": [
+            "web"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "lupa-kata-sandi",
+        "name": "password.request",
+        "middleware": [
+            "web",
+            "guest"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "masuk",
+        "name": "login",
+        "middleware": [
+            "web",
+            "guest"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "onboarding",
+        "name": "onboarding",
+        "middleware": [
+            "web",
+            "auth"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "penerbit",
+        "name": "publisher.dashboard",
+        "middleware": [
+            "web",
+            "auth",
+            "role:publisher",
+            "publisher.approved"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "penerbit/buku",
+        "name": "publisher.books",
+        "middleware": [
+            "web",
+            "auth",
+            "role:publisher",
+            "publisher.approved"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "penerbit/daftar",
+        "name": "publisher.register",
+        "middleware": [
+            "web",
+            "guest"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "penerbit/invoice/{order?}",
+        "name": "publisher.invoice",
+        "middleware": [
+            "web",
+            "auth",
+            "role:publisher",
+            "publisher.approved"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "penerbit/keuangan",
+        "name": "publisher.payouts",
+        "middleware": [
+            "web",
+            "auth",
+            "role:publisher",
+            "publisher.approved"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "penerbit/masuk",
+        "name": "publisher.login",
+        "middleware": [
+            "web",
+            "guest"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "penerbit/pengaturan",
+        "name": "publisher.settings",
+        "middleware": [
+            "web",
+            "auth",
+            "role:publisher",
+            "publisher.approved"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "penerbit/pesanan",
+        "name": "publisher.orders",
+        "middleware": [
+            "web",
+            "auth",
+            "role:publisher",
+            "publisher.approved"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "penerbit/ulasan",
+        "name": "publisher.reviews",
+        "middleware": [
+            "web",
+            "auth",
+            "role:publisher",
+            "publisher.approved"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "status-pendaftaran-penerbit",
+        "name": "publisher.status",
+        "middleware": [
+            "web",
+            "auth"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "ui/foundation",
+        "name": "ui.foundation",
+        "middleware": [
+            "web"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "ui/shell/admin",
+        "name": "ui.shell.admin",
+        "middleware": [
+            "web"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "ui/shell/auth",
+        "name": "ui.shell.auth",
+        "middleware": [
+            "web"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "ui/shell/parity",
+        "name": "ui.shell.parity",
+        "middleware": [
+            "web"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "ui/shell/public",
+        "name": "ui.shell.public",
+        "middleware": [
+            "web"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "ui/shell/publisher",
+        "name": "ui.shell.publisher",
+        "middleware": [
+            "web"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "verifikasi-email",
+        "name": "verification.notice",
+        "middleware": [
+            "web"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "keluar",
+        "name": "logout",
+        "middleware": [
+            "web",
+            "auth"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "masuk",
+        "name": "login.store",
+        "middleware": [
+            "web",
+            "guest",
+            "throttle:login"
+        ]
+    }
+]
