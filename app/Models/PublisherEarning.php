@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Enums\EarningStatus;
+use Database\Factories\PublisherEarningFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -12,6 +14,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class PublisherEarning extends Model
 {
+    /** @use HasFactory<PublisherEarningFactory> */
+    use HasFactory;
+
     protected $fillable = [
         'publisher_profile_id', 'order_item_id', 'gross_amount', 'platform_fee_amount', 'net_amount', 'available_at',
     ];

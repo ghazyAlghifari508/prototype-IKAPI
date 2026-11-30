@@ -3,11 +3,16 @@
 namespace App\Models;
 
 use App\Enums\WithdrawalStatus;
+use Database\Factories\WithdrawalStatusHistoryFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class WithdrawalStatusHistory extends Model
 {
+    /** @use HasFactory<WithdrawalStatusHistoryFactory> */
+    use HasFactory;
+
     protected $fillable = [
         'withdrawal_id', 'from_status', 'to_status', 'actor_user_id', 'reason',
     ];

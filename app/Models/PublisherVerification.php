@@ -2,11 +2,16 @@
 
 namespace App\Models;
 
+use Database\Factories\PublisherVerificationFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PublisherVerification extends Model
 {
+    /** @use HasFactory<PublisherVerificationFactory> */
+    use HasFactory;
+
     protected $fillable = [
         'publisher_profile_id', 'decision', 'reason', 'reviewed_by_user_id', 'reviewed_at',
     ];

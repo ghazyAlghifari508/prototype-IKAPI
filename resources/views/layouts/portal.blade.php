@@ -31,6 +31,20 @@
     'manualShell' => trim($__env->yieldContent('manual_shell')) === '1',
 ])
 
+@php
+    /*
+     | Session-aware portal identity: the real B6 user replaces the static demo label when authenticated.
+     | Visual structure, icon and truncation behavior of the account block are unchanged.
+     */
+    $viewer = \App\Support\Presentation\ViewerIdentity::current();
+
+    if ($viewer['authenticated']) {
+        $publisherName = $persona === 'publisher' ? auth()->user()?->publisherProfile?->publisher_name : null;
+        $account['title'] = $publisherName ?: ($viewer['name'] !== '' ? $viewer['name'] : $account['title']);
+        $account['subtitle'] = $viewer['email'] !== '' ? $viewer['email'] : $account['subtitle'];
+    }
+@endphp
+
 @include('partials.portal.sidebar', [
     'manualShell' => trim($__env->yieldContent('manual_shell')) === '1',
     'persona' => $persona,
@@ -56,6 +70,8 @@
      P04 proof pages use @section('overlays'); pages that push the same content from a partial use @push. --}}
 @yield('overlays')
 @stack('overlays')
+
+@include('components.ikapi.session-context')
 
 @stack('scripts')
 </body>

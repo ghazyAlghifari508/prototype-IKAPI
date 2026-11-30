@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Enums\BookStatus;
+use Database\Factories\BookFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -14,6 +16,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Book extends Model
 {
+    /** @use HasFactory<BookFactory> */
+    use HasFactory;
+
     protected $fillable = [
         'publisher_profile_id', 'title', 'slug', 'author_name', 'description', 'price', 'discount_percent', 'isbn', 'page_count', 'cover_path', 'preview_path', 'file_path', 'status', 'published_at',
     ];

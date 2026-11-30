@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Database\Factories\OrderItemFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,6 +11,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class OrderItem extends Model
 {
+    /** @use HasFactory<OrderItemFactory> */
+    use HasFactory;
+
     protected $fillable = [
         'order_id', 'book_id', 'publisher_profile_id', 'book_title', 'book_slug', 'unit_price', 'quantity', 'discount_amount', 'subtotal', 'platform_fee_amount', 'publisher_earning_amount',
     ];

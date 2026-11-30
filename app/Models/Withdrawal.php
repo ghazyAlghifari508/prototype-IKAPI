@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Enums\WithdrawalStatus;
+use Database\Factories\WithdrawalFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -13,6 +15,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Withdrawal extends Model
 {
+    /** @use HasFactory<WithdrawalFactory> */
+    use HasFactory;
+
     protected $fillable = [
         'publisher_profile_id', 'amount', 'bank_name', 'bank_account_number', 'bank_account_holder', 'requested_at', 'reviewed_by_user_id', 'reviewed_at', 'rejection_reason', 'completed_at', 'proof_path',
     ];

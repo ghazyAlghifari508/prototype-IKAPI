@@ -3,12 +3,17 @@
 namespace App\Models;
 
 use App\Enums\EntitlementStatus;
+use Database\Factories\BookEntitlementFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class BookEntitlement extends Model
 {
+    /** @use HasFactory<BookEntitlementFactory> */
+    use HasFactory;
+
     protected $fillable = [
         'user_id', 'book_id', 'order_item_id', 'granted_at',
     ];

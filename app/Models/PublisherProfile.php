@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Enums\PublisherStatus;
+use Database\Factories\PublisherProfileFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -13,6 +15,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class PublisherProfile extends Model
 {
+    /** @use HasFactory<PublisherProfileFactory> */
+    use HasFactory;
+
     protected $fillable = [
         'publisher_name', 'slug', 'pic_name', 'phone', 'address', 'ikapi_member_number', 'logo_path',
     ];

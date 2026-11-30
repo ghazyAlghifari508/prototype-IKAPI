@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Enums\ContentStatus;
+use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -12,6 +14,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class Event extends Model
 {
+    /** @use HasFactory<EventFactory> */
+    use HasFactory;
+
     protected $fillable = [
         'title', 'slug', 'description', 'body', 'cover_path', 'starts_at', 'ends_at', 'location', 'fee', 'status', 'created_by_user_id', 'published_at',
     ];

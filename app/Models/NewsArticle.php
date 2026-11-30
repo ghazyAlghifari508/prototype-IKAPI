@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Enums\ContentStatus;
+use Database\Factories\NewsArticleFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -12,6 +14,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class NewsArticle extends Model
 {
+    /** @use HasFactory<NewsArticleFactory> */
+    use HasFactory;
+
     protected $fillable = [
         'title', 'slug', 'excerpt', 'body', 'cover_path', 'status', 'author_user_id', 'published_at',
     ];

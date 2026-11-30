@@ -72,8 +72,6 @@
 
 @section('header_z', 'z-40')
 
-@section('account', 'guest')
-
 @section('header_container', 'narrow')
 
 @section('cart_count', '2')

@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Enums\ReviewStatus;
+use Database\Factories\ReviewFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -13,6 +15,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  */
 class Review extends Model
 {
+    /** @use HasFactory<ReviewFactory> */
+    use HasFactory;
+
     protected $fillable = [
         'user_id', 'book_id', 'order_item_id', 'rating', 'comment', 'published_at',
     ];

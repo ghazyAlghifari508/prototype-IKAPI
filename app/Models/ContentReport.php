@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Enums\ReportStatus;
+use Database\Factories\ContentReportFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -12,6 +14,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class ContentReport extends Model
 {
+    /** @use HasFactory<ContentReportFactory> */
+    use HasFactory;
+
     protected $fillable = [
         'reporter_user_id', 'target_type', 'target_id', 'reason', 'details',
     ];
