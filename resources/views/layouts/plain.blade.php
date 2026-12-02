@@ -16,6 +16,8 @@
 
   @stack('overlays')
 
+  <x-ikapi.flash />
+
   @include('components.ikapi.session-context')
 
   @stack('scripts')

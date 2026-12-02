@@ -51,6 +51,8 @@
     </div>
   </main>
 
+  <x-ikapi.flash />
+
   @include('components.ikapi.session-context')
 
   @stack('scripts')

@@ -1,248 +1,328 @@
 // akun_saya_profil_dropdown_navigasi_desktop
-// Ported verbatim from docs/design/prototype-copy/user/akun_saya_profil_dropdown_navigasi_desktop.html (inline <script>, 237 lines).
-// Only this wrapper is new: the module runs once the DOM is ready and only on its own page.
+// Buyer profile form behaviour. The form is real (PUT /akun/profil, multipart): the server validates, saves on the
+// signed-in buyer's own profile and answers with a redirect + flash alert. This module only adds the Shopee-style
+// cascading address selects, the photo preview/removal and the same checks the server enforces.
 import { onReady } from '../../shared.js';
 
 onReady(function () {
-    if (!document.querySelector('#profile-form')) return;
+    const form = document.querySelector('#profile-form');
+    if (!form) return;
 
-    const STORAGE_KEY = 'ikapi_user_profile';
-        const DEFAULT_PROFILE = {
-          fullName: 'Ahmad Hidayat',
-          email: 'ahmad.hidayat@literasi.id',
-          phone: '0812-3456-7890',
-          avatarUrl: null,
-          categories: ['Sastra & Fiksi', 'Budaya & Tradisi', 'Pendidikan']
-        };
+    const $ = (id) => document.getElementById(id);
+    const PHONE_RE = /^(?:\+62|62|0)[0-9]{8,13}$/;
+    const PHONE_MESSAGE = 'Nomor telepon tidak valid. Gunakan format 08xxxxxxxxxx atau +62xxxxxxxxxx.';
+    const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+    const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 
-        // Committed State (persisted) vs Draft State (in-flight editing)
-        let committedProfile = getStoredProfile();
-        let draftProfile = JSON.parse(JSON.stringify(committedProfile));
+    const flash = (message, type) => { if (window.IkapiFlash) window.IkapiFlash.show(message, type || 'error'); };
 
-        function getStoredProfile() {
-          try {
-            const raw = localStorage.getItem(STORAGE_KEY);
-            if (raw) return JSON.parse(raw);
-          } catch (e) {}
-          return Object.assign({}, DEFAULT_PROFILE);
+    /* ---------- field errors ---------- */
+    function fieldError(name, message) {
+        const el = form.querySelector('[data-field-error="' + name + '"]');
+        const input = form.querySelector('[name="' + name + '"]');
+        if (el) { el.textContent = message || ''; el.classList.toggle('hidden', !message); }
+        if (input) {
+            input.classList.toggle('border-red-300', !!message);
+            input.classList.toggle('border-border-subtle', !message);
         }
+    }
 
-        function saveStoredProfile(p) {
-          try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
-          } catch (e) {}
-        }
+    /* ---------- cascading address selects ---------- */
+    const fieldset = $('address-fieldset');
+    const regency = $('regency');
+    const district = $('district');
+    const village = $('village');
+    const postal = $('postal-code');
+    const detail = $('address-detail');
+    const addressError = $('address-error');
 
-        let toastTimer = null;
-        function showToast(message, icon = 'check_circle') {
-          const toast = document.getElementById('toast-notification');
-          const msg = document.getElementById('toastMessage');
-          const ic = document.getElementById('toastIcon');
-          if (!toast || !msg) return;
-
-          msg.textContent = message;
-          if (ic) ic.textContent = icon;
-          toast.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
-          toast.classList.add('translate-y-0', 'opacity-100');
-
-          if (toastTimer) clearTimeout(toastTimer);
-          toastTimer = setTimeout(() => {
-            toast.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none');
-            toast.classList.remove('translate-y-0', 'opacity-100');
-          }, 2800);
-        }
-
-        function getInitials(name) {
-          if (!name) return 'AH';
-          const parts = name.trim().split(/\s+/);
-          if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-          return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-        }
-
-        function syncGlobalIdentity(profile) {
-          const initials = getInitials(profile.fullName);
-
-          // Text elements
-          const headerName = document.getElementById('header-user-name');
-          const dropdownName = document.getElementById('dropdown-user-name');
-          const sidebarName = document.getElementById('sidebar-user-name');
-
-          if (headerName) headerName.textContent = profile.fullName;
-          if (dropdownName) dropdownName.textContent = profile.fullName;
-          if (sidebarName) sidebarName.textContent = profile.fullName;
-
-          // Avatar elements
-          const avatarContainers = [
-            { id: 'header-avatar', initialsId: 'header-avatar-initials' },
-            { id: 'sidebar-avatar', initialsId: 'sidebar-avatar-initials' }
-          ];
-
-          avatarContainers.forEach(t => {
-            const container = document.getElementById(t.id);
-            if (!container) return;
-            if (profile.avatarUrl) {
-              container.innerHTML = `<img src="${profile.avatarUrl}" alt="Avatar" class="w-full h-full object-cover">`;
-            } else {
-              container.innerHTML = `<span id="${t.initialsId}">${initials}</span>`;
-            }
-          });
-        }
-
-        function syncDraftFormView() {
-          const nameInput = document.getElementById('full-name');
-          const phoneInput = document.getElementById('phone');
-          const formAvatar = document.getElementById('form-avatar');
-
-          if (nameInput) nameInput.value = draftProfile.fullName;
-          if (phoneInput) phoneInput.value = draftProfile.phone;
-
-          if (formAvatar) {
-            if (draftProfile.avatarUrl) {
-              formAvatar.innerHTML = `<img src="${draftProfile.avatarUrl}" alt="Avatar Preview" class="w-full h-full object-cover">`;
-            } else {
-              formAvatar.innerHTML = `<span id="form-avatar-initials">${getInitials(draftProfile.fullName)}</span>`;
-            }
-          }
-
-          // Sync chips
-          const chips = document.querySelectorAll('.category-chip');
-          chips.forEach(chip => {
-            const cat = chip.getAttribute('data-category');
-            const isSelected = draftProfile.categories.includes(cat);
-            if (isSelected) {
-              chip.className = 'category-chip px-3.5 py-1.5 rounded-xl text-[13px] font-semibold transition-all bg-primary text-white shadow-xs';
-            } else {
-              chip.className = 'category-chip px-3.5 py-1.5 rounded-xl text-[13px] font-semibold transition-all bg-surface-neutral text-ink-body hover:bg-surface-soft border border-border-subtle';
-            }
-          });
-        }
-
-        // Input change handlers (draft only)
-        function handleNameInput(e) {
-          draftProfile.fullName = e.target.value;
-          const initials = getInitials(draftProfile.fullName);
-          const formInitials = document.getElementById('form-avatar-initials');
-          if (formInitials) formInitials.textContent = initials;
-        }
-
-        function handlePhoneInput(e) {
-          draftProfile.phone = e.target.value;
-        }
-
-        // Photo Upload Handler (Draft only)
-        function handlePhotoUpload(e) {
-          const file = e.target.files?.[0];
-          if (!file) return;
-
-          if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-            showToast('Format berkas harus JPG, PNG, atau WebP', 'error');
-            return;
-          }
-
-          if (file.size > 2 * 1024 * 1024) {
-            showToast('Ukuran berkas maksimal 2.0 MB', 'error');
-            return;
-          }
-
-          const reader = new FileReader();
-          reader.onload = function(evt) {
-            draftProfile.avatarUrl = evt.target.result;
-            syncDraftFormView();
-            showToast('Pratinjau foto diperbarui (tekan Simpan untuk menerapkan)', 'image');
-          };
-          reader.readAsDataURL(file);
-        }
-
-        function handleDeletePhoto() {
-          draftProfile.avatarUrl = null;
-          const input = document.getElementById('photo-input');
-          if (input) input.value = '';
-          syncDraftFormView();
-          showToast('Foto profil dihapus dari pratinjau', 'delete');
-        }
-
-        // Category Chip Toggle (Draft only)
-        function toggleCategoryChip(btn) {
-          const cat = btn.getAttribute('data-category');
-          if (!cat) return;
-
-          const idx = draftProfile.categories.indexOf(cat);
-          if (idx > -1) {
-            draftProfile.categories.splice(idx, 1);
-          } else {
-            draftProfile.categories.push(cat);
-          }
-          syncDraftFormView();
-        }
-
-        // Form Submit Handler (Commit changes)
-        function handleProfileSubmit(e) {
-          e.preventDefault();
-          const nameVal = draftProfile.fullName.trim();
-          if (!nameVal) {
-            showToast('Nama lengkap tidak boleh kosong', 'error');
-            document.getElementById('full-name')?.focus();
-            return;
-          }
-
-          draftProfile.fullName = nameVal;
-          committedProfile = JSON.parse(JSON.stringify(draftProfile));
-          saveStoredProfile(committedProfile);
-
-          syncGlobalIdentity(committedProfile);
-          syncDraftFormView();
-          showToast('Informasi profil berhasil disimpan');
-        }
-
-        // Form Cancel / Reset Handler (Revert draft to committed)
-        function handleProfileCancel() {
-          draftProfile = JSON.parse(JSON.stringify(committedProfile));
-          const input = document.getElementById('photo-input');
-          if (input) input.value = '';
-          syncDraftFormView();
-          showToast('Perubahan formulir dibatalkan', 'undo');
-        }
-
-        // Account Dropdown Interactions
-        document.addEventListener('DOMContentLoaded', () => {
-          syncGlobalIdentity(committedProfile);
-          syncDraftFormView();
-
-          const toggleBtn = document.getElementById('toggle-dropdown-btn');
-          const dropdownMenu = document.getElementById('header-user-dropdown');
-
-          function openDropdown() {
-            if (!dropdownMenu) return;
-            dropdownMenu.classList.remove('hidden');
-            toggleBtn?.setAttribute('aria-expanded', 'true');
-          }
-
-          function closeDropdown() {
-            if (!dropdownMenu) return;
-            dropdownMenu.classList.add('hidden');
-            toggleBtn?.setAttribute('aria-expanded', 'false');
-          }
-
-          if (toggleBtn && dropdownMenu) {
-            toggleBtn.addEventListener('click', (e) => {
-              e.stopPropagation();
-              const isHidden = dropdownMenu.classList.contains('hidden');
-              if (isHidden) openDropdown();
-              else closeDropdown();
-            });
-
-            document.addEventListener('click', (e) => {
-              if (!dropdownMenu.contains(e.target) && !toggleBtn.contains(e.target)) {
-                closeDropdown();
-              }
-            });
-
-            document.addEventListener('keydown', (e) => {
-              if (e.key === 'Escape') closeDropdown();
-            });
-          }
+    function setOptions(select, items, placeholder) {
+        select.textContent = '';
+        const first = document.createElement('option');
+        first.value = '';
+        first.textContent = placeholder;
+        select.appendChild(first);
+        items.forEach(function (item) {
+            const option = document.createElement('option');
+            option.value = item.code;
+            option.textContent = item.name;
+            select.appendChild(option);
         });
+    }
 
-    // Prototype markup calls these from inline handlers; ES modules are scoped, so publish them.
-    Object.assign(window, { handleDeletePhoto, handleNameInput, handlePhoneInput, handlePhotoUpload, handleProfileCancel, handleProfileSubmit, toggleCategoryChip });
+    function lockSelect(select, placeholder) {
+        setOptions(select, [], placeholder);
+        select.disabled = true;
+    }
+
+    async function loadChildren(select, urlTemplate, code, placeholder) {
+        select.disabled = true;
+        setOptions(select, [], 'Memuat...');
+        try {
+            const res = await fetch(urlTemplate.replace('__CODE__', encodeURIComponent(code)), {
+                headers: { Accept: 'application/json' },
+                credentials: 'same-origin',
+            });
+            if (res.status === 401 || res.status === 419) throw new Error('session');
+            if (!res.ok) throw new Error('http');
+            const body = await res.json();
+            const items = Array.isArray(body.data) ? body.data : [];
+            setOptions(select, items, placeholder);
+            select.disabled = items.length === 0;
+            if (items.length === 0) setOptions(select, [], 'Data wilayah tidak tersedia');
+            return true;
+        } catch (err) {
+            lockSelect(select, 'Gagal memuat. Pilih ulang induknya');
+            flash(err && err.message === 'session'
+                ? 'Sesi berakhir. Muat ulang halaman lalu masuk kembali.'
+                : 'Daftar wilayah tidak dapat dimuat. Periksa koneksi lalu coba lagi.');
+            return false;
+        }
+    }
+
+    /* Kode Pos is a typed field with suggestions: the codes of the kecamatan fill a datalist and the code of the
+       chosen desa/kelurahan is filled in unless the person already typed something else. */
+    const postalList = $('postal-suggestions');
+    const POSTAL_RE = /^[0-9]{5}$/;
+    // true from the moment a desa/kelurahan is picked until the person types in the field themselves, so the
+    // suggestion for a newly chosen desa replaces an old value but never a code typed after choosing it.
+    let postalAuto = false;
+
+    function setSuggestions(codes) {
+        postalList.textContent = '';
+        codes.forEach(function (code) {
+            const option = document.createElement('option');
+            option.value = code;
+            postalList.appendChild(option);
+        });
+    }
+
+    function clearPostal() {
+        setSuggestions([]);
+        if (postalAuto) postal.value = '';
+    }
+
+    async function loadPostalCodes(villageCode) {
+        try {
+            const res = await fetch(fieldset.dataset.postalUrl.replace('__CODE__', encodeURIComponent(villageCode)), {
+                headers: { Accept: 'application/json' },
+                credentials: 'same-origin',
+            });
+            if (res.status === 401 || res.status === 419) throw new Error('session');
+            if (!res.ok) throw new Error('http');
+            const body = await res.json();
+            const items = Array.isArray(body.data) ? body.data : [];
+            setSuggestions(items.map((i) => i.code));
+            if (postalAuto) {
+                postal.value = typeof body.suggested === 'string' && POSTAL_RE.test(body.suggested) ? body.suggested : '';
+            }
+        } catch (err) {
+            // Suggestions are a convenience: the field stays usable by typing.
+            if (err && err.message === 'session') flash('Sesi berakhir. Muat ulang halaman lalu masuk kembali.');
+        }
+    }
+
+    postal.addEventListener('input', function () {
+        postalAuto = false;
+        fieldError('postal_code', '');
+        addressError.classList.add('hidden');
+    });
+
+    regency.addEventListener('change', async function () {
+        addressError.classList.add('hidden');
+        postalAuto = true; // the old kode pos belongs to the previous area
+        clearPostal();
+        lockSelect(village, 'Pilih Kecamatan dulu');
+        if (!regency.value) { lockSelect(district, 'Pilih Kabupaten/Kota dulu'); return; }
+        await loadChildren(district, fieldset.dataset.districtsUrl, regency.value, 'Pilih Kecamatan');
+    });
+
+    district.addEventListener('change', async function () {
+        addressError.classList.add('hidden');
+        postalAuto = true;
+        clearPostal();
+        if (!district.value) { lockSelect(village, 'Pilih Kecamatan dulu'); return; }
+        await loadChildren(village, fieldset.dataset.villagesUrl, district.value, 'Pilih Desa/Kelurahan');
+    });
+
+    village.addEventListener('change', function () {
+        addressError.classList.add('hidden');
+        postalAuto = true;
+        if (!village.value) { clearPostal(); return; }
+        loadPostalCodes(village.value);
+    });
+
+    [detail].forEach(function (el) {
+        el.addEventListener('input', function () { addressError.classList.add('hidden'); });
+    });
+
+    /* ---------- photo ---------- */
+    const photoInput = $('photo-input');
+    const avatarBox = $('form-avatar');
+    const deleteBtn = $('btn-delete-photo');
+    const removeFlag = $('remove-avatar');
+    const photoError = $('photo-error');
+
+    function paintAvatar(src) {
+        avatarBox.textContent = '';
+        if (src) {
+            const img = document.createElement('img');
+            img.src = src;
+            img.alt = 'Foto profil';
+            img.className = 'w-full h-full object-cover';
+            avatarBox.appendChild(img);
+        } else {
+            const span = document.createElement('span');
+            span.id = 'form-avatar-initials';
+            span.textContent = initialsOf($('full-name').value) || avatarBox.dataset.initials || '?';
+            avatarBox.appendChild(span);
+        }
+        deleteBtn.classList.toggle('hidden', !src);
+    }
+
+    function initialsOf(name) {
+        const parts = name.trim().split(/\s+/).filter(Boolean);
+        if (parts.length === 0) return '';
+        if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    const presetInputs = Array.from(document.querySelectorAll('input[name="avatar_preset"]'));
+    const clearPresets = () => presetInputs.forEach(function (input) { input.checked = false; });
+
+    presetInputs.forEach(function (input) {
+        input.addEventListener('change', function () {
+            if (!input.checked) return;
+            photoInput.value = ''; // a preset replaces a pending upload
+            photoError.classList.add('hidden');
+            removeFlag.value = '0';
+            paintAvatar(input.dataset.avatarSrc);
+            flash('Avatar dipilih. Tekan Simpan Perubahan untuk menerapkan.', 'info');
+        });
+    });
+
+    photoInput.addEventListener('change', function () {
+        photoError.classList.add('hidden');
+        const file = photoInput.files && photoInput.files[0];
+        if (!file) return;
+
+        let problem = '';
+        if (AVATAR_TYPES.indexOf(file.type) === -1) problem = 'Format foto harus JPG, PNG, atau WebP.';
+        else if (file.size > AVATAR_MAX_BYTES) problem = 'Ukuran foto maksimal 2 MB.';
+
+        if (problem) {
+            photoInput.value = '';
+            photoError.textContent = problem;
+            photoError.classList.remove('hidden');
+            flash(problem);
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = function (evt) {
+            removeFlag.value = '0';
+            clearPresets(); // an upload replaces a chosen preset
+            paintAvatar(String(evt.target.result));
+            flash('Pratinjau foto diperbarui. Tekan Simpan Perubahan untuk menerapkan.', 'info');
+        };
+        reader.onerror = function () { flash('Foto tidak dapat dibaca. Pilih berkas lain.'); };
+        reader.readAsDataURL(file);
+    });
+
+    deleteBtn.addEventListener('click', function () {
+        photoInput.value = '';
+        clearPresets();
+        removeFlag.value = '1';
+        paintAvatar(null);
+        flash('Foto profil akan dihapus setelah kamu menekan Simpan Perubahan.', 'info');
+    });
+
+    $('full-name').addEventListener('input', function () {
+        fieldError('name', '');
+        if (!avatarBox.querySelector('img')) paintAvatar(null);
+    });
+    $('phone').addEventListener('input', function () { fieldError('phone', ''); });
+    $('birth-date').addEventListener('input', function () { fieldError('birth_date', ''); });
+
+    /* ---------- submit ---------- */
+    let busy = false;
+
+    function setBusy(on) {
+        busy = on;
+        const btn = $('btn-save-profile');
+        btn.disabled = on;
+        btn.setAttribute('aria-busy', on ? 'true' : 'false');
+        btn.querySelector('[data-save-label]').textContent = on ? 'Menyimpan...' : 'Simpan Perubahan';
+        const icon = btn.querySelector('[data-save-icon]');
+        icon.textContent = on ? 'progress_activity' : 'save';
+        icon.classList.toggle('animate-spin', on);
+    }
+    window.addEventListener('pageshow', function () { if (busy) setBusy(false); });
+
+    form.addEventListener('submit', function (e) {
+        if (busy) { e.preventDefault(); return; }
+
+        const name = $('full-name').value.replace(/\s+/g, ' ').trim();
+        const phone = $('phone').value.replace(/[\s().\-]+/g, '');
+        const problems = [];
+
+        if (name.length < 2) {
+            fieldError('name', name === '' ? 'Nama lengkap tidak boleh kosong.' : 'Nama lengkap minimal 2 karakter.');
+            problems.push('name');
+        } else fieldError('name', '');
+
+        if (!PHONE_RE.test(phone)) {
+            fieldError('phone', phone === '' ? 'Nomor WhatsApp / HP wajib diisi.' : PHONE_MESSAGE);
+            problems.push('phone');
+        } else fieldError('phone', '');
+
+        const birth = $('birth-date').value;
+        const today = new Date();
+        const todayText = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+        if (birth && (birth > todayText || birth < '1900-01-01')) {
+            fieldError('birth_date', birth > todayText ? 'Tanggal lahir tidak boleh melewati hari ini.' : 'Tanggal lahir tidak valid.');
+            problems.push('birth');
+        } else fieldError('birth_date', '');
+
+        const postalValue = postal.value.trim();
+        if (postalValue !== '' && !POSTAL_RE.test(postalValue)) {
+            fieldError('postal_code', 'Kode pos harus terdiri dari 5 angka.');
+            problems.push('postal');
+        } else fieldError('postal_code', '');
+
+        /* Address is all-or-nothing: either leave it empty or complete every level plus the detail. The kode pos
+           is optional (typed, with suggestions). */
+        const parts = [regency.value, district.value, village.value, detail.value.trim()];
+        const filled = parts.filter(Boolean).length;
+        if (filled > 0 && filled < parts.length) {
+            let message = 'Lengkapi alamat: ';
+            if (!regency.value) message += 'pilih Kabupaten/Kota.';
+            else if (!district.value) message += 'pilih Kecamatan.';
+            else if (!village.value) message += 'pilih Desa/Kelurahan.';
+            else message += 'isi detail alamat (nama jalan, nomor rumah, RT/RW).';
+            addressError.textContent = message;
+            addressError.classList.remove('hidden');
+            problems.push('address');
+        } else if (filled === parts.length && detail.value.trim().length < 5) {
+            addressError.textContent = 'Detail alamat terlalu singkat. Tulis nama jalan, nomor rumah, RT/RW, atau patokan.';
+            addressError.classList.remove('hidden');
+            problems.push('address');
+        } else {
+            addressError.classList.add('hidden');
+        }
+
+        if (problems.length) {
+            e.preventDefault();
+            flash('Perubahan belum disimpan. Periksa kolom yang ditandai.');
+            const target = problems[0] === 'name' ? $('full-name')
+                : problems[0] === 'phone' ? $('phone')
+                : problems[0] === 'birth' ? $('birth-date')
+                : problems[0] === 'postal' ? postal
+                : (!regency.value ? regency : !district.value ? district : !village.value ? village : detail);
+            target.focus();
+            return;
+        }
+
+        setBusy(true); // native submit continues; the server validates again and redirects with an alert
+    });
 });

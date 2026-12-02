@@ -13,13 +13,15 @@ use Illuminate\Database\Seeder;
  *     php artisan db:seed --class=DevelopmentSeeder
  *
  * This keeps framework setup, shared staging and production safe from demo
- * credentials. There is no approved mandatory reference dataset yet, so no
- * reference seeder is registered here either.
+ * credentials. Only neutral reference data is seeded here: the administrative
+ * regions of Jawa Barat used by the address selector.
  */
 class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        //
+        $this->call([
+            RegionSeeder::class,
+        ]);
     }
 }

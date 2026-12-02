@@ -33,6 +33,7 @@ use Database\Seeders\Development\CommerceSeeder;
 use Database\Seeders\Development\ContentSeeder;
 use Database\Seeders\Development\FinanceSeeder;
 use Database\Seeders\Development\IdentitySeeder;
+use Database\Seeders\Development\IkapiMemberSeeder;
 use Database\Seeders\Development\LibrarySeeder;
 use Database\Seeders\Development\PublisherSeeder;
 use Database\Seeders\Development\ReviewsAndModerationSeeder;
@@ -61,6 +62,8 @@ class DevelopmentSeeder extends Seeder
 
         DB::transaction(function (): void {
             $this->call([
+                RegionSeeder::class,
+                IkapiMemberSeeder::class,
                 IdentitySeeder::class,
                 PublisherSeeder::class,
                 CatalogSeeder::class,

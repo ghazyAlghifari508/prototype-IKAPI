@@ -92,10 +92,6 @@ onReady(function () {
             this.setAttribute('aria-label', show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
         });
 
-        $('google-btn').addEventListener('click', function () {
-            showBanner('Google OAuth belum tersedia pada prototype ini.');
-        });
-
         var params = new URLSearchParams(window.location.search);
         setRole(params.get('role') === 'publisher' ? 'publisher' : 'buyer');
     })();

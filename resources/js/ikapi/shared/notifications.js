@@ -5,6 +5,7 @@
 |   - portal pages      -> window.IkapiToast        (<x-ikapi.toast>)
 |   - buyer pages       -> window.IkapiBuyerToast   (data-ikapi-buyer-toast)
 |   - demo/reference    -> window.IkapiNotice       (demo notice renderer)
+|   - everything else   -> window.IkapiFlash        (<x-ikapi.flash> alert region, always loaded)
 |
 | Success notifications must only be requested after a real success response (see
 | docs/backend/frontend-integration/05-shared-form-and-http-contracts.md).
@@ -21,6 +22,9 @@ export function notify(message, variant = 'success') {
     }
     if (window.IkapiNotice && window.IkapiNotice.show) {
         return window.IkapiNotice.show(message, variant);
+    }
+    if (window.IkapiFlash && window.IkapiFlash.show) {
+        return window.IkapiFlash.show(message, variant);
     }
     return false;
 }
