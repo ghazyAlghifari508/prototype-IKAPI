@@ -70,6 +70,10 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(10)->by('password-reset|'.$request->ip());
         });
 
+        RateLimiter::for('google-link', function (Request $request) {
+            return Limit::perMinute(5)->by('google-link|'.$request->ip());
+        });
+
         RateLimiter::for('oauth', function (Request $request) {
             return Limit::perMinute(20)->by('oauth|'.$request->ip());
         });

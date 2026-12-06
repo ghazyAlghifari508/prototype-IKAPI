@@ -24,7 +24,8 @@ use Throwable;
  * - `callback` verifies the state, exchanges the code server-side, and reads the verified profile from Google.
  *
  * Safety rules: only buyers can use Google; a Google account is never merged into an existing email/password
- * account (that would let someone who pre-registered a victim's email take over the victim's later Google login);
+ * account on the strength of Google alone (someone who pre-registered a victim's email would take over the victim's
+ * later Google login). An existing account is only linked after its password is entered (GoogleAccountLinkController);
  * role and status are assigned here and never come from the request. Google accounts are created with a random
  * unusable password.
  */
@@ -37,6 +38,9 @@ class GoogleAuthController extends Controller
     private const USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
 
     private const STATE_KEY = 'google_oauth_state';
+
+    /** Session key of a Google account waiting for the owner of the same email to confirm with their password. */
+    public const LINK_KEY = 'google_link_pending';
 
     public function redirect(Request $request): RedirectResponse
     {
@@ -96,11 +100,45 @@ class GoogleAuthController extends Controller
             return $this->signInExisting($request, $existing);
         }
 
-        if (User::query()->where('email', $google['email'])->exists()) {
-            return $this->fail('Email '.$google['email'].' sudah terdaftar dengan kata sandi. Silakan masuk menggunakan email dan kata sandi.');
+        $sameEmail = User::query()->where('email', $google['email'])->first();
+
+        if ($sameEmail !== null) {
+            return $this->requestLink($request, $sameEmail, $google);
         }
 
         return $this->register($request, $google);
+    }
+
+    /**
+     * The email already belongs to an account that was not created through Google: ask for its password before
+     * connecting the two.
+     *
+     * @param  array{sub: string, email: string, name: string}  $google
+     */
+    private function requestLink(Request $request, User $user, array $google): RedirectResponse
+    {
+        if ($user->google_id !== null) {
+            return $this->fail('Email '.$google['email'].' sudah terhubung dengan akun Google lain. Masuk dengan akun Google yang sama seperti sebelumnya.');
+        }
+
+        if ($user->role !== UserRole::Buyer) {
+            return $this->fail('Login dengan Google hanya untuk akun pembeli.');
+        }
+
+        if (! $user->isActive()) {
+            return $this->fail('Akun kamu tidak aktif. Hubungi admin IKAPI untuk bantuan.');
+        }
+
+        $request->session()->put(self::LINK_KEY, [
+            'user_id' => $user->id,
+            'sub' => $google['sub'],
+            'email' => $google['email'],
+            'expires_at' => now()->addMinutes(10)->timestamp,
+        ]);
+
+        return redirect()
+            ->route('login.google.link')
+            ->with('info', 'Email '.$google['email'].' sudah terdaftar. Masukkan kata sandi akunmu untuk menghubungkannya dengan Google.');
     }
 
     private function signInExisting(Request $request, User $user): RedirectResponse

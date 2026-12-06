@@ -46,8 +46,8 @@ html, body { margin: 0; padding: 0; }
   <div id="register-root" hidden data-initial-role="{{ $initialRole }}" data-member-search-url="{{ route('ikapi-members.search') }}"></div>
 
   <!-- Role tabs -->
-  <div class="flex items-center gap-1 rounded-xl border border-border-subtle bg-surface-neutral p-1" role="tablist" aria-label="Pilih jenis akun">
-    <button type="button" id="tab-buyer" role="tab" aria-selected="true" aria-controls="buyer-form" class="role-tab focus-ring flex-1 rounded-lg bg-white px-3 py-2 text-[13px] font-bold text-primary shadow-sm">Pembeli</button>
+  <div data-role-tabs class="flex items-center gap-1 rounded-xl border border-border-subtle bg-surface-neutral p-1" role="tablist" aria-label="Pilih jenis akun">
+    <button type="button" id="tab-buyer" role="tab" aria-selected="true" aria-controls="buyer-form" class="role-tab focus-ring flex-1 rounded-lg px-3 py-2 text-[13px] font-bold text-primary">Pembeli</button>
     <button type="button" id="tab-publisher" role="tab" aria-selected="false" aria-controls="publisher-form" class="role-tab focus-ring flex-1 rounded-lg px-3 py-2 text-[13px] font-semibold text-ink-muted hover:text-ink-body">Penerbit</button>
   </div>
 
@@ -265,7 +265,7 @@ html, body { margin: 0; padding: 0; }
 
   <div class="pt-1 text-center">
     <p class="text-[13px] text-ink-muted" id="switch-text">Sudah punya akun?</p>
-    <a id="switch-link" class="focus-ring mt-1 inline-block rounded text-[13px] font-semibold text-primary hover:text-primary-hover hover:underline" href="{{ $links('login') }}">Masuk</a>
+    <a id="switch-link" data-auth-swap="back" class="focus-ring mt-1 inline-block rounded text-[13px] font-semibold text-primary hover:text-primary-hover hover:underline" href="{{ $links('login') }}">Masuk</a>
   </div>
 
   <p class="text-center text-[12px] text-ink-muted">

@@ -4,7 +4,7 @@
 | Three groups:
 |   1. Shared infrastructure always loads: shell interactions, modal, toast, flash alerts and the
 |      reusable HTTP / form / notification / session-context helpers.
-|   2. Real account flows (login, register, forgot/reset password, onboarding, profile) always load: they are server-backed
+|   2. Real account flows (login, admin login, register, forgot/reset password, onboarding, profile) always load: they are server-backed
 |      presentation modules with no simulated state and each only runs on its own page.
 |   3. Prototype demo modules load ONLY when the server-rendered runtime flag says the development
 |      preview is enabled (config/frontend-transition.php). Production is hard-disabled, so a legacy
@@ -25,6 +25,7 @@ import './ikapi/shared/http.js';
 import './ikapi/shared/form-errors.js';
 import './ikapi/shared/notifications.js';
 import './ikapi/shared/flash.js';
+import './ikapi/shared/auth-swap.js';
 
 /* Real (server-backed) account flows: presentation only, no demo state. Each module runs only on its own page. */
 import './ikapi/p6/auth/login.js';
@@ -32,6 +33,8 @@ import './ikapi/p6/auth/register.js';
 import './ikapi/p6/auth/onboarding.js';
 import './ikapi/p6/auth/forgot-password.js';
 import './ikapi/p6/auth/reset-password.js';
+import './ikapi/p6/auth/google-link.js';
+import './ikapi/p9/login.js';
 import './ikapi/p6/account/profile.js';
 import './ikapi/p6/account/device.js';
 
@@ -92,7 +95,6 @@ async function bootDemoPreview() {
     await import('./ikapi/p9/payouts.js');
     await import('./ikapi/p9/communities.js');
     await import('./ikapi/p9/discussion-moderation.js');
-    await import('./ikapi/p9/login.js');
 }
 
 if (demoPreview) {

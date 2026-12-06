@@ -111,7 +111,7 @@
   </form>
 
   <div class="pt-2 flex flex-col items-center gap-2 text-[13.5px]">
-    <a href="{{ route('login') }}" class="text-primary hover:text-primary-hover font-semibold inline-flex items-center gap-1.5 hover:underline">
+    <a href="{{ route('login') }}" data-auth-swap="back" class="text-primary hover:text-primary-hover font-semibold inline-flex items-center gap-1.5 hover:underline">
       <span class="material-symbols-outlined text-[16px]">arrow_back</span>
       <span>Kembali ke Masuk</span>
     </a>

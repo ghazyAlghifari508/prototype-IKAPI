@@ -4,6 +4,7 @@
 // This module only adds: role tabs, the publisher 3-step wizard, the same checks the server enforces (so mistakes
 // are caught before a round trip), busy state, and the IKAPI member-number suggestion list.
 import { onReady } from '../../shared.js';
+import { initRoleTabs, playRoleSwap } from '../../shared/role-tabs.js';
 
 onReady(function () {
     const buyerForm = document.querySelector('#buyer-form');
@@ -101,12 +102,16 @@ onReady(function () {
     });
 
     /* ---------- role switch ---------- */
+    /* The white highlight is the sliding indicator, so the active tab only changes colour and weight. */
+    const tabs = initRoleTabs(document.querySelector('[data-role-tabs]'));
+
     function paintTab(btn, active) {
         btn.className = 'role-tab focus-ring flex-1 rounded-lg px-3 py-2 text-[13px] ' +
-            (active ? 'bg-white font-bold text-primary shadow-sm' : 'font-semibold text-ink-muted hover:text-ink-body');
+            (active ? 'font-bold text-primary' : 'font-semibold text-ink-muted hover:text-ink-body');
     }
 
     function setRole(next, opts) {
+        const previous = role;
         role = next === 'publisher' ? 'publisher' : 'buyer';
         const isBuyer = role === 'buyer';
 
@@ -134,10 +139,20 @@ onReady(function () {
         const url = new URL(window.location.href);
         url.searchParams.set('role', role);
         window.history.replaceState({}, '', url);
+
+        if (opts && opts.animate && previous !== role) {
+            tabs.move();
+            playRoleSwap([
+                $('auth-heading').parentElement,
+                isBuyer ? buyerForm : publisherForm,
+                isBuyer ? $('google-block') : null,
+                $('switch-text').parentElement
+            ], isBuyer ? -1 : 1);
+        }
     }
 
-    $('tab-buyer').addEventListener('click', function () { setRole('buyer'); });
-    $('tab-publisher').addEventListener('click', function () { setRole('publisher'); });
+    $('tab-buyer').addEventListener('click', function () { setRole('buyer', { animate: true }); });
+    $('tab-publisher').addEventListener('click', function () { setRole('publisher', { animate: true }); });
 
     /* ---------- password visibility ---------- */
     document.querySelectorAll('[data-toggle-pw]').forEach(function (btn) {

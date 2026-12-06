@@ -115,11 +115,11 @@
 
   <!-- Bottom Links: Back to Login & Need Help -->
   <div class="pt-2 flex flex-col items-center gap-2 text-[13.5px]">
-    <a id="back-to-login" href="{{ $links('login') }}" data-path="login" class="text-primary hover:text-primary-hover font-semibold inline-flex items-center gap-1.5 hover:underline">
+    <a id="back-to-login" href="{{ $links('login') }}" data-path="login" data-auth-swap="back" class="text-primary hover:text-primary-hover font-semibold inline-flex items-center gap-1.5 hover:underline">
       <span class="material-symbols-outlined text-[16px]">arrow_back</span>
       <span>Kembali ke Masuk</span>
     </a>
-    <a href="{{ $links('register') }}" class="text-[12.5px] text-ink-muted hover:text-primary transition-colors">
+    <a href="{{ $links('register') }}" data-auth-swap="forward" class="text-[12.5px] text-ink-muted hover:text-primary transition-colors">
       Belum punya akun? Daftar sekarang
     </a>
   </div>

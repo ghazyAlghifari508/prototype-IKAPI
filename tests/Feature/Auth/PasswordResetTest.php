@@ -159,7 +159,12 @@ it('rate limits the endpoint per client', function () {
         $this->post(route('password.email'), ['email' => "nobody{$i}@example.test"]);
     }
 
-    $this->post(route('password.email'), ['email' => 'nobody11@example.test'])->assertStatus(429);
+    // blocked: an alert on the form instead of a 429 error page
+    $this->post(route('password.email'), ['email' => 'nobody11@example.test'])
+        ->assertRedirect(route('password.request'))
+        ->assertSessionHas('error');
+
+    $this->postJson(route('password.email'), ['email' => 'nobody12@example.test'])->assertStatus(429);
 });
 
 it('still allows a retry when the mail server fails and tells the person', function () {

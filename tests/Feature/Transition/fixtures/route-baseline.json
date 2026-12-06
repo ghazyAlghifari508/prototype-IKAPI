@@ -550,6 +550,25 @@
     },
     {
         "method": "GET|HEAD",
+        "uri": "masuk/google/hubungkan",
+        "name": "login.google.link",
+        "middleware": [
+            "web",
+            "guest"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "masuk/google/hubungkan",
+        "name": "login.google.link.store",
+        "middleware": [
+            "web",
+            "guest",
+            "throttle:google-link"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
         "uri": "anggota-ikapi/saran",
         "name": "ikapi-members.search",
         "middleware": [

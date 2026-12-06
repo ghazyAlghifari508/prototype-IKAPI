@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\EmailVerificationPageController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
+use App\Http\Controllers\Auth\GoogleAccountLinkController;
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Auth\IkapiMemberSearchController;
 use App\Http\Controllers\Auth\LoginController;
@@ -50,6 +51,12 @@ Route::middleware('guest')->group(function () {
     Route::get('/masuk/google/callback', [GoogleAuthController::class, 'callback'])
         ->middleware('throttle:oauth')
         ->name('login.google.callback');
+    // Existing email/password account + Google: confirm with the account password before connecting.
+    Route::get('/masuk/google/hubungkan', [GoogleAccountLinkController::class, 'show'])
+        ->name('login.google.link');
+    Route::post('/masuk/google/hubungkan', [GoogleAccountLinkController::class, 'store'])
+        ->middleware('throttle:google-link')
+        ->name('login.google.link.store');
     Route::get('/anggota-ikapi/saran', IkapiMemberSearchController::class)
         ->middleware('throttle:ikapi-members')
         ->name('ikapi-members.search');

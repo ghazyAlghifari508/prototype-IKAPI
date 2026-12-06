@@ -30,8 +30,8 @@ html, body { margin: 0; padding: 0; }
 
 @section('content')
   <!-- Role tabs -->
-  <div class="flex items-center gap-1 rounded-xl border border-border-subtle bg-surface-neutral p-1" role="tablist" aria-label="Pilih jenis akun">
-    <button type="button" id="tab-buyer" role="tab" aria-selected="true" aria-controls="auth-panel" class="role-tab focus-ring flex-1 rounded-lg bg-white px-3 py-2 text-[13px] font-bold text-primary shadow-sm">
+  <div data-role-tabs class="flex items-center gap-1 rounded-xl border border-border-subtle bg-surface-neutral p-1" role="tablist" aria-label="Pilih jenis akun">
+    <button type="button" id="tab-buyer" role="tab" aria-selected="true" aria-controls="auth-panel" class="role-tab focus-ring flex-1 rounded-lg px-3 py-2 text-[13px] font-bold text-primary">
       Pembeli
     </button>
     <button type="button" id="tab-publisher" role="tab" aria-selected="false" aria-controls="auth-panel" class="role-tab focus-ring flex-1 rounded-lg px-3 py-2 text-[13px] font-semibold text-ink-muted hover:text-ink-body">
@@ -57,6 +57,7 @@ html, body { margin: 0; padding: 0; }
   <form class="space-y-4" id="auth-form" method="POST" action="{{ route('login.store') }}" novalidate="">
     @csrf
     <input type="hidden" name="next" value="{{ request('next') }}">
+    <input type="hidden" name="portal" id="portal-field" value="{{ in_array(old('portal'), ['buyer', 'publisher'], true) ? old('portal') : (request('role') === 'publisher' ? 'publisher' : 'buyer') }}">
     <div class="space-y-1.5">
       <label class="block text-[13px] font-bold text-ink-body" for="email-field">Alamat Email <span class="text-red-500">*</span></label>
       <div class="relative flex items-center">
@@ -71,13 +72,13 @@ html, body { margin: 0; padding: 0; }
     <div class="space-y-1.5">
       <div class="flex items-center justify-between">
         <label class="text-[13px] font-bold text-ink-body" for="password-field">Kata Sandi <span class="text-red-500">*</span></label>
-        <a id="forgot-link" class="focus-ring rounded text-[12px] font-semibold text-primary transition-colors hover:text-primary-hover hover:underline" href="{{ $links('password.request') }}">Lupa kata sandi?</a>
+        <a id="forgot-link" data-auth-swap="forward" class="focus-ring rounded text-[12px] font-semibold text-primary transition-colors hover:text-primary-hover hover:underline" href="{{ $links('password.request') }}">Lupa kata sandi?</a>
       </div>
       <div class="relative flex items-center">
         <span class="pointer-events-none absolute left-0 pl-3.5 text-ink-muted">
           <span class="material-symbols-outlined text-[19px]">key</span>
         </span>
-        <input id="password-field" name="password" type="password" autocomplete="current-password" required="" placeholder="Minimal 6 karakter" aria-describedby="password-error-msg" class="h-11 w-full rounded-xl border border-border-subtle bg-surface-neutral pl-10 pr-10 text-[14px] text-ink-body outline-none transition-all placeholder:text-ink-muted focus:border-primary focus:bg-white focus:ring-2 focus:ring-[#673de633]">
+        <input id="password-field" name="password" type="password" autocomplete="current-password" required="" placeholder="Masukkan kata sandi" aria-describedby="password-error-msg" class="h-11 w-full rounded-xl border border-border-subtle bg-surface-neutral pl-10 pr-10 text-[14px] text-ink-body outline-none transition-all placeholder:text-ink-muted focus:border-primary focus:bg-white focus:ring-2 focus:ring-[#673de633]">
         <button type="button" id="toggle-pw-btn" aria-label="Tampilkan kata sandi" class="focus-ring absolute right-2.5 rounded p-1 text-ink-muted transition-colors hover:text-ink-body">
           <span class="material-symbols-outlined text-[19px]" id="pw-visibility-icon">visibility</span>
         </button>
@@ -116,7 +117,7 @@ html, body { margin: 0; padding: 0; }
   <!-- Role-aware secondary navigation -->
   <div class="pt-1 text-center">
     <p class="text-[13px] text-ink-muted" id="switch-text">Belum memiliki akun IKAPI Store?</p>
-    <a id="switch-link" class="focus-ring mt-1 inline-block rounded text-[13px] font-semibold text-primary hover:text-primary-hover hover:underline" href="{{ $links('register') }}">Daftar Sekarang</a>
+    <a id="switch-link" data-auth-swap="forward" class="focus-ring mt-1 inline-block rounded text-[13px] font-semibold text-primary hover:text-primary-hover hover:underline" href="{{ $links('register') }}">Daftar Sekarang</a>
   </div>
 
   <p class="text-center text-[12px] text-ink-muted">
