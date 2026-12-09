@@ -2,7 +2,11 @@
 
 namespace App\Providers;
 
+use App\Contracts\Payments\EntitlementGranter;
 use App\Contracts\Payments\PaymentGateway;
+use App\Contracts\Payments\PublisherEarningRecorder;
+use App\Services\Entitlements\GrantBookEntitlement;
+use App\Services\Finance\RecordPublisherEarning;
 use App\Services\Payments\MidtransPaymentGateway;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
@@ -21,5 +25,8 @@ class PaymentServiceProvider extends ServiceProvider
 
             return new MidtransPaymentGateway($config);
         });
+
+        $this->app->singleton(EntitlementGranter::class, GrantBookEntitlement::class);
+        $this->app->singleton(PublisherEarningRecorder::class, RecordPublisherEarning::class);
     }
 }

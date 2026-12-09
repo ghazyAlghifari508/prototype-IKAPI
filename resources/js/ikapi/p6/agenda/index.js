@@ -375,10 +375,10 @@ onReady(function () {
           }
         }
 
-        document.addEventListener('DOMContentLoaded', () => {
+        (() => {
           renderCalendar();
           renderFilteredEvents();
-        });
+        })();
 
     // Prototype markup calls these from inline handlers; ES modules are scoped, so publish them.
     Object.assign(window, { closeArticleModal, closeFeaturedEventModal, downloadIcsFile, nextCalendarMonth, openArticleModal, openFeaturedEventModal, prevCalendarMonth, resetCalendarSelection, setViewState, shareArticle });

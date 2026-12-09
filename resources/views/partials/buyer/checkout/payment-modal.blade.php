@@ -4,9 +4,9 @@
 @endif
 
 {{--
-  Payment overlay + cart toast - owner: Ghazy. Extracted verbatim from buyer/checkout/cart.blade.php.
-  This is the prototype simulation: no Midtrans script, token, webhook or persisted mutation. The
-  payment module refuses to run it when config('frontend-transition.demo_preview') is off.
+  Payment overlay + cart toast - owner: Ghazy. Extracted from buyer/checkout/cart.blade.php.
+  In prototype mode the backend persists orders/payments and completes demo payments atomically;
+  in midtrans mode the actual Snap token flow is used. QA controls render only when explicitly enabled.
 --}}
 @php
     if (! isset($links)) {
@@ -33,7 +33,7 @@
               <span class="text-[11px] text-ink-muted block uppercase font-bold tracking-wider">Total Pembayaran</span>
               <span id="snap-total-display" class="text-[26px] font-bold text-ink-body font-sans leading-tight">Rp 103.000</span>
             </div>
-            <button type="button" id="btn-toggle-order-details" class="text-[13px] font-bold text-primary hover:text-primary-hover flex items-center gap-1 cursor-pointer select-none" onclick="toggleOrderDetailsDrawer()">
+            <button type="button" id="btn-toggle-order-details" aria-expanded="false" aria-controls="order-details-drawer" class="text-[13px] font-bold text-primary hover:text-primary-hover flex items-center gap-1 cursor-pointer select-none" onclick="toggleOrderDetailsDrawer()">
               <span>Detail</span>
               <span id="detail-chevron" class="material-symbols-outlined text-[18px] transition-transform">expand_more</span>
             </button>
@@ -87,7 +87,7 @@
 
               <!-- Method 2: Virtual Account (Expandable Accordion) -->
               <div>
-                <button type="button" class="w-full p-4 flex items-center justify-between hover:bg-surface-neutral text-left transition-colors cursor-pointer group" onclick="toggleVaAccordion()">
+                <button type="button" class="w-full p-4 flex items-center justify-between hover:bg-surface-neutral text-left transition-colors cursor-pointer group" aria-expanded="false" aria-controls="va-sublist" onclick="toggleVaAccordion()">
                   <div class="flex items-center gap-3.5 min-w-0">
                     <div class="w-10 h-10 rounded-xl bg-surface-soft text-primary flex items-center justify-center shrink-0 border border-[#673de633]">
                       <span class="material-symbols-outlined text-[22px]">account_balance</span>
@@ -151,7 +151,8 @@
 
             </div>
 
-            <!-- Compact Reviewer Simulator Disclosure Bar (Discreet for Testing 4 States) -->
+            <!-- Developer-only QA controls; hidden in the normal prototype flow. -->
+            @if (config('frontend-transition.qa_tools'))
             <details class="group bg-surface-neutral rounded-2xl border border-border-subtle text-[12px] select-none">
               <summary class="px-3.5 py-2 cursor-pointer font-semibold text-ink-muted hover:text-ink-body flex items-center justify-between list-none">
                 <span class="flex items-center gap-1.5 text-primary">
@@ -175,6 +176,7 @@
                 </button>
               </div>
             </details>
+            @endif
 
           </div>
 
@@ -185,8 +187,14 @@
             </div>
             <div class="space-y-1">
               <h4 class="text-[20px] font-bold text-ink-body tracking-tight">Pembayaran Berhasil</h4>
+              @if (\App\Support\Payments\PrototypePaymentMode::enabled())
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-soft text-primary border border-[#673de633] text-[11px] font-bold">
+                  <span class="material-symbols-outlined text-[13px]">science</span>
+                  <span>Mode Simulasi</span>
+                </span>
+              @endif
               <p class="text-[14px] text-ink-muted max-w-sm">
-                Pembayaran simulasi telah terkonfirmasi. Buku otomatis aktif di akun Anda.
+                Pembayaran demo telah selesai. Buku yang dibeli kini tersedia di perpustakaan demo kamu.
               </p>
             </div>
             <div class="w-full bg-surface-neutral p-4 rounded-2xl border border-border-subtle text-left text-[13.5px] space-y-2">
@@ -195,8 +203,16 @@
                 <span id="status-success-order-id" class="font-mono font-bold text-ink-body">#IKP-20261116-081</span>
               </div>
               <div class="flex items-center justify-between">
+                <span class="text-ink-muted">Metode Pembayaran</span>
+                <span id="status-berhasil-method" class="font-bold text-ink-body">GoPay / QRIS</span>
+              </div>
+              <div class="flex items-center justify-between">
                 <span class="text-ink-muted">Total Transaksi</span>
                 <span class="font-bold text-primary font-sans" id="status-berhasil-total">Rp 103.000</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-ink-muted">Waktu Pembayaran</span>
+                <span id="status-berhasil-paid-at" class="font-medium text-ink-body">-</span>
               </div>
               <div class="flex items-center justify-between">
                 <span class="text-ink-muted">Status</span>
@@ -208,9 +224,9 @@
                 <span class="material-symbols-outlined text-[18px]">local_library</span>
                 <span>Buka Perpustakaan Saya</span>
               </a>
-              <button type="button" class="w-full h-10 rounded-xl border border-border-subtle bg-white hover:bg-surface-neutral text-ink-body text-[13px] font-semibold transition-colors" onclick="backToSnapSelector()">
-                Kembali ke Pilihan Metode
-              </button>
+              <a href="{{ $links('orders') }}" class="w-full h-10 rounded-xl border border-border-subtle bg-white hover:bg-surface-neutral text-ink-body text-[13px] font-semibold flex items-center justify-center transition-colors">
+                Lihat Riwayat Pesanan
+              </a>
             </div>
           </div>
 
@@ -240,9 +256,9 @@
               </div>
             </div>
             <div class="w-full flex flex-col gap-2.5 pt-2">
-              <button type="button" class="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-white text-[14px] font-bold flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer" onclick="checkPaymentStatus()">
-                <span class="material-symbols-outlined text-[18px]">sync</span>
-                <span>Cek Status Transaksi</span>
+              <button id="btn-check-payment" type="button" class="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-white text-[14px] font-bold flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed" onclick="checkPaymentStatus()">
+                <span id="check-payment-icon" class="material-symbols-outlined text-[18px]">sync</span>
+                <span id="check-payment-label">Cek Status Transaksi</span>
               </button>
               <button type="button" class="w-full h-10 rounded-xl border border-border-subtle bg-white hover:bg-surface-neutral text-ink-body text-[13px] font-semibold transition-colors" onclick="backToSnapSelector()">
                 Ganti Metode Pembayaran

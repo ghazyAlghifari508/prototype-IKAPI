@@ -7,10 +7,11 @@
 |
 | These values only affect explicit `db:seed --class=DevelopmentSeeder`
 | runs. The default DatabaseSeeder never reads them, so a production
-| `db:seed` cannot create development accounts or synthetic transactions.
+| `db:seed` cannot create development accounts.
 |
-| DEVELOPMENT_SEED_PASSWORD is deliberately required and deliberately absent
-| from the committed .env. Set it in your local .env (never commit a value).
+| DevelopmentSeeder creates three local accounts (admin, buyer, publisher)
+| with the fixed password `password`. It refuses to run outside local/testing
+| or against anything but an allow-listed local MySQL database.
 |
 | DEVELOPMENT_SEED_ALLOWED_DATABASES is a comma-separated allow-list for
 | non-test local databases. A database name ending in `_test` is accepted
@@ -37,18 +38,5 @@ return [
         'trim',
         explode(',', (string) env('DEVELOPMENT_SEED_ALLOWED_DATABASES', '')),
     ))),
-
-    // Required local-only password for every development account.
-    'password' => env('DEVELOPMENT_SEED_PASSWORD'),
-
-    // Explicit, destructive credential reset. Off by default: reruns never
-    // overwrite a password that a team member changed.
-    'reset_credentials' => filter_var(
-        env('DEVELOPMENT_SEED_RESET_CREDENTIALS', false),
-        FILTER_VALIDATE_BOOL,
-    ),
-
-    // Optional frozen anchor (ISO-8601). Null means "now" at first run.
-    'reference_time' => env('DEVELOPMENT_SEED_REFERENCE_TIME'),
 
 ];

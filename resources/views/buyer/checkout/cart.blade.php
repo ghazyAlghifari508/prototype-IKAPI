@@ -7,6 +7,12 @@
 @php
     /** Links to screens of later phases resolve to '#' until their route exists: no dead route errors, no fake pages. */
     $links = fn (string $name, array $params = []) => \Illuminate\Support\Facades\Route::has($name) ? route($name, $params) : '#';
+    $cartBooks = $cartBooks ?? null;
+    $cartEmpty = is_array($cartBooks) && count($cartBooks) === 0;
+    $cartCount = is_array($cartBooks) ? count($cartBooks) : 2;
+    $cartTotal = is_array($cartBooks)
+        ? array_sum(array_map(static fn ($book): int => (int) $book->price, $cartBooks))
+        : 103000;
 @endphp
 
 @extends('layouts.public')
@@ -79,13 +85,13 @@
             Keranjang Belanja
           </h1>
           <p id="cart-item-count" class="text-[14px] sm:text-[15px] text-ink-muted">
-            2 buku
+            {{ $cartCount }} buku
           </p>
         </div>
       </div>
 
       <!-- VIEW 1: ACTIVE FILLED CART (Grid Layout) -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start" id="cart-filled-view">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start {{ $cartEmpty ? 'hidden' : '' }}" id="cart-filled-view">
 
         @include('partials.buyer.cart.items')
 
@@ -95,7 +101,7 @@
       </div>
 
       <!-- VIEW 2: EMPTY CART STATE (Directly on canvas, zero box/border) -->
-      <div class="w-full max-w-xl mx-auto py-12 text-center flex flex-col items-center gap-4 hidden" id="cart-empty-view">
+      <div class="w-full max-w-xl mx-auto py-12 text-center flex flex-col items-center gap-4 {{ $cartEmpty ? '' : 'hidden' }}" id="cart-empty-view">
         <div class="w-44 sm:w-52 aspect-square flex items-center justify-center">
           <img src="{{ asset('assets/ikapi/ilustration/cart_empty_state.svg') }}" alt="Keranjang Belanja Kosong" class="w-full h-full object-contain">
         </div>

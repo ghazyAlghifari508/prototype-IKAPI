@@ -70,12 +70,11 @@ Jalankan dari root repository (folder yang berisi `composer.json` dan `artisan`)
    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-local.ps1
    ```
 
-4. **Inisialisasi development data** (eksplisit; butuh password lokal di `.env`):
+4. **Inisialisasi development data** (eksplisit):
 
    Tambahkan ke `.env` (jangan commit):
 
    ```dotenv
-   DEVELOPMENT_SEED_PASSWORD=<minimal 12 karakter, lokal saja>
    DEVELOPMENT_SEED_ALLOWED_DATABASES=ikapi_marketplace
    ```
 
@@ -109,9 +108,15 @@ Panduan lengkap: `docs/backend/developer-setup/02-windows-local-setup.md` dan `0
 
 ## Development Accounts
 
-Akun sintetis disediakan oleh `DevelopmentSeeder` (bukan akun production). Contoh: `buyer.a@example.test`, `buyer.b@example.test`, `buyer.empty@example.test`, `admin@example.test`, `publisher.a@example.test`. Password berasal dari `DEVELOPMENT_SEED_PASSWORD` lokal.
+`DevelopmentSeeder` membuat tiga akun development:
 
-Daftar lengkap, role/status, approval, dan skenario: `docs/backend/development-data/04-development-accounts.md` dan `05-scenario-catalog.md`.
+| Email | Role | Password |
+|---|---|---|
+| `pembeli@email.com` | buyer | `password` |
+| `penerbit@email.com` | publisher | `password` |
+| `admin@email.com` | admin | `password` |
+
+Login admin memakai `portal=admin`. Detail: `docs/backend/development-data/04-development-accounts.md`.
 
 ## Running the Application
 
@@ -179,7 +184,7 @@ Ringkasan cepat:
 - **Composer gagal** → pastikan PHP 8.4 dan `pdo_mysql` aktif; jalankan `composer --version`.
 - **Database connection refused/unknown database** → jalankan MySQL dan buat `ikapi_marketplace`.
 - **Vite manifest not found** → jalankan `npm run build` atau `npm run dev`.
-- **Seeder ditolak** → periksa `DEVELOPMENT_SEED_PASSWORD`, `DEVELOPMENT_SEED_ALLOWED_DATABASES`, dan `APP_ENV=local`.
+- **Seeder ditolak** → periksa `DEVELOPMENT_SEED_ALLOWED_DATABASES` dan `APP_ENV=local`.
 - **Login gagal** → gunakan akun sesuai role; akun inactive/pending publisher memang dibatasi.
 
 Panduan lengkap: `docs/backend/developer-setup/09-troubleshooting.md`.

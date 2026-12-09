@@ -204,7 +204,7 @@ onReady(function () {
         }
 
         // Account Dropdown Interactions
-        document.addEventListener('DOMContentLoaded', () => {
+        (() => {
           syncGlobalIdentity(committedProfile);
           syncDraftFormView();
 
@@ -241,7 +241,7 @@ onReady(function () {
               if (e.key === 'Escape') closeDropdown();
             });
           }
-        });
+        })();
 
     // Prototype markup calls these from inline handlers; ES modules are scoped, so publish them.
     Object.assign(window, { handleDeletePhoto, handleNameInput, handlePhoneInput, handlePhotoUpload, handleProfileCancel, handleProfileSubmit, toggleCategoryChip });

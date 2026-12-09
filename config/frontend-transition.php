@@ -24,4 +24,8 @@ return [
         ? $default
         : filter_var($preview, FILTER_VALIDATE_BOOL),
 
+    // Dedicated developer QA controls (manual status switches). Never shown in
+    // the normal prototype presentation flow.
+    'qa_tools' => filter_var(env('IKAPI_QA_TOOLS', false), FILTER_VALIDATE_BOOL),
+
 ];

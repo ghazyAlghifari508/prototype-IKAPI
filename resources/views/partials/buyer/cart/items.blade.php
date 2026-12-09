@@ -9,6 +9,34 @@
             Buku di Keranjang
           </h2>
 
+@if (isset($cartBooks) && $cartBooks !== null)
+            @foreach ($cartBooks as $book)
+              @php
+                  $cover = filled($book->cover_path) ? asset('assets/ikapi/'.$book->cover_path) : asset('assets/ikapi/covers/B01.jpg');
+                  $price = (int) $book->price;
+              @endphp
+              <article class="cart-item bg-white rounded-3xl p-5 border border-border-subtle shadow-xs hover:border-[#673de666] transition-all flex flex-col sm:flex-row gap-5 items-start sm:items-center" id="cart-item-{{ $book->id }}" data-id="{{ $book->id }}" data-slug="{{ $book->slug }}" data-price="{{ $price }}" data-title="{{ $book->title }}" data-cover="{{ $book->cover_path }}">
+                <div class="w-20 sm:w-24 aspect-[2/3] rounded-2xl overflow-hidden bg-surface-neutral border border-border-subtle shrink-0 shadow-xs">
+                  <img src="{{ $cover }}" alt="Sampul {{ $book->title }}" class="w-full h-full object-cover">
+                </div>
+                <div class="flex-1 min-w-0 flex flex-col justify-between py-1 w-full sm:w-auto">
+                  <div>
+                    <h3 class="text-[16px] font-bold text-ink-body leading-snug truncate">{{ $book->title }}</h3>
+                    <p class="text-[13px] text-ink-muted mt-0.5">{{ $book->author_name }} &bull; E-Book</p>
+                  </div>
+                  <div class="mt-4 pt-2.5 border-t border-border-subtle flex items-center justify-between">
+                    <span class="text-[18px] font-bold text-ink-body font-sans">Rp {{ number_format($price, 0, ',', '.') }}</span>
+                    <div class="flex items-center gap-2">
+                      <button type="button" aria-label="Hapus dari Keranjang" class="h-9 px-3 rounded-xl text-red-600 hover:bg-red-50 text-[13px] font-semibold flex items-center gap-1 transition-colors cursor-pointer" onclick="removeCartItem({{ $book->id }})">
+                        <span class="material-symbols-outlined text-[17px]">delete</span>
+                        <span>Hapus</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            @endforeach
+          @else
           <!-- BOOK ITEM 1 -->
           <article class="cart-item bg-white rounded-3xl p-5 border border-border-subtle shadow-xs hover:border-[#673de666] transition-all flex flex-col sm:flex-row gap-5 items-start sm:items-center" id="cart-item-1" data-id="1" data-price="45000" data-title="Laskar Aksara Pasundan" data-cover="../../assets/covers/laskar-aksara-pasundan.jpg">
             <div class="w-20 sm:w-24 aspect-[2/3] rounded-2xl overflow-hidden bg-surface-neutral border border-border-subtle shrink-0 shadow-xs">
@@ -64,5 +92,7 @@
               </div>
             </div>
           </article>
+
+@endif
 
         </div>

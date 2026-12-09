@@ -9,6 +9,8 @@
     $viewer = \App\Support\Presentation\ViewerIdentity::current();
     $runtime = [
         'demoPreview' => \App\Support\Frontend\DemoPreview::enabled(),
+        'paymentPrototype' => \App\Support\Payments\PrototypePaymentMode::enabled(),
+        'qaTools' => (bool) config('frontend-transition.qa_tools'),
         'routes' => [
             'logout' => \Illuminate\Support\Facades\Route::has('logout') ? route('logout') : null,
         ],

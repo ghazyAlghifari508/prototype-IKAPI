@@ -22,6 +22,7 @@ import './ikapi/shared/session-context.js';
 import './ikapi/shared/http.js';
 import './ikapi/shared/form-errors.js';
 import './ikapi/shared/notifications.js';
+import './ikapi/orders/show.js';
 
 const runtime = window.IKAPI_RUNTIME || {};
 const demoPreview = runtime.demoPreview === true;
@@ -53,7 +54,6 @@ async function bootDemoPreview() {
     await import('./ikapi/cart/cart.js');
     await import('./ikapi/checkout/checkout.js');
     await import('./ikapi/checkout/payment.js');
-    await import('./ikapi/p6/orders/index.js');
     await import('./ikapi/p6/library/index.js');
     await import('./ikapi/p6/reader/reader.js');
     await import('./ikapi/p6/reviews/index.js');

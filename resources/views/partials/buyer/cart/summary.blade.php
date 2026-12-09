@@ -13,7 +13,7 @@
             <div class="flex flex-col gap-3 text-[14px]">
               <div class="flex items-center justify-between">
                 <span class="text-ink-muted">Subtotal</span>
-                <span id="summary-subtotal" class="font-bold text-ink-body font-sans">Rp 103.000</span>
+                <span id="summary-subtotal" class="font-bold text-ink-body font-sans">Rp {{ number_format($cartTotal ?? 103000, 0, ',', '.') }}</span>
               </div>
               <div class="flex items-center justify-between text-ink-muted">
                 <span>Biaya Layanan &amp; Lisensi</span>
@@ -24,7 +24,7 @@
             <div class="pt-3 border-t border-border-subtle flex items-baseline justify-between">
               <span class="text-[15px] font-bold text-ink-body">Total Pembayaran</span>
               <span id="summary-total" class="text-[24px] font-bold text-primary font-sans leading-none">
-                Rp 103.000
+                Rp {{ number_format($cartTotal ?? 103000, 0, ',', '.') }}
               </span>
             </div>
 

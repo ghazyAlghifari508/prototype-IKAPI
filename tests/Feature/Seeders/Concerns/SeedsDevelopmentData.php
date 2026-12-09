@@ -9,15 +9,12 @@ trait SeedsDevelopmentData
 {
     protected function developmentPassword(): string
     {
-        return 'dev-seed-password-123';
+        return DevelopmentSeeder::PASSWORD;
     }
 
     protected function configureDevelopmentSeed(): void
     {
         config([
-            'development-data.password' => $this->developmentPassword(),
-            'development-data.reset_credentials' => false,
-            'development-data.reference_time' => null,
             'development-data.allowed_databases' => [],
         ]);
     }

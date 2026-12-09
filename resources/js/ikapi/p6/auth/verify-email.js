@@ -64,9 +64,9 @@ onReady(function () {
           }, 1200);
         }
 
-        document.addEventListener('DOMContentLoaded', () => {
+        (() => {
           updateEmailDisplayFromUrl();
-        });
+        })();
 
     // Prototype markup calls these from inline handlers; ES modules are scoped, so publish them.
     Object.assign(window, { handleResendEmail });

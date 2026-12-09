@@ -1,13 +1,12 @@
 # B10 / 06 — Development Accounts and Seeding
 
-Development data comes only from the guarded B8 seeder. There is no public/demo-account endpoint and no hardcoded production/admin credential.
+Development accounts come only from `DevelopmentSeeder`. There is no public/demo-account endpoint.
 
-## 1. Credential initialization
+## 1. Run the seeder
 
-Add to local `.env` (never commit):
+Add the local database to `.env` (never commit):
 
 ```dotenv
-DEVELOPMENT_SEED_PASSWORD=<at least 12 characters, local only>
 DEVELOPMENT_SEED_ALLOWED_DATABASES=ikapi_marketplace
 ```
 
@@ -23,45 +22,28 @@ or through setup:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-local.ps1 -WithDevelopmentData
 ```
 
-The password is hashed with Laravel’s hasher. It is not printed in console logs and not stored in `.env.example`. Reruns do not reset a password a developer changed; explicit reset requires `DEVELOPMENT_SEED_RESET_CREDENTIALS=true` for one run.
+## 2. Accounts
 
-## 2. Accounts (actual identifiers)
-
-| Email | Role | Status | Publisher approval / purpose |
+| Email | Role | Status | Notes |
 |---|---|---|---|
-| `admin@example.test` | admin | active | moderation, approvals, withdrawals |
-| `buyer.a@example.test` | buyer | active | primary buyer, 8 orders, 4 owned books |
-| `buyer.b@example.test` | buyer | active | cross-buyer ownership |
-| `buyer.empty@example.test` | buyer | active | empty cart/library/history |
-| `buyer.inactive@example.test` | buyer | inactive | login denial |
-| `buyer.suspended@example.test` | buyer | suspended | suspension handling |
-| `buyer.unverified@example.test` | buyer | active | `email_verified_at = null` |
-| `publisher.a@example.test` | publisher | active | approved `kiblat-buku-utama` |
-| `publisher.b@example.test` | publisher | active | approved `upi-press` |
-| `publisher.c@example.test` | publisher | active | approved `itb-press` |
-| `publisher.d@example.test` | publisher | active | approved `geger-sunten`, no sales |
-| `publisher.pending@example.test` | publisher | active | pending `angkasa-bandung` |
-| `publisher.rejected@example.test` | publisher | active | rejected `pustaka-pelangi` |
+| `admin@email.com` | admin | active | administrator portal |
+| `pembeli@email.com` | buyer | active | buyer profile |
+| `penerbit@email.com` | publisher | active | approved publisher profile |
 
-Login uses the real B6 endpoint `POST /masuk`; administrator login passes `portal=admin`. No account bypasses authentication/authorization.
+Password for all three: `password`. It is hashed with Laravel’s hasher and reset on every seeder run.
 
-## 3. Dataset and scenarios
+Login uses the real B6 endpoint `POST /masuk`; administrator login passes `portal=admin`.
 
-First run creates: 13 users, 6 publisher profiles, 4 bank accounts, 4 categories, 16 books, 3 carts, 10 orders, 12 payments, 6 entitlements, 6 earnings, 5 withdrawals, 5 reviews, 5 events, 4 news articles.
+## 3. Rerun behavior
 
-Use `docs/backend/development-data/05-scenario-catalog.md` for COM/LIB/REV/FIN/WDR/AGD/NEWS scenario IDs. Payment/order records are **synthetic**; they are not Midtrans transactions and grant no real entitlement outside the seeded data.
+- Accounts are matched by email and updated in place; reruns create no duplicates.
+- The seeder only manages these three accounts and their profiles.
+- Do not use `migrate:fresh` to fix a seeder error.
 
-## 4. Rerun and existing data
-
-- Stable identities (email/slug/order reference) prevent duplicates.
-- Developer-modified records are preserved; conflicting identities stop with a clear error.
-- Seeding only creates missing records; it does not migrate, reset or delete.
-- Do not use `migrate:fresh` to fix a seeder error; fix the actual conflict or use a disposable database intentionally.
-
-## 5. Verification
+## 4. Verification
 
 ```powershell
-php artisan tinker --execute="echo App\Models\User::where('email','buyer.a@example.test')->count();"
+php artisan tinker --execute="echo App\Models\User::where('email','pembeli@email.com')->count();"
 ```
 
-Then log in through `/masuk` with your local password. Inactive/suspended accounts must fail; pending publisher is redirected to the status page.
+Then log in through `/masuk` with `password`.

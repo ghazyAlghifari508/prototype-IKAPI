@@ -20,6 +20,8 @@
     <php>
         <!-- APP_ENV and database are forced so an exported shell variable cannot point tests at the dev database. -->
         <env name="APP_ENV" value="testing" force="true"/>
+        <env name="IKAPI_PAYMENT_MODE" value="midtrans" force="true"/>
+        <server name="IKAPI_PAYMENT_MODE" value="midtrans" force="true"/>
         <server name="APP_ENV" value="testing" force="true"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>

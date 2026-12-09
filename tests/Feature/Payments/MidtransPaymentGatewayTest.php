@@ -302,6 +302,22 @@ it('treats a body-level 404 status as not found instead of invalid', function ()
     }
 });
 
+it('rejects a status response whose order_id does not match the requested reference', function () {
+    Http::fake([
+        'api.sandbox.midtrans.com/v2/IKP-SBX-MISMATCH/status' => Http::response([
+            'order_id' => 'OTHER-REFERENCE',
+            'transaction_status' => 'settlement',
+            'gross_amount' => '10000.00',
+        ], 200),
+    ]);
+
+    try {
+        $this->gateway->fetchStatus('IKP-SBX-MISMATCH');
+    } catch (PaymentGatewayException $exception) {
+        expect($exception->errorCode)->toBe('invalid_response');
+    }
+});
+
 it('rejects malformed provider amounts', function () {
     Http::fake([
         'api.sandbox.midtrans.com/v2/IKP-SBX-BADAMT/status' => Http::response([

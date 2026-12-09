@@ -492,9 +492,9 @@ onReady(function () {
           }
         });
 
-        document.addEventListener('DOMContentLoaded', () => {
+        (() => {
           initWelcomeConversation();
-        });
+        })();
 
     // Prototype markup calls these from inline handlers; ES modules are scoped, so publish them.
     Object.assign(window, { copyMessageText, handleChatSubmit, handleQuickPrompt, handleTextareaKeydown, resetChatConversation, setDemoScenario, toggleWidgetPanel });

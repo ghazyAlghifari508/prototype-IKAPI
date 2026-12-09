@@ -177,7 +177,7 @@ onReady(function () {
         });
 
         // Account Dropdown Interactions
-        document.addEventListener('DOMContentLoaded', () => {
+        (() => {
           const profile = getStoredProfile();
           syncGlobalIdentity(profile);
           loadNotificationPreferences();
@@ -215,7 +215,7 @@ onReady(function () {
               if (e.key === 'Escape') closeDropdown();
             });
           }
-        });
+        })();
 
     // Prototype markup calls these from inline handlers; ES modules are scoped, so publish them.
     Object.assign(window, { closePasswordModal, handlePasswordSubmit, markPreferencesDirty, openPasswordModal, saveNotificationPreferences });

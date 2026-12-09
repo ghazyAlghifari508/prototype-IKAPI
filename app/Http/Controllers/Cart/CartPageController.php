@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Cart;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Services\Checkout\PrototypeCart;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
 
 /**
  * Cart page composition (single page shared with checkout; see the B9 cart/checkout boundary doc).
@@ -11,8 +14,13 @@ use Illuminate\Contracts\View\View;
  */
 class CartPageController extends Controller
 {
-    public function index(): View
+    public function index(Request $request, PrototypeCart $prototypeCart): View
     {
-        return view('buyer.checkout.cart');
+        /** @var User $buyer */
+        $buyer = $request->user();
+
+        return view('buyer.checkout.cart', [
+            'cartBooks' => $prototypeCart->booksFor($buyer),
+        ]);
     }
 }

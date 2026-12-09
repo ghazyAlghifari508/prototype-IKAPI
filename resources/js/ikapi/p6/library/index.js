@@ -392,7 +392,7 @@ onReady(function () {
           renderBooks();
         }
 
-        document.addEventListener('DOMContentLoaded', () => {
+        (() => {
           const profile = getStoredProfile();
           syncGlobalIdentity(profile);
 
@@ -455,7 +455,7 @@ onReady(function () {
             updateTabCounts();
             renderBooks();
           }
-        });
+        })();
 
     // Prototype markup calls these from inline handlers; ES modules are scoped, so publish them.
     Object.assign(window, { applySorting, clearSearchInput, markAsFinished, resetLibraryState, simulateEmptyLibrary, simulateNoSearchResult, switchTab, toggleFavorite, toggleViewMode });

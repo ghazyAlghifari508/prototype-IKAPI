@@ -8,7 +8,7 @@
 | Authority boundary: the server owns amounts, order state and payment state.
 */
 import { onReady } from '../shared.js';
-import { demoPreviewEnabled } from '../shared/session-context.js';
+import { demoPreviewEnabled, paymentPrototypeEnabled, qaToolsEnabled } from '../shared/session-context.js';
 import { notifyInfo } from '../shared/notifications.js';
 import { requestJson } from '../shared/http.js';
 
@@ -16,6 +16,8 @@ onReady(function () {
     if (!document.querySelector('#cart-filled-view')) return;
 
     const previewEnabled = demoPreviewEnabled();
+    const prototypeMode = paymentPrototypeEnabled();
+    const qaTools = qaToolsEnabled();
     let selectedPaymentMethodName = 'GoPay / QRIS';
     let realOrder = null;
     let realPayment = null;
@@ -35,6 +37,25 @@ onReady(function () {
         return 'Rp ' + Number(number || 0).toLocaleString('id-ID');
     }
 
+    function resetAccordions() {
+        document.getElementById('va-sublist')?.classList.add('hidden');
+        document.getElementById('va-chevron')?.classList.remove('rotate-180');
+        document.getElementById('va-sublist')?.previousElementSibling?.setAttribute('aria-expanded', 'false');
+        document.getElementById('order-details-drawer')?.classList.add('hidden');
+        document.getElementById('detail-chevron')?.classList.remove('rotate-180');
+        document.getElementById('btn-toggle-order-details')?.setAttribute('aria-expanded', 'false');
+        document.querySelector('#snap-selection-view details')?.removeAttribute('open');
+    }
+
+    function resetPaymentUi() {
+        resetAccordions();
+
+        if (countdownTimer) {
+            clearInterval(countdownTimer);
+            countdownTimer = null;
+        }
+    }
+
     function hideAllSnapSubviews() {
         document.getElementById('snap-selection-view')?.classList.add('hidden');
         document.getElementById('status-berhasil')?.classList.add('hidden');
@@ -49,6 +70,7 @@ onReady(function () {
     }
 
     function closeSnapOverlay() {
+        resetPaymentUi();
         const snap = document.getElementById('snap-overlay');
         if (snap) {
             snap.classList.add('hidden');
@@ -59,6 +81,7 @@ onReady(function () {
     }
 
     function openSnap(reference) {
+        resetAccordions();
         const label = document.getElementById('snap-order-id-label');
         if (label && reference) label.textContent = `Order ID #${reference}`;
 
@@ -74,31 +97,25 @@ onReady(function () {
     function toggleOrderDetailsDrawer() {
         const drawer = document.getElementById('order-details-drawer');
         const chevron = document.getElementById('detail-chevron');
+        const button = document.getElementById('btn-toggle-order-details');
         if (!drawer) return;
 
         const isHidden = drawer.classList.contains('hidden');
-        if (isHidden) {
-            drawer.classList.remove('hidden');
-            chevron?.classList.add('rotate-180');
-        } else {
-            drawer.classList.add('hidden');
-            chevron?.classList.remove('rotate-180');
-        }
+        drawer.classList.toggle('hidden', !isHidden);
+        chevron?.classList.toggle('rotate-180', isHidden);
+        button?.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
     }
 
     function toggleVaAccordion() {
         const sublist = document.getElementById('va-sublist');
         const chevron = document.getElementById('va-chevron');
+        const button = sublist?.previousElementSibling;
         if (!sublist) return;
 
         const isHidden = sublist.classList.contains('hidden');
-        if (isHidden) {
-            sublist.classList.remove('hidden');
-            chevron?.classList.add('rotate-180');
-        } else {
-            sublist.classList.add('hidden');
-            chevron?.classList.remove('rotate-180');
-        }
+        sublist.classList.toggle('hidden', !isHidden);
+        chevron?.classList.toggle('rotate-180', isHidden);
+        button?.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
     }
 
     function uiMethodToInternal(code) {
@@ -240,13 +257,12 @@ onReady(function () {
             if (realPayment?.session?.available && realPayment.session.token) {
                 openSnapToken(realPayment.session.token);
             } else {
-                hideAllSnapSubviews();
-                document.getElementById('status-menunggu')?.classList.remove('hidden');
-                notify('Pembayaran sedang diproses. Muat ulang status beberapa saat lagi.', 'sync');
+                showPending(realPayment);
+                notify('Pembayaran menunggu diselesaikan. Tekan Cek Status Transaksi.', 'sync');
             }
         } catch (error) {
-            const code = error && error.payload && error.payload.code;
-            const message = (error && error.payload && error.payload.message)
+            const code = error && error.code;
+            const message = (error && error.message)
                 || 'Pesanan belum dapat dibayar. Silakan coba lagi.';
             hideAllSnapSubviews();
             if (code === 'order_not_payable') {
@@ -262,31 +278,74 @@ onReady(function () {
         return true;
     }
 
-    /* Real order available -> real initiation. Otherwise demo preview only. */
+    function methodLabel(method) {
+        return {
+            qris: 'GoPay / QRIS',
+            va_bca: 'BCA Virtual Account',
+            va_mandiri: 'Mandiri Bill Payment',
+            va_bni: 'BNI Virtual Account',
+            va_bri: 'BRI Virtual Account',
+            shopeepay: 'ShopeePay',
+            credit_card: 'Kartu Kredit / Debit',
+        }[method] || method || selectedPaymentMethodName;
+    }
+
+    function formatPaidAt(iso) {
+        const date = new Date(iso || '');
+        if (Number.isNaN(date.getTime())) return '-';
+        return date.toLocaleString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' WIB';
+    }
+
+    function showSuccess(data) {
+        hideAllSnapSubviews();
+        document.getElementById('status-berhasil')?.classList.remove('hidden');
+        setTotals(data.amount ?? realPayment?.amount);
+        const method = document.getElementById('status-berhasil-method');
+        if (method) method.textContent = methodLabel(data.payment_method ?? data.method);
+        const paidAt = document.getElementById('status-berhasil-paid-at');
+        if (paidAt) paidAt.textContent = formatPaidAt(data.paid_at);
+    }
+
+    function showPending(data) {
+        hideAllSnapSubviews();
+        document.getElementById('status-menunggu')?.classList.remove('hidden');
+        const method = document.getElementById('status-pending-method');
+        if (method) method.textContent = methodLabel(data?.method ?? realPayment?.method);
+    }
+
+    function setChecking(active) {
+        const button = document.getElementById('btn-check-payment');
+        const label = document.getElementById('check-payment-label');
+        const icon = document.getElementById('check-payment-icon');
+        if (button) button.disabled = active;
+        if (label) label.textContent = active ? 'Memeriksa Transaksi...' : 'Cek Status Transaksi';
+        if (icon) {
+            icon.textContent = active ? 'progress_activity' : 'sync';
+            icon.classList.toggle('animate-spin', active);
+        }
+    }
+
+    /* Real order available -> backend initiation. No frontend-only payment success. */
     function selectPaymentMethod(code, name) {
         if (realOrder) {
             void initiateRealPayment(code, name);
             return;
         }
 
-        if (!previewEnabled) {
-            unavailable();
+        if (qaTools && previewEnabled) {
+            selectedPaymentMethodName = name;
+            const methodLabelEl = document.getElementById('status-pending-method');
+            if (methodLabelEl) methodLabelEl.textContent = name;
+            setDemoPaymentStatus('menunggu');
             return;
         }
 
-        selectedPaymentMethodName = name;
-        const methodLabel = document.getElementById('status-pending-method');
-        if (methodLabel) methodLabel.textContent = name;
-
-        notify(`Menghubungkan ke ${name}...`, 'sync');
-        setTimeout(() => {
-            setDemoPaymentStatus('menunggu');
-        }, 400);
+        notify('Pilih metode setelah pesanan berhasil dibuat.', 'info');
     }
 
-    /* Demo-only state switch for the preview QA panel. */
+    /* Developer-only QA state switch. */
     function setDemoPaymentStatus(status) {
-        if (!previewEnabled) {
+        if (!qaTools || !previewEnabled) {
             unavailable();
             return;
         }
@@ -304,37 +363,55 @@ onReady(function () {
         }
     }
 
-    /* Reads only buyer-owned local payment state; no provider reconciliation in G4. */
     async function checkPaymentStatus() {
         if (!realPayment) {
-            if (!previewEnabled) {
-                unavailable();
-                return;
-            }
-            notify('Memeriksa status transaksi...', 'sync');
+            notify('Belum ada transaksi demo untuk diperiksa.', 'info');
             return;
         }
 
-        try {
-            const payload = await requestJson(`/keranjang/pembayaran/${realPayment.payment_id}`, { method: 'GET' });
-            realPayment = payload.data || realPayment;
-            const status = realPayment.payment_status;
+        if (!prototypeMode) {
+            try {
+                const payload = await requestJson(`/keranjang/pembayaran/${realPayment.payment_id}/refresh`, { method: 'POST' });
+                realPayment = payload.data || realPayment;
 
-            if (status === 'failed') {
-                hideAllSnapSubviews();
-                document.getElementById('status-gagal')?.classList.remove('hidden');
-                notify('Pembayaran sebelumnya gagal. Silakan mulai pembayaran baru.', 'error');
-            } else if (status === 'expired' || status === 'cancelled') {
-                hideAllSnapSubviews();
-                document.getElementById('status-kedaluwarsa')?.classList.remove('hidden');
-                notify('Sesi pembayaran sudah tidak aktif.', 'info');
-            } else {
-                hideAllSnapSubviews();
-                document.getElementById('status-menunggu')?.classList.remove('hidden');
-                notify('Status tersimpan: menunggu pembayaran.', 'sync');
+                if (realPayment.payment_status === 'paid' && realPayment.order_status === 'paid') {
+                    showSuccess(realPayment);
+                    notify('Pembayaran berhasil. E-book Anda sudah tersedia di perpustakaan.', 'check_circle');
+                } else if (realPayment.payment_status === 'pending') {
+                    showPending(realPayment);
+                    notify('Status tersimpan: menunggu pembayaran.', 'sync');
+                } else if (realPayment.payment_status === 'failed') {
+                    hideAllSnapSubviews();
+                    document.getElementById('status-gagal')?.classList.remove('hidden');
+                    notify('Pembayaran sebelumnya gagal.', 'error');
+                } else {
+                    hideAllSnapSubviews();
+                    document.getElementById('status-kedaluwarsa')?.classList.remove('hidden');
+                    notify('Sesi pembayaran sudah tidak aktif.', 'info');
+                }
+            } catch (error) {
+                notify((error && error.message) || 'Status pembayaran belum dapat dimuat.', 'error');
             }
+
+            return;
+        }
+
+        setChecking(true);
+        const startedAt = Date.now();
+
+        try {
+            const payload = await requestJson(`/keranjang/pembayaran/${realPayment.payment_id}/simulasi-selesai`, { method: 'POST' });
+            const remaining = Math.max(0, 1200 - (Date.now() - startedAt));
+            if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
+
+            realPayment = Object.assign({}, realPayment, payload.data || {});
+            showSuccess(payload.data || {});
+            notify('Pembayaran demo berhasil diselesaikan.', 'check_circle');
         } catch (error) {
-            notify('Status pembayaran belum dapat dimuat.', 'error');
+            showPending(realPayment);
+            notify((error && error.message) || 'Transaksi demo belum dapat diselesaikan.', 'error');
+        } finally {
+            setChecking(false);
         }
     }
 
@@ -343,16 +420,26 @@ onReady(function () {
             const payload = await requestJson(`/keranjang/pembayaran/${paymentId}`, { method: 'GET' });
             const data = payload.data;
             realPayment = data;
-            applyOrderContext({
+            realOrder = {
                 order_id: data.order_id,
                 reference: data.order_reference,
                 total: data.amount,
                 currency: data.currency,
                 order_payment_expires_at: data.order_payment_expires_at,
                 server_time: data.server_time,
-            });
+            };
+            applyOrderContext(realOrder);
             openSnap(data.order_reference);
-            notify('Sesi pembayaran ditemukan. Pilih metode untuk melanjutkan.', 'info');
+
+            if (data.payment_status === 'paid' && data.order_status === 'paid') {
+                showSuccess(data);
+            } else if (data.payment_status === 'pending') {
+                showPending(data);
+                notify('Sesi pembayaran ditemukan. Tekan Cek Status Transaksi untuk melanjutkan.', 'info');
+            } else {
+                hideAllSnapSubviews();
+                document.getElementById('status-kedaluwarsa')?.classList.remove('hidden');
+            }
         } catch (error) {
             notify('Sesi pembayaran tidak ditemukan atau bukan milik akun ini.', 'error');
         }
@@ -368,7 +455,7 @@ onReady(function () {
         if (e.target.id === 'snap-overlay') closeSnapOverlay();
     });
 
-    if (!previewEnabled) {
+    if (!qaTools) {
         const qaPanel = document.querySelector('#snap-selection-view details');
         if (qaPanel) qaPanel.classList.add('hidden');
     }

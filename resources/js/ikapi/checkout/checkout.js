@@ -1,18 +1,17 @@
 /*
 | Checkout interaction layer - owner: Ghazy (UC-11..16, contracts C-08/C-09).
 |
-| Consumes the cart handoff and renders the checkout/payment modal. Real orders come from G2
-| (`POST /keranjang/checkout`); the legacy demo reference is used only when the server-controlled
-| demo preview is enabled and no real order context exists.
+| The cart handoff is persisted through the existing G1/G2 endpoints before the
+| payment modal opens. No frontend-generated order reference is used.
 */
 import { onReady } from '../shared.js';
-import { demoPreviewEnabled } from '../shared/session-context.js';
+import { requestJson } from '../shared/http.js';
 
 onReady(function () {
     if (!document.querySelector('#cart-filled-view')) return;
 
-    const previewEnabled = demoPreviewEnabled();
     let currentSessionOrderId = '';
+    let creating = false;
 
     function formatRupiah(number) {
         return window.IkapiCart ? window.IkapiCart.formatRupiah(number) : 'Rp ' + Number(number).toLocaleString('id-ID');
@@ -47,17 +46,13 @@ onReady(function () {
         });
     }
 
-    function syncOrderIdLabels() {
-        if (!currentSessionOrderId) return;
+    function syncOrderIdLabels(reference) {
+        if (!reference) return;
 
         ['snap-order-id-label', 'status-success-order-id', 'status-pending-order-id', 'status-failed-order-id', 'status-expired-order-id'].forEach((id) => {
             const el = document.getElementById(id);
-            if (el) el.textContent = `Order ID #${currentSessionOrderId}`;
+            if (el) el.textContent = `Order ID #${reference}`;
         });
-    }
-
-    function nextDemoReference() {
-        return `IKP-20261116-${Math.floor(100 + Math.random() * 900)}`;
     }
 
     function realOrderItems(order) {
@@ -65,56 +60,102 @@ onReady(function () {
         return order.items;
     }
 
-    function beginCheckout(handoff) {
+    function nextIdempotencyKey() {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+            return window.crypto.randomUUID();
+        }
+
+        return 'checkout-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+    }
+
+    function setCheckoutButtonBusy(busy) {
+        const button = document.getElementById('btn-checkout');
+        if (!button) return;
+
+        button.disabled = busy;
+        button.classList.toggle('opacity-60', busy);
+        button.classList.toggle('cursor-not-allowed', busy);
+        button.classList.toggle('cursor-pointer', !busy);
+    }
+
+    async function beginCheckout(handoff) {
         const realOrder = window.IkapiCheckoutOrder;
-        const items = realOrder
-            ? realOrderItems(realOrder)
-            : (handoff && Array.isArray(handoff.items)
-                ? handoff.items
-                : (window.IkapiCart ? window.IkapiCart.items() : []));
+
+        if (realOrder) {
+            currentSessionOrderId = realOrder.reference || '';
+            renderOrderDetails(realOrderItems(realOrder));
+            syncOrderIdLabels(currentSessionOrderId);
+            window.IkapiCheckoutPayment?.setOrderContext?.(realOrder);
+            window.IkapiCheckoutPayment?.open?.(currentSessionOrderId);
+            return;
+        }
+
+        if (creating) return;
+
+        const items = handoff && Array.isArray(handoff.items)
+            ? handoff.items
+            : (window.IkapiCart ? window.IkapiCart.items() : []);
 
         if (items.length === 0) {
             toast('Keranjang Anda masih kosong', 'info');
             return;
         }
 
-        if (realOrder) {
-            currentSessionOrderId = realOrder.reference || '';
-            renderOrderDetails(items);
-            syncOrderIdLabels();
-            window.IkapiCheckoutPayment?.setOrderContext?.(realOrder);
-        } else {
-            if (!previewEnabled) {
-                toast('Checkout belum terhubung ke keranjang tersimpan.', 'info');
-                return;
-            }
-            currentSessionOrderId = nextDemoReference();
-            renderOrderDetails(items);
-            syncOrderIdLabels();
+        const selected = items
+            .map((item) => Number(item.id))
+            .filter((id) => Number.isInteger(id) && id > 0);
+
+        if (selected.length === 0) {
+            toast('Buku di keranjang belum tersimpan di database demo.', 'info');
+            return;
         }
 
-        window.IkapiCart?.recalculate();
+        creating = true;
+        setCheckoutButtonBusy(true);
 
-        if (window.IkapiCheckoutPayment && window.IkapiCheckoutPayment.open) {
-            window.IkapiCheckoutPayment.open(currentSessionOrderId);
+        try {
+            const preview = await requestJson('/keranjang/checkout/preview', {
+                method: 'POST',
+                body: { selected_book_ids: selected },
+            });
+
+            const order = await requestJson('/keranjang/checkout', {
+                method: 'POST',
+                body: {
+                    quote_id: preview.data.quote_id,
+                    idempotency_key: nextIdempotencyKey(),
+                    selected_book_ids: selected,
+                },
+            });
+
+            setOrderContext(order.data);
+            window.IkapiCart?.recalculate();
+        } catch (error) {
+            const message = (error && error.message) || 'Pesanan belum dapat dibuat. Silakan coba lagi.';
+            toast(message, 'error');
+        } finally {
+            creating = false;
+            setCheckoutButtonBusy(false);
         }
     }
 
-    /* Called by the real checkout flow (G2 response) before opening the payment modal. */
+    /* Called by the real checkout response before opening the payment modal. */
     function setOrderContext(order) {
         if (!order || !order.order_id) return false;
 
         window.IkapiCheckoutOrder = order;
         currentSessionOrderId = order.reference || '';
         renderOrderDetails(realOrderItems(order));
-        syncOrderIdLabels();
+        syncOrderIdLabels(currentSessionOrderId);
         window.IkapiCheckoutPayment?.setOrderContext?.(order);
         window.IkapiCheckoutPayment?.open?.(currentSessionOrderId);
 
         return true;
     }
 
-    document.addEventListener('ikapi:cart:checkout-requested', (event) => beginCheckout(event.detail));
+    document.addEventListener('ikapi:cart:checkout-requested', (event) => {
+        void beginCheckout(event.detail);
+    });
 
     Object.assign(window, {
         triggerDirectPaymentModal: () => {

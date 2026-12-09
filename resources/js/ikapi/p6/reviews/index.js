@@ -258,7 +258,7 @@ onReady(function () {
         });
 
         // Account Dropdown & Identity
-        document.addEventListener('DOMContentLoaded', () => {
+        (() => {
           try {
             const raw = localStorage.getItem(STORAGE_KEY);
             if (raw) {
@@ -313,7 +313,7 @@ onReady(function () {
               }
             });
           }
-        });
+        })();
 
     // Prototype markup calls these from inline handlers; ES modules are scoped, so publish them.
     Object.assign(window, { closeDeleteModal, closeEditModal, handleSaveEditedReview, handleSortReviews, openDeleteModal, openEditModal, selectEditRating });

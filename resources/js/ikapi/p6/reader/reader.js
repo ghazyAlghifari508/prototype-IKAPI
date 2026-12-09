@@ -352,12 +352,12 @@ onReady(function () {
         });
 
         // Initializer
-        document.addEventListener('DOMContentLoaded', () => {
+        (() => {
           loadSavedSettings();
           loadSavedBookmarks();
           renderCurrentPage();
           renderBookmarksList();
-        });
+        })();
 
     // Prototype markup calls these from inline handlers; ES modules are scoped, so publish them.
     Object.assign(window, { addCurrentBookmark, changePage, closeAllDrawers, goToPageNumber, handleScrub, navigateToChapter, openDrawer, removeBookmark, setFontFamily, setLineHeight, setReaderTheme, setTextSize, toggleFullscreen });

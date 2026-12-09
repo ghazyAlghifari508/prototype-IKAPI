@@ -2,130 +2,122 @@
 
 namespace Database\Seeders;
 
-use App\Models\AdminAuditLog;
+use App\Enums\AccountStatus;
+use App\Enums\BookStatus;
+use App\Enums\PublisherStatus;
+use App\Enums\UserRole;
 use App\Models\Book;
-use App\Models\BookEntitlement;
-use App\Models\Bookmark;
-use App\Models\Cart;
-use App\Models\CartItem;
-use App\Models\Category;
-use App\Models\ContentReport;
-use App\Models\Event;
-use App\Models\NewsArticle;
-use App\Models\Order;
-use App\Models\OrderItem;
-use App\Models\Payment;
-use App\Models\PaymentNotification;
-use App\Models\PublisherBankAccount;
-use App\Models\PublisherEarning;
+use App\Models\BuyerProfile;
 use App\Models\PublisherProfile;
-use App\Models\PublisherVerification;
-use App\Models\ReadingProgress;
-use App\Models\Review;
-use App\Models\ReviewReply;
 use App\Models\User;
-use App\Models\Withdrawal;
-use App\Models\WithdrawalStatusHistory;
-use Database\Seeders\Development\AdminActivitySeeder;
-use Database\Seeders\Development\CartSeeder;
-use Database\Seeders\Development\CatalogSeeder;
-use Database\Seeders\Development\CommerceSeeder;
-use Database\Seeders\Development\ContentSeeder;
-use Database\Seeders\Development\FinanceSeeder;
-use Database\Seeders\Development\IdentitySeeder;
-use Database\Seeders\Development\LibrarySeeder;
-use Database\Seeders\Development\PublisherSeeder;
-use Database\Seeders\Development\ReviewsAndModerationSeeder;
 use Database\Seeders\Development\Support\DevelopmentDataGuard;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 /**
- * Single entry point for the shared development dataset.
- *
- * Explicit invocation only:
+ * Simple development accounts.
  *
  *     php artisan db:seed --class=DevelopmentSeeder
  *
- * Never called by DatabaseSeeder. Everything runs in one transaction: a
- * failure while creating connected commerce/library/finance records rolls the
- * whole development dataset back instead of leaving half a purchase.
+ * Three accounts, one per role. The password is intentionally trivial and the
+ * safety guard still refuses to run anywhere except an allow-listed local
+ * MySQL database.
  */
 class DevelopmentSeeder extends Seeder
 {
+    public const PASSWORD = 'password';
+
     public function run(): void
     {
         DevelopmentDataGuard::ensure();
-        $this->assertCredentialConfiguration();
 
         DB::transaction(function (): void {
-            $this->call([
-                IdentitySeeder::class,
-                PublisherSeeder::class,
-                CatalogSeeder::class,
-                CartSeeder::class,
-                CommerceSeeder::class,
-                LibrarySeeder::class,
-                FinanceSeeder::class,
-                ReviewsAndModerationSeeder::class,
-                ContentSeeder::class,
-                AdminActivitySeeder::class,
-            ]);
-        }, 3);
+            $this->seedAccount('admin@email.com', 'Admin', UserRole::Admin);
+            $this->seedAccount('pembeli@email.com', 'Pembeli', UserRole::Buyer);
+            $this->seedAccount('penerbit@email.com', 'Penerbit', UserRole::Publisher);
+            $this->seedDemoBooks();
+        });
 
-        $this->reportSummary();
+        $this->command?->info(
+            'Akun development siap: admin@email.com, pembeli@email.com, penerbit@email.com (password: '.self::PASSWORD.').',
+        );
     }
 
-    private function assertCredentialConfiguration(): void
+    /**
+     * Two synthetic catalog rows used by the prototype cart and payment demo.
+     * The file paths are placeholders; no real protected e-book asset is exposed.
+     */
+    private function seedDemoBooks(): void
     {
-        $password = config('development-data.password');
+        $publisher = PublisherProfile::query()->where('slug', 'penerbit-utama')->first();
 
-        if (! is_string($password) || strlen($password) < 12) {
-            throw new RuntimeException(
-                'Development seeding requires DEVELOPMENT_SEED_PASSWORD (local only, at least 12 characters). Nothing was written.',
+        if (! $publisher instanceof PublisherProfile) {
+            return;
+        }
+
+        $books = [
+            [
+                'title' => 'Laskar Aksara Pasundan',
+                'slug' => 'laskar-aksara-pasundan',
+                'author_name' => 'Ayi R. Kurnia',
+                'price' => 45000,
+                'cover_path' => 'covers/laskar-aksara-pasundan.jpg',
+                'file_path' => 'demo/ebooks/laskar-aksara-pasundan.pdf',
+                'page_count' => 268,
+            ],
+            [
+                'title' => 'Pendidikan Karakter Sunda',
+                'slug' => 'pendidikan-karakter-sunda',
+                'author_name' => 'Dr. Cecep Hidayat',
+                'price' => 58000,
+                'cover_path' => 'covers/B02.jpg',
+                'file_path' => 'demo/ebooks/pendidikan-karakter-sunda.pdf',
+                'page_count' => 240,
+            ],
+        ];
+
+        foreach ($books as $attributes) {
+            Book::query()->updateOrCreate(
+                ['slug' => $attributes['slug']],
+                $attributes + [
+                    'publisher_profile_id' => $publisher->id,
+                    'status' => BookStatus::Published,
+                    'published_at' => now(),
+                ],
             );
         }
     }
 
-    private function reportSummary(): void
+    private function seedAccount(string $email, string $name, UserRole $role): void
     {
-        if ($this->command === null) {
+        $user = User::query()->firstOrNew(['email' => $email]);
+
+        $user->forceFill([
+            'name' => $name,
+            'email' => $email,
+            'password' => self::PASSWORD,
+            'role' => $role,
+            'status' => AccountStatus::Active,
+            'email_verified_at' => now(),
+        ])->save();
+
+        if ($role === UserRole::Buyer) {
+            BuyerProfile::query()->firstOrCreate(['user_id' => $user->id]);
+
             return;
         }
 
-        $counts = [
-            'users' => User::query()->count(),
-            'publisher_profiles' => PublisherProfile::query()->count(),
-            'publisher_bank_accounts' => PublisherBankAccount::query()->count(),
-            'categories' => Category::query()->count(),
-            'books' => Book::query()->count(),
-            'carts' => Cart::query()->count(),
-            'cart_items' => CartItem::query()->count(),
-            'orders' => Order::query()->count(),
-            'order_items' => OrderItem::query()->count(),
-            'payments' => Payment::query()->count(),
-            'payment_notifications' => PaymentNotification::query()->count(),
-            'book_entitlements' => BookEntitlement::query()->count(),
-            'reading_progress' => ReadingProgress::query()->count(),
-            'bookmarks' => Bookmark::query()->count(),
-            'reviews' => Review::query()->count(),
-            'review_replies' => ReviewReply::query()->count(),
-            'content_reports' => ContentReport::query()->count(),
-            'publisher_earnings' => PublisherEarning::query()->count(),
-            'withdrawals' => Withdrawal::query()->count(),
-            'withdrawal_status_histories' => WithdrawalStatusHistory::query()->count(),
-            'publisher_verifications' => PublisherVerification::query()->count(),
-            'admin_audit_logs' => AdminAuditLog::query()->count(),
-            'events' => Event::query()->count(),
-            'news_articles' => NewsArticle::query()->count(),
-        ];
-
-        $this->command->info('Development dataset is ready on database ['.DB::connection()->getDatabaseName().'].');
-        $this->command->table(['Table', 'Rows'], array_map(
-            fn (string $table, int $count): array => [$table, $count],
-            array_keys($counts),
-            array_values($counts),
-        ));
+        if ($role === UserRole::Publisher) {
+            PublisherProfile::query()->updateOrCreate(
+                ['user_id' => $user->id],
+                [
+                    'publisher_name' => $name,
+                    'slug' => 'penerbit-utama',
+                    'pic_name' => $name,
+                    'status' => PublisherStatus::Approved,
+                    'approved_at' => now(),
+                ],
+            );
+        }
     }
 }

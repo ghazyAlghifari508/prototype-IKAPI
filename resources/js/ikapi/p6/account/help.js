@@ -165,7 +165,7 @@ onReady(function () {
           selectFaqTopic('all');
         }
 
-        document.addEventListener('DOMContentLoaded', () => {
+        (() => {
           const profile = getStoredProfile();
           syncGlobalIdentity(profile);
           renderFaqList();
@@ -200,7 +200,7 @@ onReady(function () {
               }
             });
           }
-        });
+        })();
 
     // Prototype markup calls these from inline handlers; ES modules are scoped, so publish them.
     Object.assign(window, { clearFaqSearch, handleFaqSearch, selectFaqTopic, toggleFaqAccordion });

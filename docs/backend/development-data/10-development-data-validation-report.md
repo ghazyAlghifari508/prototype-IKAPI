@@ -1,3 +1,5 @@
+> **Retired:** the B8 development dataset and its per-domain seeders were replaced by a minimal three-account `DevelopmentSeeder`. See `docs/backend/development-data/04-development-accounts.md`. This document is kept as a historical record.
+
 # B8 / 10 — Development Data Validation Report
 
 Runtime: PHP 8.4.27, Laravel 13.42.0, MySQL 8.4.3, Windows. Test database: `ikapi_marketplace_test` (dedicated, `_test` suffix). Development database: `ikapi_marketplace` (local, verified empty before seeding).

@@ -129,6 +129,12 @@ final class MidtransPaymentGateway implements PaymentGateway
             throw PaymentGatewayException::statusNotFound($merchantReference);
         }
 
+        $responseOrderId = $json['order_id'] ?? null;
+
+        if (! is_string($responseOrderId) || $responseOrderId !== $merchantReference) {
+            throw PaymentGatewayException::invalidResponse('Provider status response reference does not match the requested reference.');
+        }
+
         $rawStatus = $json['transaction_status'] ?? null;
 
         if (! is_string($rawStatus) || $rawStatus === '') {

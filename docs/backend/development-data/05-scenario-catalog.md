@@ -1,3 +1,5 @@
+> **Retired:** the B8 development dataset and its per-domain seeders were replaced by a minimal three-account `DevelopmentSeeder`. See `docs/backend/development-data/04-development-accounts.md`. This document is kept as a historical record.
+
 # B8 / 05 — Development Scenario Catalog
 
 Semua record di bawah berasal dari **development seeding**, bukan transaksi Midtrans nyata. Status "runtime verified" berarti diuji pada MySQL `ikapi_marketplace_test` melalui suite B8.

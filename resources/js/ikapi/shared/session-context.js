@@ -26,6 +26,14 @@ export function demoPreviewEnabled() {
     return runtimeConfig().demoPreview === true;
 }
 
+export function paymentPrototypeEnabled() {
+    return runtimeConfig().paymentPrototype === true;
+}
+
+export function qaToolsEnabled() {
+    return runtimeConfig().qaTools === true;
+}
+
 export function routeUrl(name) {
     const routes = runtimeConfig().routes || {};
     return typeof routes[name] === 'string' && routes[name] !== '' ? routes[name] : null;

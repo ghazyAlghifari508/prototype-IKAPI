@@ -12,7 +12,7 @@
   APP_KEY, never resets development passwords, never installs system software, never touches Git.
 
 .PARAMETER WithDevelopmentData
-  Explicitly run B8 DevelopmentSeeder after migrations (requires DEVELOPMENT_SEED_PASSWORD and
+  Explicitly run DevelopmentSeeder after migrations (requires the database in
   DEVELOPMENT_SEED_ALLOWED_DATABASES in .env).
 
 .PARAMETER SkipFrontendBuild
@@ -215,9 +215,6 @@ try {
     # 7. Explicit development seeding
     if ($WithDevelopmentData) {
         $envMap = Read-EnvFile $EnvFile
-        if ([string]::IsNullOrWhiteSpace($envMap['DEVELOPMENT_SEED_PASSWORD'])) {
-            throw 'DEVELOPMENT_SEED_PASSWORD is not set in .env. Add a local-only value (12+ characters) and rerun with -WithDevelopmentData.'
-        }
         $allowed = [string]$envMap['DEVELOPMENT_SEED_ALLOWED_DATABASES']
         if ($allowed -notlike ('*' + $envMap['DB_DATABASE'] + '*')) {
             throw "Add DEVELOPMENT_SEED_ALLOWED_DATABASES=$($envMap['DB_DATABASE']) to .env before development seeding."
@@ -272,7 +269,7 @@ try {
     Write-Host '  3. Open http://127.0.0.1:8000'
     if (-not $WithDevelopmentData) {
         Write-Host '  4. Development accounts are not available until you opt in:'
-        Write-Host '     set DEVELOPMENT_SEED_PASSWORD and DEVELOPMENT_SEED_ALLOWED_DATABASES in .env,'
+        Write-Host '     set DEVELOPMENT_SEED_ALLOWED_DATABASES in .env,'
         Write-Host '     then rerun: .\scripts\setup-local.ps1 -WithDevelopmentData'
     } else {
         Write-Host '  4. Use a documented account from docs/backend/development-data/04-development-accounts.md'

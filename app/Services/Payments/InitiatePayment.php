@@ -63,6 +63,10 @@ final class InitiatePayment
                 ->first();
 
             if ($existing instanceof Payment) {
+                if (in_array((string) $existing->gateway_status, ['settlement', 'capture'], true)) {
+                    throw PaymentException::make('awaiting_finalization', 409, 'Pembayaran sudah diterima dan sedang menunggu penyelesaian pesanan.');
+                }
+
                 if ($existing->method !== $method) {
                     throw PaymentException::inProgress([
                         'payment_id' => (int) $existing->id,
@@ -114,9 +118,14 @@ final class InitiatePayment
                 ];
             }
 
-            $payment->status = PaymentStatus::Failed;
-            $payment->gateway_status = $exception->errorCode;
-            $payment->save();
+            $this->markDefinitiveFailure($payment, $exception->errorCode);
+
+            $payment->refresh();
+
+            if ($payment->status === PaymentStatus::Pending
+                && in_array((string) $payment->gateway_status, ['settlement', 'capture'], true)) {
+                throw PaymentException::make('awaiting_finalization', 409, 'Pembayaran sudah diterima dan sedang menunggu penyelesaian pesanan.');
+            }
 
             throw PaymentException::gatewayUnavailable($exception->getMessage(), [
                 'gateway_code' => $exception->errorCode,
@@ -132,6 +141,34 @@ final class InitiatePayment
             'resumed' => false,
             'processing' => false,
         ];
+    }
+
+    /**
+     * Mark a definitive failure only when the payment is still safely pending:
+     * a late initiation response must not downgrade verified success evidence.
+     */
+    private function markDefinitiveFailure(Payment $payment, string $gatewayCode): void
+    {
+        DB::transaction(function () use ($payment, $gatewayCode): void {
+            $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->first();
+            $order = $locked instanceof Payment
+                ? Order::query()->whereKey($locked->order_id)->lockForUpdate()->first()
+                : null;
+
+            if (! $locked instanceof Payment || ! $order instanceof Order) {
+                return;
+            }
+
+            if ($locked->status !== PaymentStatus::Pending
+                || $order->status !== OrderStatus::AwaitingPayment
+                || in_array((string) $locked->gateway_status, ['settlement', 'capture'], true)) {
+                return;
+            }
+
+            $locked->status = PaymentStatus::Failed;
+            $locked->gateway_status = $gatewayCode;
+            $locked->save();
+        }, attempts: 3);
     }
 
     private function assertPayable(Order $order): void

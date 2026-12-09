@@ -205,6 +205,7 @@
         <section class="lg:col-span-8 xl:col-span-9 flex flex-col gap-6">
 
           <!-- SECTION: LANJUTKAN MEMBACA (Clean White Card, Zero Badges/Labels) -->
+          @if ($continueReading)
           <div id="continue-reading-section" class="w-full bg-white rounded-3xl p-6 sm:p-7 border border-border-subtle shadow-xs">
             <div class="flex items-center justify-between pb-3 mb-4 border-b border-border-subtle text-[12.5px] text-ink-muted font-medium">
               <span>Lanjutkan Bacaan Terakhir</span>
@@ -215,22 +216,22 @@
               <!-- Cover & Details -->
               <div class="flex items-center gap-4 sm:gap-5 w-full sm:w-auto">
                 <div class="w-20 sm:w-24 aspect-[2/3] rounded-2xl overflow-hidden bg-surface-neutral border border-border-subtle shrink-0 shadow-xs">
-                  <img src="{{ asset('assets/ikapi/covers/laskar-aksara-pasundan.jpg') }}" alt="Sampul Laskar Aksara Pasundan" class="w-full h-full object-cover">
+                  <img src="{{ $continueReading['cover'] !== '' ? asset('assets/ikapi/'.$continueReading['cover']) : asset('assets/ikapi/covers/B01.jpg') }}" alt="Sampul {{ $continueReading['title'] }}" class="w-full h-full object-cover">
                 </div>
                 <div class="flex flex-col gap-1 min-w-0">
                   <h2 class="text-[17px] sm:text-[19px] font-bold text-ink-body leading-snug truncate">
-                    Laskar Aksara Pasundan
+                    {{ $continueReading['title'] }}
                   </h2>
                   <p class="text-[13px] text-ink-muted">
-                    Ayi R. Kurnia • Kiblat Buku Utama
+                    {{ $continueReading['author'] }}{{ $continueReading['publisher'] !== '' ? ' • '.$continueReading['publisher'] : '' }}
                   </p>
                   <div class="mt-2 flex flex-col gap-1 w-full max-w-xs">
                     <div class="flex justify-between items-center text-[12px] text-ink-muted font-medium">
-                      <span id="feat-page-meta">Halaman 42 dari 268</span>
-                      <span class="font-bold text-ink-body" id="feat-progress-meta">16%</span>
+                      <span id="feat-page-meta">Halaman {{ (int) round($continueReading['page_count'] * $continueReading['progress'] / 100) }} dari {{ $continueReading['page_count'] }}</span>
+                      <span class="font-bold text-ink-body" id="feat-progress-meta">{{ $continueReading['progress'] }}%</span>
                     </div>
                     <div class="w-full h-2 rounded-full bg-surface-soft overflow-hidden border border-[#673de633]">
-                      <div id="feat-progress-bar" class="h-full bg-primary rounded-full transition-all duration-300" style="width: 16%;"></div>
+                      <div id="feat-progress-bar" class="h-full bg-primary rounded-full transition-all duration-300" style="width: {{ $continueReading['progress'] }}%;"></div>
                     </div>
                   </div>
                 </div>
@@ -238,17 +239,18 @@
 
               <!-- Actions -->
               <div class="flex sm:flex-col items-stretch sm:items-end gap-2.5 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-border-subtle">
-                <a href="{{ $links('reader', ['book' => 'laskar-aksara-pasundan']) }}" data-path="reader" class="h-10 px-5 rounded-xl bg-primary hover:bg-primary-hover text-white text-[13.5px] font-bold flex items-center justify-center gap-2 transition-all shadow-xs">
+                <a href="{{ $links('reader', ['book' => $continueReading['slug']]) }}" data-path="reader" class="h-10 px-5 rounded-xl bg-primary hover:bg-primary-hover text-white text-[13.5px] font-bold flex items-center justify-center gap-2 transition-all shadow-xs">
                   <span>Lanjutkan Membaca</span>
                   <span class="material-symbols-outlined text-[17px]">arrow_forward</span>
                 </a>
-                <button type="button" class="h-9 px-4 rounded-xl text-ink-muted hover:text-ink-body hover:bg-surface-neutral text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-transparent hover:border-border-subtle" onclick="markAsFinished('Laskar Aksara Pasundan')">
+                <button type="button" class="h-9 px-4 rounded-xl text-ink-muted hover:text-ink-body hover:bg-surface-neutral text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-transparent hover:border-border-subtle" onclick="markAsFinished('{{ $continueReading['title'] }}')">
                   <span class="material-symbols-outlined text-[17px]">check_circle</span>
                   <span>Tandai Selesai</span>
                 </button>
               </div>
             </div>
           </div>
+          @endif
 
           <!-- LIBRARY CONTROLS: Tabs, Sorting & View Mode -->
           <div class="flex flex-col gap-4">
@@ -257,16 +259,16 @@
               <!-- Category Tabs -->
               <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none" role="tablist">
                 <button id="tab-all" type="button" role="tab" aria-selected="true" class="tab-btn px-3.5 py-1.5 rounded-xl text-[13px] font-bold transition-all bg-primary text-white shadow-xs cursor-pointer" onclick="switchTab('all')">
-                  Semua Buku <span id="count-all" class="ml-1 opacity-90">(3)</span>
+                  Semua Buku <span id="count-all" class="ml-1 opacity-90">({{ $counts['all'] }})</span>
                 </button>
                 <button id="tab-reading" type="button" role="tab" aria-selected="false" class="tab-btn px-3.5 py-1.5 rounded-xl text-[13px] font-semibold transition-all bg-surface-neutral text-ink-muted hover:text-ink-body hover:bg-surface-soft cursor-pointer" onclick="switchTab('reading')">
-                  Sedang Dibaca <span id="count-reading" class="ml-1 opacity-90">(1)</span>
+                  Sedang Dibaca <span id="count-reading" class="ml-1 opacity-90">({{ $counts['reading'] }})</span>
                 </button>
                 <button id="tab-unread" type="button" role="tab" aria-selected="false" class="tab-btn px-3.5 py-1.5 rounded-xl text-[13px] font-semibold transition-all bg-surface-neutral text-ink-muted hover:text-ink-body hover:bg-surface-soft cursor-pointer" onclick="switchTab('unread')">
-                  Belum Dibaca <span id="count-unread" class="ml-1 opacity-90">(2)</span>
+                  Belum Dibaca <span id="count-unread" class="ml-1 opacity-90">({{ $counts['unread'] }})</span>
                 </button>
                 <button id="tab-favorite" type="button" role="tab" aria-selected="false" class="tab-btn px-3.5 py-1.5 rounded-xl text-[13px] font-semibold transition-all bg-surface-neutral text-ink-muted hover:text-ink-body hover:bg-surface-soft cursor-pointer" onclick="switchTab('favorite')">
-                  Buku Favorit <span id="count-favorite" class="ml-1 opacity-90">(2)</span>
+                  Buku Favorit <span id="count-favorite" class="ml-1 opacity-90">(0)</span>
                 </button>
               </div>
 
@@ -297,85 +299,55 @@
             <!-- BOOK CARDS CONTAINER (2 Cols on lg, 3 Cols on xl) -->
             <div id="booksGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5 transition-all">
 
-              <!-- Book Card 1: Purchased, Reading -->
-              <article class="book-card group flex flex-col bg-white rounded-3xl p-4 sm:p-5 border border-border-subtle shadow-xs hover:border-[#673de666] transition-all" data-book-id="1" data-title="Laskar Aksara Pasundan" data-author="Ayi R. Kurnia" data-purchased="true" data-status="reading" data-current-page="42" data-total-page="268" data-progress="16" data-favorite="true">
-                <div class="book-cover-container relative w-full aspect-[2/3] rounded-2xl overflow-hidden bg-surface-neutral mb-3 flex items-center justify-center border border-border-subtle shadow-xs">
-                  <img src="{{ asset('assets/ikapi/covers/laskar-aksara-pasundan.jpg') }}" alt="Sampul Laskar Aksara Pasundan" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105">
-                  <button type="button" aria-label="Favorit" class="btn-fav-card absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-[#ffffffe6] backdrop-blur-xs flex items-center justify-center text-red-600 hover:scale-110 transition-all shadow-xs cursor-pointer" onclick="toggleFavorite(1, event)">
-                    <span id="fav-icon-1" class="material-symbols-outlined text-[18px]">favorite</span>
-                  </button>
-                </div>
-                <div class="flex flex-col flex-1 justify-between">
-                  <div>
-                    <h3 class="text-[15px] font-bold text-ink-body line-clamp-2 leading-snug group-hover:text-primary transition-colors">
-                      Laskar Aksara Pasundan
-                    </h3>
-                    <p class="text-[12.5px] text-ink-muted mt-0.5">Ayi R. Kurnia</p>
-                    <div class="mt-2.5 flex flex-col gap-1">
-                      <div class="w-full h-1.5 bg-surface-soft border border-[#673de633] rounded-full overflow-hidden">
-                        <div class="card-progress-bar h-full bg-primary rounded-full" style="width: 16%;"></div>
-                      </div>
-                      <span class="card-progress-text text-[11.5px] text-ink-muted">Halaman 42 / 268 • 16%</span>
+              @foreach ($books as $ownedBook)
+                @php
+                    $progress = (int) $ownedBook['progress'];
+                    $status = $ownedBook['status'];
+                    $cover = $ownedBook['cover'] !== '' ? asset('assets/ikapi/'.$ownedBook['cover']) : asset('assets/ikapi/covers/B01.jpg');
+                @endphp
+                <article class="book-card group flex flex-col bg-white rounded-3xl p-4 sm:p-5 border border-border-subtle shadow-xs hover:border-[#673de666] transition-all" data-book-id="{{ $ownedBook['id'] }}" data-title="{{ $ownedBook['title'] }}" data-author="{{ $ownedBook['author'] }}" data-purchased="true" data-status="{{ $status }}" data-current-page="{{ (int) round($ownedBook['page_count'] * $progress / 100) }}" data-total-page="{{ $ownedBook['page_count'] }}" data-progress="{{ $progress }}" data-favorite="false">
+                  <div class="book-cover-container relative w-full aspect-[2/3] rounded-2xl overflow-hidden bg-surface-neutral mb-3 flex items-center justify-center border border-border-subtle shadow-xs">
+                    <img src="{{ $cover }}" alt="Sampul {{ $ownedBook['title'] }}" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105">
+                    <button type="button" aria-label="Favorit" class="btn-fav-card absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-[#ffffffe6] backdrop-blur-xs flex items-center justify-center text-ink-muted hover:text-red-600 hover:scale-110 transition-all shadow-xs cursor-pointer" onclick="toggleFavorite({{ $ownedBook['id'] }}, event)">
+                      <span id="fav-icon-{{ $ownedBook['id'] }}" class="material-symbols-outlined text-[18px]">favorite_border</span>
+                    </button>
+                  </div>
+                  <div class="flex flex-col flex-1 justify-between">
+                    <div>
+                      <h3 class="text-[15px] font-bold text-ink-body line-clamp-2 leading-snug group-hover:text-primary transition-colors">{{ $ownedBook['title'] }}</h3>
+                      <p class="text-[12.5px] text-ink-muted mt-0.5">{{ $ownedBook['author'] }}</p>
+                      @if ($status === 'reading')
+                        <div class="mt-2.5 flex flex-col gap-1">
+                          <div class="w-full h-1.5 bg-surface-soft border border-[#673de633] rounded-full overflow-hidden">
+                            <div class="card-progress-bar h-full bg-primary rounded-full" style="width: {{ $progress }}%;"></div>
+                          </div>
+                          <span class="card-progress-text text-[11.5px] text-ink-muted">Halaman {{ (int) round($ownedBook['page_count'] * $progress / 100) }} / {{ $ownedBook['page_count'] }} &bull; {{ $progress }}%</span>
+                        </div>
+                      @elseif ($status === 'completed')
+                        <div class="mt-2.5 flex flex-col gap-1">
+                          <div class="w-full h-1.5 bg-surface-soft border border-[#673de633] rounded-full overflow-hidden">
+                            <div class="card-progress-bar h-full bg-primary rounded-full" style="width: 100%;"></div>
+                          </div>
+                          <span class="card-progress-text text-[11.5px] text-ink-muted">Halaman {{ $ownedBook['page_count'] }} / {{ $ownedBook['page_count'] }} &bull; 100% Selesai</span>
+                        </div>
+                      @else
+                        <p class="text-[12px] text-ink-muted mt-2.5">{{ $ownedBook['page_count'] }} Halaman &bull; Belum Dibaca</p>
+                      @endif
+                    </div>
+                    <div class="mt-3.5 pt-2.5 border-t border-border-subtle">
+                      <a href="{{ $links('reader', ['book' => $ownedBook['slug']]) }}" data-path="reader" class="w-full h-9 rounded-xl {{ $status === 'reading' ? 'bg-primary hover:bg-primary-hover text-white font-bold shadow-xs' : 'border border-border-subtle bg-white hover:bg-surface-neutral text-ink-body font-semibold' }} text-[13px] flex items-center justify-center gap-1.5 transition-colors">
+                        @if ($status === 'reading')
+                          <span>Lanjutkan Membaca</span>
+                          <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
+                        @else
+                          <span class="material-symbols-outlined text-[15px] text-primary">menu_book</span>
+                          <span>Mulai Baca</span>
+                        @endif
+                      </a>
                     </div>
                   </div>
-                  <div class="mt-3.5 pt-2.5 border-t border-border-subtle">
-                    <a href="{{ $links('reader', ['book' => 'laskar-aksara-pasundan']) }}" data-path="reader" class="w-full h-9 rounded-xl bg-primary hover:bg-primary-hover text-white text-[13px] font-bold flex items-center justify-center gap-1.5 transition-colors shadow-xs">
-                      <span>Lanjutkan Membaca</span>
-                      <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
-                    </a>
-                  </div>
-                </div>
-              </article>
-
-              <!-- Book Card 2: Purchased, Unread -->
-              <article class="book-card group flex flex-col bg-white rounded-3xl p-4 sm:p-5 border border-border-subtle shadow-xs hover:border-[#673de666] transition-all" data-book-id="2" data-title="Pendidikan Karakter Sunda" data-author="Dr. Cecep Hidayat" data-purchased="true" data-status="unread" data-current-page="0" data-total-page="240" data-progress="0" data-favorite="false">
-                <div class="book-cover-container relative w-full aspect-[2/3] rounded-2xl overflow-hidden bg-surface-neutral mb-3 flex items-center justify-center border border-border-subtle shadow-xs">
-                  <img src="{{ asset('assets/ikapi/covers/B02.jpg') }}" alt="Sampul Pendidikan Karakter Sunda" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105">
-                  <button type="button" aria-label="Favorit" class="btn-fav-card absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-[#ffffffe6] backdrop-blur-xs flex items-center justify-center text-ink-muted hover:text-red-600 hover:scale-110 transition-all shadow-xs cursor-pointer" onclick="toggleFavorite(2, event)">
-                    <span id="fav-icon-2" class="material-symbols-outlined text-[18px]">favorite_border</span>
-                  </button>
-                </div>
-                <div class="flex flex-col flex-1 justify-between">
-                  <div>
-                    <h3 class="text-[15px] font-bold text-ink-body line-clamp-2 leading-snug group-hover:text-primary transition-colors">
-                      Pendidikan Karakter Sunda
-                    </h3>
-                    <p class="text-[12.5px] text-ink-muted mt-0.5">Dr. Cecep Hidayat</p>
-                    <p class="text-[12px] text-ink-muted mt-2.5">240 Halaman • Belum Dibaca</p>
-                  </div>
-                  <div class="mt-3.5 pt-2.5 border-t border-border-subtle">
-                    <a href="{{ $links('reader', ['book' => 'laskar-aksara-pasundan']) }}" data-path="reader" class="w-full h-9 rounded-xl border border-border-subtle bg-white hover:bg-surface-neutral text-ink-body text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-colors">
-                      <span class="material-symbols-outlined text-[15px] text-primary">menu_book</span>
-                      <span>Mulai Baca</span>
-                    </a>
-                  </div>
-                </div>
-              </article>
-
-              <!-- Book Card 3: Purchased, Unread -->
-              <article class="book-card group flex flex-col bg-white rounded-3xl p-4 sm:p-5 border border-border-subtle shadow-xs hover:border-[#673de666] transition-all" data-book-id="3" data-title="Bumi Parahyangan: Narasi Tanah Pasundan" data-author="Prof. Didi Supardi" data-purchased="true" data-status="unread" data-current-page="0" data-total-page="312" data-progress="0" data-favorite="false">
-                <div class="book-cover-container relative w-full aspect-[2/3] rounded-2xl overflow-hidden bg-surface-neutral mb-3 flex items-center justify-center border border-border-subtle shadow-xs">
-                  <img src="{{ asset('assets/ikapi/covers/B03.jpg') }}" alt="Sampul Bumi Parahyangan" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105">
-                  <button type="button" aria-label="Favorit" class="btn-fav-card absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-[#ffffffe6] backdrop-blur-xs flex items-center justify-center text-ink-muted hover:text-red-600 hover:scale-110 transition-all shadow-xs cursor-pointer" onclick="toggleFavorite(3, event)">
-                    <span id="fav-icon-3" class="material-symbols-outlined text-[18px]">favorite_border</span>
-                  </button>
-                </div>
-                <div class="flex flex-col flex-1 justify-between">
-                  <div>
-                    <h3 class="text-[15px] font-bold text-ink-body line-clamp-2 leading-snug group-hover:text-primary transition-colors">
-                      Bumi Parahyangan: Narasi Tanah Pasundan
-                    </h3>
-                    <p class="text-[12.5px] text-ink-muted mt-0.5">Prof. Didi Supardi</p>
-                    <p class="text-[12px] text-ink-muted mt-2.5">312 Halaman • Belum Dibaca</p>
-                  </div>
-                  <div class="mt-3.5 pt-2.5 border-t border-border-subtle">
-                    <a href="{{ $links('reader', ['book' => 'laskar-aksara-pasundan']) }}" data-path="reader" class="w-full h-9 rounded-xl border border-border-subtle bg-white hover:bg-surface-neutral text-ink-body text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-colors">
-                      <span class="material-symbols-outlined text-[15px] text-primary">menu_book</span>
-                      <span>Mulai Baca</span>
-                    </a>
-                  </div>
-                </div>
-              </article>
+                </article>
+              @endforeach
 
               <!-- Book Card 4: Wishlist (Only in Tab Favorit) -->
               <article class="book-card group flex flex-col bg-white rounded-3xl p-4 sm:p-5 border border-border-subtle shadow-xs hover:border-[#673de666] transition-all hidden" data-book-id="4" data-title="Ciung Wanara: Hikayat Tatar Pasundan" data-author="Pustaka Jaya" data-purchased="false" data-status="wishlist" data-current-page="0" data-total-page="190" data-progress="0" data-favorite="true">

@@ -1,16 +1,15 @@
 /*
 | Detail Buku interactions. Port of the two script blocks in user/detail_buku_desktop.html:
-|   1. shopping actions: rating stars + review, add to cart, wishlist toggle, related-book cart buttons
+|   1. shopping actions: add to cart, wishlist toggle, related-book cart buttons
 |   2. comment actions: reaction menu (Suka / Tidak Suka) and the two report dialogs
 |      ("Laporkan Komentar" + "Laporkan Buku") with their moderation-shaped local records
 |
-| Kept from the prototype: every message, the star label wording, the 500/80 character limits, the duplicate
-| report guard, the record shapes (RPT-DEMO-xxx / LPR-DEMO-xxx) and the body-scroll lock used by the dialogs.
+| Kept from the prototype: every message, the 500/80 character limits, the duplicate report guard,
+| the record shapes (RPT-DEMO-xxx / LPR-DEMO-xxx) and the body-scroll lock used by the dialogs.
+| Review submission moved to the dedicated Rincian Pesanan page; this module no longer writes ratings.
 |
 | Deliberate changes, documented in docs/migration/p5-buyer-core.md:
-|   - the rating key is per book (ikapi_rating_<slug>); the prototype's only book keeps its historical key
-|     ikapi_rating_laskar_aksara so a rating saved by the HTML prototype is still read
-|   - injected review content is escaped (the prototype builds it with raw template strings)
+|   - injected content is escaped (the prototype builds it with raw template strings)
 |   - inline onclick handlers were replaced by data hooks
 */
 import { onReady, showToast, bumpCartBadge } from './shared.js';
@@ -19,18 +18,7 @@ onReady(function () {
     var section = document.getElementById('book-detail');
     if (!section) return;
 
-    var slug = section.getAttribute('data-book-slug') || '';
     var bookId = section.getAttribute('data-book-id') || '';
-    var isReferenceBook = slug === 'laskar-aksara-pasundan';
-    var RATING_STORAGE_KEY = isReferenceBook ? 'ikapi_rating_laskar_aksara' : 'ikapi_rating_' + slug;
-
-    var RATING_LABELS = {
-        1: 'Sangat kurang (1 bintang)',
-        2: 'Kurang (2 bintang)',
-        3: 'Cukup (3 bintang)',
-        4: 'Bagus (4 bintang)',
-        5: 'Sangat bagus (5 bintang)',
-    };
 
     var REACTION_KEY = 'ikapi_comment_reactions_demo';
     var REPORT_KEY = 'ikapi_comment_reports_demo';
@@ -82,121 +70,6 @@ onReady(function () {
         var h1 = document.querySelector('h1');
         return h1 ? h1.textContent.replace(/\s+/g, ' ').trim() : '';
     }
-
-    /* ------------------------------------------------------------------ rating */
-    var selectedRating = 0;
-
-    function renderStarVisuals(upTo) {
-        document.querySelectorAll('.star-btn').forEach(function (btn) {
-            var val = parseInt(btn.getAttribute('data-rating'), 10);
-            btn.classList.toggle('is-active', val <= upTo);
-            btn.setAttribute('aria-checked', val <= upTo ? 'true' : 'false');
-        });
-    }
-
-    function setRatingLabel(text) {
-        var label = $('star-rating-label');
-        if (label) label.textContent = text;
-    }
-
-    function selectStarRating(val) {
-        selectedRating = val;
-        renderStarVisuals(selectedRating);
-        setRatingLabel('Rating kamu: ' + RATING_LABELS[selectedRating]);
-    }
-
-    function updateRatingSummaryDisplay() {
-        var badge = $('review-count-badge');
-        if (!badge) return;
-        var base = document.querySelectorAll('#reviews-list-container .review-item:not(#user-submitted-review)').length;
-        badge.textContent = selectedRating === 0 ? base + ' ulasan' : (base + 1) + ' ulasan (termasuk kamu)';
-    }
-
-    function injectUserReviewInList(data) {
-        var container = $('reviews-list-container');
-        if (!container) return;
-        var existing = $('user-submitted-review');
-        if (!existing) {
-            existing = document.createElement('article');
-            existing.id = 'user-submitted-review';
-            existing.className = 'review-item py-4 first:pt-0 border-b border-border-subtle bg-[#f5f6ff99] p-4 rounded-2xl mb-3 flex flex-col gap-1.5 transition-all';
-            existing.setAttribute('data-comment-id', 'CMT-USER');
-            container.insertBefore(existing, container.firstChild);
-        }
-        var stars = '';
-        for (var i = 1; i <= 5; i++) {
-            stars += '<span class="material-symbols-outlined text-[16px] ' + (i <= data.rating ? 'text-primary' : 'text-ink-subtle') + '">star</span>';
-        }
-        existing.innerHTML =
-            '<div class="flex items-start justify-between gap-3">' +
-                '<div class="flex min-w-0 flex-col gap-0.5">' +
-                    '<span class="review-author text-[14px] font-bold text-ink-body">Kamu</span>' +
-                    '<time class="text-[12px] text-ink-muted">' + escapeHtml(data.date || '') + '</time>' +
-                '</div>' +
-                '<span class="flex items-center gap-0.5">' + stars + '</span>' +
-            '</div>' +
-            (data.text ? '<p class="review-body text-[14px] text-ink-body leading-relaxed">' + escapeHtml(data.text) + '</p>' : '');
-    }
-
-    function submitUserRating() {
-        if (selectedRating === 0) {
-            showToast('Pilih jumlah bintang terlebih dahulu');
-            return;
-        }
-        var input = $('user-review-text');
-        var data = {
-            rating: selectedRating,
-            text: input ? input.value.trim() : '',
-            date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
-        };
-        var stored = writeStore(RATING_STORAGE_KEY, data);
-        injectUserReviewInList(data);
-        updateRatingSummaryDisplay();
-        var cancel = $('btn-cancel-rating');
-        if (cancel) cancel.classList.remove('hidden');
-        showToast(stored ? 'Penilaian tersimpan di peramban ini' : 'Penilaian tampil, tetapi tidak dapat disimpan di peramban ini');
-    }
-
-    function resetUserRating() {
-        selectedRating = 0;
-        try { window.localStorage.removeItem(RATING_STORAGE_KEY); } catch (e) { /* storage disabled */ }
-        renderStarVisuals(0);
-        setRatingLabel('Rating kamu: Belum dipilih');
-        var input = $('user-review-text');
-        if (input) input.value = '';
-        var mine = $('user-submitted-review');
-        if (mine) mine.remove();
-        var cancel = $('btn-cancel-rating');
-        if (cancel) cancel.classList.add('hidden');
-        updateRatingSummaryDisplay();
-        showToast('Penilaian dihapus');
-    }
-
-    function loadSavedRating() {
-        var data = readStore(RATING_STORAGE_KEY, null);
-        if (data && data.rating) {
-            selectStarRating(data.rating);
-            var input = $('user-review-text');
-            if (input && data.text) input.value = data.text;
-            injectUserReviewInList(data);
-            var cancel = $('btn-cancel-rating');
-            if (cancel) cancel.classList.remove('hidden');
-        }
-        updateRatingSummaryDisplay();
-        renderStarVisuals(selectedRating);
-    }
-
-    document.querySelectorAll('.star-btn').forEach(function (btn) {
-        var val = parseInt(btn.getAttribute('data-rating'), 10);
-        btn.addEventListener('click', function () { selectStarRating(val); });
-        btn.addEventListener('mouseenter', function () { renderStarVisuals(val); setRatingLabel('Rating kamu: ' + RATING_LABELS[val]); });
-        btn.addEventListener('mouseleave', function () {
-            renderStarVisuals(selectedRating);
-            setRatingLabel(selectedRating > 0 ? 'Rating kamu: ' + RATING_LABELS[selectedRating] : 'Rating kamu: Belum dipilih');
-        });
-    });
-    if ($('btn-submit-rating')) $('btn-submit-rating').addEventListener('click', submitUserRating);
-    if ($('btn-cancel-rating')) $('btn-cancel-rating').addEventListener('click', resetUserRating);
 
     /* ------------------------------------------------------------------ cart + wishlist */
     function handleAddToCart(title) {
@@ -657,5 +530,4 @@ onReady(function () {
     /* ------------------------------------------------------------------ init */
     buildReasons();
     buildTypes();
-    loadSavedRating();
 });

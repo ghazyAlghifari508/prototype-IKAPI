@@ -522,5 +522,59 @@
             "active",
             "role:buyer"
         ]
+    },
+    {
+        "method": "POST",
+        "uri": "webhooks/midtrans",
+        "name": "webhooks.midtrans",
+        "middleware": [
+            "web"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "keranjang/pembayaran/{payment}/refresh",
+        "name": "payment.refresh",
+        "middleware": [
+            "web",
+            "auth",
+            "active",
+            "role:buyer",
+            "throttle:6,1"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "akun/pesanan/{order}",
+        "name": "orders.show",
+        "middleware": [
+            "web",
+            "auth",
+            "active",
+            "role:buyer"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "akun/pesanan/{order}/ulasan",
+        "name": "reviews.store",
+        "middleware": [
+            "web",
+            "auth",
+            "active",
+            "role:buyer"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "keranjang/pembayaran/{payment}/simulasi-selesai",
+        "name": "payment.prototype.complete",
+        "middleware": [
+            "web",
+            "auth",
+            "active",
+            "role:buyer",
+            "throttle:12,1"
+        ]
     }
 ]
