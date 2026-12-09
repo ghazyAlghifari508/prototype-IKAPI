@@ -3,16 +3,20 @@
 namespace App\Http\Controllers\Cart;
 
 use App\Http\Controllers\Controller;
+use App\Support\Cart\CartOperations;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
 
 /**
  * Cart page composition (single page shared with checkout; see the B9 cart/checkout boundary doc).
- * Cart item persistence and mutations belong to Falih (B3 C-07).
+ * The cart lines come from the persisted cart (C-07); mutations live in CartItemController.
  */
 class CartPageController extends Controller
 {
-    public function index(): View
+    public function index(Request $request, CartOperations $cart): View
     {
-        return view('buyer.checkout.cart');
+        return view('buyer.checkout.cart', [
+            'cart' => $cart->view($request->user()),
+        ]);
     }
 }

@@ -14,10 +14,12 @@
 | browser price is display only until the server recomputes it during checkout (C-09).
 |
 | Handoff: document event `ikapi:cart:checkout-requested`
-|   detail: { items: [{ id, title, price }] }   (presentation values, never a purchase amount)
+|   detail: { items: [{ id, title, price }], selected_book_ids: [id, ...] }
+|           (presentation values, never a purchase amount; ids are what the server acts on)
 |   publisher: this module.  consumer: resources/js/ikapi/checkout/checkout.js
 */
 import { onReady } from '../shared.js';
+import { requestJson } from '../shared/http.js';
 
 onReady(function () {
     if (!document.querySelector('#cart-filled-view')) return;
@@ -48,7 +50,10 @@ onReady(function () {
     }
 
     function items() {
-        return Array.from(document.querySelectorAll(ITEM_SELECTOR)).map((item) => ({
+        // Lines flagged unavailable by the server stay visible but are never handed to checkout.
+        return Array.from(document.querySelectorAll(ITEM_SELECTOR))
+            .filter((item) => item.getAttribute('data-unavailable') !== 'true')
+            .map((item) => ({
             id: item.getAttribute('data-id') || item.id,
             title: item.getAttribute('data-title') || '',
             price: parseInt(item.getAttribute('data-price') || '0', 10),
@@ -87,18 +92,29 @@ onReady(function () {
         }
     }
 
-    function removeCartItem(id) {
+    /* The server cart (C-07) is authoritative: the line leaves the DOM only after the server confirms
+       the removal. Removal is idempotent server-side, so a retry by the user is safe. */
+    async function removeCartItem(id) {
         const itemEl = document.getElementById('cart-item-' + id);
-        if (itemEl) {
-            itemEl.style.transition = 'all 0.25s ease';
-            itemEl.style.opacity = '0';
-            itemEl.style.transform = 'translateX(-20px)';
-            setTimeout(() => {
-                itemEl.remove();
-                recalculateCart();
-                showToast('Buku dihapus dari keranjang belanja', 'delete');
-            }, 250);
+        if (!itemEl || itemEl.dataset.removing === 'true') return;
+
+        itemEl.dataset.removing = 'true';
+        try {
+            await requestJson('/keranjang/item/' + encodeURIComponent(id), { method: 'DELETE' });
+        } catch (error) {
+            delete itemEl.dataset.removing;
+            showToast(error?.message || 'Gagal menghapus buku dari keranjang', 'error');
+            return;
         }
+
+        itemEl.style.transition = 'all 0.25s ease';
+        itemEl.style.opacity = '0';
+        itemEl.style.transform = 'translateX(-20px)';
+        setTimeout(() => {
+            itemEl.remove();
+            recalculateCart();
+            showToast('Buku dihapus dari keranjang belanja', 'delete');
+        }, 250);
     }
 
     function toggleFavorite(id, btn) {
@@ -132,8 +148,14 @@ onReady(function () {
             return selected;
         }
 
+        // `items` keeps the original handoff shape for existing consumers. `selected_book_ids` is the
+        // authoritative selection: the consumer sends only these ids to the server, which re-reads
+        // prices and availability itself (C-08/C-09). Titles/prices here are presentation only.
         document.dispatchEvent(new CustomEvent('ikapi:cart:checkout-requested', {
-            detail: { items: selected },
+            detail: {
+                items: selected,
+                selected_book_ids: selected.map((item) => parseInt(item.id, 10)).filter(Number.isInteger),
+            },
         }));
 
         return selected;
