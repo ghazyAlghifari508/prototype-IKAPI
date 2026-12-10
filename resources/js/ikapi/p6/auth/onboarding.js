@@ -1,145 +1,205 @@
 // onboarding_preferensi_bacaan_desktop
-// Ported verbatim from docs/design/prototype-copy/user/onboarding_preferensi_bacaan_desktop.html (inline <script>, 135 lines).
-// Only this wrapper is new: the module runs once the DOM is ready and only on its own page.
+// Buyer onboarding wizard (jenis kelamin -> avatar -> kategori -> gaya bacaan -> durasi). The answers are POSTed to
+// /onboarding and saved on the buyer's own profile by the server, which then redirects to the home page.
+// This module only drives the steps and mirrors the selection into the form fields; it stores nothing locally.
 import { onReady } from '../../shared.js';
 
 onReady(function () {
-    if (!document.querySelector('#progress-block')) return;
+    const form = document.querySelector('#onboarding-form');
+    if (!form) return;
 
-    (function () {
-      'use strict';
+    const $ = (id) => document.getElementById(id);
+    const TOTAL_STEPS = 5;
 
-      var $ = function (id) { return document.getElementById(id); };
-      var STORE_KEY = 'ikapi_reading_prefs_demo';
-
-      var prefs = { categories: [], styles: [], duration: '', completed: false };
-      var step = 1;
-
-      /* ---------- persistence (demo only, no credentials stored) ---------- */
-      function loadPrefs() {
+    const parseList = (raw) => {
         try {
-          var raw = window.localStorage.getItem(STORE_KEY);
-          if (!raw) return null;
-          var parsed = JSON.parse(raw);
-          if (!parsed || typeof parsed !== 'object') return null;
-          return parsed;
-        } catch (e) { return null; }
-      }
-      function savePrefs() {
-        try { window.localStorage.setItem(STORE_KEY, JSON.stringify(prefs)); } catch (e) { /* ignore */ }
-      }
+            const value = JSON.parse(raw || '[]');
+            return Array.isArray(value) ? value.filter((v) => typeof v === 'string') : [];
+        } catch (e) {
+            return [];
+        }
+    };
 
-      /* ---------- rendering ---------- */
-      function paintProgress() {
-        var bars = document.querySelectorAll('#step-progress [data-bar]');
-        bars.forEach(function (bar) {
-          var i = Number(bar.getAttribute('data-bar'));
-          bar.className = 'h-1.5 flex-1 rounded-full ' + (i <= step ? 'bg-primary' : 'bg-neutral');
+    const prefs = {
+        gender: form.dataset.selectedGender || '',
+        categories: parseList(form.dataset.selectedCategories),
+        styles: parseList(form.dataset.selectedStyles),
+        duration: form.dataset.selectedDuration || '',
+    };
+    let step = 1;
+    let busy = false;
+
+    /* ---------- rendering ---------- */
+    function paintProgress() {
+        document.querySelectorAll('#step-progress [data-bar]').forEach(function (bar) {
+            const i = Number(bar.getAttribute('data-bar'));
+            bar.className = 'h-1.5 flex-1 rounded-full ' + (i <= step ? 'bg-primary' : 'bg-neutral');
         });
-        $('step-label').textContent = 'Langkah ' + step + ' dari 4';
+        $('step-label').textContent = 'Langkah ' + step + ' dari ' + TOTAL_STEPS;
         $('step-progress').setAttribute('aria-valuenow', String(step));
-      }
+    }
 
-      function paintSelection() {
+    function paintRadioCards(selector, current) {
+        document.querySelectorAll(selector).forEach(function (input) {
+            input.checked = current === input.value;
+            const label = input.closest('label');
+            label.className = 'focus-ring flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-3.5 transition-colors ' +
+                (input.checked ? 'border-primary bg-soft' : 'border-border hover:bg-neutral');
+        });
+    }
+
+    function paintSelection() {
+        paintRadioCards('input[name="gender"]', prefs.gender);
+
         document.querySelectorAll('[data-category]').forEach(function (btn) {
-          var on = prefs.categories.indexOf(btn.getAttribute('data-category')) !== -1;
-          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-          btn.className = 'option-card focus-ring inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[13.5px] font-medium transition-colors ' +
-            (on ? 'border-primary bg-soft text-primary' : 'border-border text-ink hover:border-primary hover:text-primary');
-          btn.querySelector('.option-check').classList.toggle('hidden', !on);
+            const on = prefs.categories.indexOf(btn.getAttribute('data-category')) !== -1;
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            btn.className = 'option-card focus-ring inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[13.5px] font-medium transition-colors ' +
+                (on ? 'border-primary bg-soft text-primary' : 'border-border text-ink hover:border-primary hover:text-primary');
+            btn.querySelector('.option-check').classList.toggle('hidden', !on);
         });
 
         document.querySelectorAll('[data-style]').forEach(function (btn) {
-          var on = prefs.styles.indexOf(btn.getAttribute('data-style')) !== -1;
-          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-          btn.className = 'option-card focus-ring flex items-start justify-between gap-3 rounded-xl border px-4 py-3.5 text-left transition-colors ' +
-            (on ? 'border-primary bg-soft' : 'border-border hover:bg-neutral');
-          btn.querySelector('.option-check').classList.toggle('hidden', !on);
+            const on = prefs.styles.indexOf(btn.getAttribute('data-style')) !== -1;
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            btn.className = 'option-card focus-ring flex items-start justify-between gap-3 rounded-xl border px-4 py-3.5 text-left transition-colors ' +
+                (on ? 'border-primary bg-soft' : 'border-border hover:bg-neutral');
+            btn.querySelector('.option-check').classList.toggle('hidden', !on);
         });
 
-        document.querySelectorAll('input[name="duration"]').forEach(function (input) {
-          input.checked = prefs.duration === input.value;
-          var label = input.closest('label');
-          label.className = 'focus-ring flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-3.5 transition-colors ' +
-            (input.checked ? 'border-primary bg-soft' : 'border-border hover:bg-neutral');
-        });
+        paintRadioCards('input[name="duration"]', prefs.duration);
 
+        /* Each "Lanjutkan" unlocks when the step it leaves has an answer. */
+        const ready = { 2: !!prefs.gender, 3: true, 4: prefs.categories.length > 0, 5: prefs.styles.length > 0 };
         document.querySelectorAll('.next-btn').forEach(function (btn) {
-          var next = btn.getAttribute('data-next');
-          var ready = next === '2' ? prefs.categories.length > 0 : prefs.styles.length > 0;
-          btn.disabled = !ready;
+            btn.disabled = !ready[Number(btn.getAttribute('data-next'))];
         });
-        $('btn-finish').disabled = !prefs.duration;
-      }
+        $('btn-finish').disabled = busy || !prefs.duration;
+    }
 
-      function showStep(target) {
+    function showStep(target) {
         step = Number(target);
-        document.querySelectorAll('[data-step]').forEach(function (s) {
-          s.classList.toggle('hidden', s.getAttribute('data-step') !== String(step));
+        form.querySelectorAll('[data-step]').forEach(function (s) {
+            s.classList.toggle('hidden', s.getAttribute('data-step') !== String(step));
         });
         paintProgress();
         paintSelection();
-      }
+    }
 
-      /* ---------- interactions ---------- */
-      document.querySelectorAll('[data-category]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var key = btn.getAttribute('data-category');
-          var i = prefs.categories.indexOf(key);
-          if (i === -1) prefs.categories.push(key); else prefs.categories.splice(i, 1);
-          savePrefs();
-          paintSelection();
-        });
-      });
+    /* The categories/styles are buttons, so mirror them into real fields right before submitting. */
+    function syncHiddenFields() {
+        const holder = $('onboarding-hidden');
+        holder.textContent = '';
+        const add = function (name, value) {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            input.value = value;
+            holder.appendChild(input);
+        };
+        prefs.categories.forEach((v) => add('categories[]', v));
+        prefs.styles.forEach((v) => add('styles[]', v));
+    }
 
-      document.querySelectorAll('[data-style]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var key = btn.getAttribute('data-style');
-          var i = prefs.styles.indexOf(key);
-          if (i === -1) prefs.styles.push(key); else prefs.styles.splice(i, 1);
-          savePrefs();
-          paintSelection();
-        });
-      });
+    function setBusy(on) {
+        busy = on;
+        $('btn-finish').disabled = on || !prefs.duration;
+        $('btn-finish').setAttribute('aria-busy', on ? 'true' : 'false');
+        form.querySelector('[data-finish-label]').textContent = on ? 'Menyimpan...' : 'Selesai & Ke Beranda';
+        const icon = form.querySelector('[data-finish-icon]');
+        icon.textContent = on ? 'progress_activity' : 'arrow_forward';
+        icon.classList.toggle('animate-spin', on);
+    }
 
-      document.querySelectorAll('input[name="duration"]').forEach(function (input) {
+    function toggleIn(list, key) {
+        const i = list.indexOf(key);
+        if (i === -1) list.push(key); else list.splice(i, 1);
+    }
+
+    /* ---------- interactions ---------- */
+    document.querySelectorAll('input[name="gender"]').forEach(function (input) {
         input.addEventListener('change', function () {
-          prefs.duration = input.value;
-          savePrefs();
-          paintSelection();
+            prefs.gender = input.value;
+            $('gender-error').classList.add('hidden');
+            paintSelection();
         });
-      });
+    });
 
-      document.querySelectorAll('.next-btn').forEach(function (btn) {
-        btn.addEventListener('click', function () { showStep(btn.getAttribute('data-next')); });
-      });
-      document.querySelectorAll('.back-btn').forEach(function (btn) {
+    document.querySelectorAll('[data-category]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            toggleIn(prefs.categories, btn.getAttribute('data-category'));
+            paintSelection();
+        });
+    });
+
+    document.querySelectorAll('[data-style]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            toggleIn(prefs.styles, btn.getAttribute('data-style'));
+            paintSelection();
+        });
+    });
+
+    document.querySelectorAll('input[name="duration"]').forEach(function (input) {
+        input.addEventListener('change', function () {
+            prefs.duration = input.value;
+            paintSelection();
+        });
+    });
+
+    document.querySelectorAll('.next-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (btn.disabled) return;
+            showStep(btn.getAttribute('data-next'));
+        });
+    });
+    document.querySelectorAll('.back-btn').forEach(function (btn) {
         btn.addEventListener('click', function () { showStep(btn.getAttribute('data-back')); });
-      });
+    });
 
-      $('btn-finish').addEventListener('click', function () {
-        if (!prefs.duration) return;
-        this.disabled = true;
-        prefs.completed = true;
-        savePrefs();
-        showStep(4);
-      });
+    /* "Lewati": finish with gender only (reading preferences stay empty). */
+    $('btn-skip').addEventListener('click', function () {
+        if (busy) return;
+        if (!prefs.gender) {
+            showStep(1);
+            $('gender-error').classList.remove('hidden');
+            return;
+        }
+        prefs.categories = [];
+        prefs.styles = [];
+        prefs.duration = '';
+        paintSelection();
+        if (typeof form.requestSubmit === 'function') form.requestSubmit();
+        else form.submit();
+    });
 
-      $('btn-skip').addEventListener('click', function () {
-        window.location.href = '/katalog';
-      });
+    form.addEventListener('submit', function (e) {
+        if (busy) { e.preventDefault(); return; }
 
-      /* ---------- init ---------- */
-      var stored = loadPrefs();
-      if (stored) {
-        prefs.categories = Array.isArray(stored.categories) ? stored.categories : [];
-        prefs.styles = Array.isArray(stored.styles) ? stored.styles : [];
-        prefs.duration = stored.duration || '';
-        prefs.completed = !!stored.completed;
-      }
-      /* Selalu mulai dari langkah 1; pilihan tersimpan hanya dipakai sebagai draft. */
-      showStep(1);
-    })();
+        if (!prefs.gender) {
+            e.preventDefault();
+            showStep(1);
+            $('gender-error').classList.remove('hidden');
+            if (window.IkapiFlash) window.IkapiFlash.show('Pilih jenis kelamin terlebih dahulu.', 'error');
+            return;
+        }
 
-    // Prototype markup calls these from inline handlers; ES modules are scoped, so publish them.
+        syncHiddenFields();
+        setBusy(true); // native submit continues; the server validates, saves and redirects
+    });
+
+    /* Back/forward cache: never come back to a dead "Menyimpan..." button. */
+    window.addEventListener('pageshow', function () { if (busy) setBusy(false); });
+
+    const errorBox = $('onboarding-errors');
+    const closeErrors = errorBox ? errorBox.querySelector('[data-close-errors]') : null;
+    if (closeErrors) {
+        closeErrors.addEventListener('click', function () {
+            errorBox.classList.add('hidden');
+            errorBox.classList.remove('flex');
+        });
+    }
+
+    /* ---------- init ---------- */
+    showStep(1);
+    if (form.dataset.hasGenderError === '1') $('gender-error').classList.remove('hidden');
 });

@@ -14,7 +14,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 final class ViewerIdentity
 {
     /**
-     * @return array{authenticated: bool, role: ?string, name: string, initials: string, email: string, portal: ?string}
+     * @return array{authenticated: bool, role: ?string, name: string, initials: string, email: string, portal: ?string, avatar_url: ?string}
      */
     public static function current(): array
     {
@@ -24,7 +24,7 @@ final class ViewerIdentity
     }
 
     /**
-     * @return array{authenticated: bool, role: ?string, name: string, initials: string, email: string, portal: ?string}
+     * @return array{authenticated: bool, role: ?string, name: string, initials: string, email: string, portal: ?string, avatar_url: ?string}
      */
     public static function forUser(?Authenticatable $user): array
     {
@@ -36,6 +36,7 @@ final class ViewerIdentity
                 'initials' => '',
                 'email' => '',
                 'portal' => null,
+                'avatar_url' => null,
             ];
         }
 
@@ -53,6 +54,7 @@ final class ViewerIdentity
                 'admin' => 'admin',
                 default => 'buyer',
             },
+            'avatar_url' => $role === 'buyer' ? $user->buyerProfile?->avatarUrl() : null,
         ];
     }
 

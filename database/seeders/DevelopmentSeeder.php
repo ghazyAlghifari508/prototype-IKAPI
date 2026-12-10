@@ -10,6 +10,7 @@ use App\Models\Book;
 use App\Models\BuyerProfile;
 use App\Models\PublisherProfile;
 use App\Models\User;
+use Database\Seeders\Development\IkapiMemberSeeder;
 use Database\Seeders\Development\Support\DevelopmentDataGuard;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +33,11 @@ class DevelopmentSeeder extends Seeder
         DevelopmentDataGuard::ensure();
 
         DB::transaction(function (): void {
+            $this->call([
+                RegionSeeder::class,
+                IkapiMemberSeeder::class,
+            ]);
+
             $this->seedAccount('admin@email.com', 'Admin', UserRole::Admin);
             $this->seedAccount('pembeli@email.com', 'Pembeli', UserRole::Buyer);
             $this->seedAccount('penerbit@email.com', 'Penerbit', UserRole::Publisher);

@@ -91,7 +91,10 @@
           <a href="{{ $links('profile.settings') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-ink-muted hover:text-ink-body font-medium">Pengaturan Akun</a>
           <a href="{{ $links('help') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-surface-soft text-primary font-bold">Bantuan</a>
           <div class="h-px bg-border-subtle my-1"></div>
-          <a href="{{ $links('login') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-red-600 font-semibold">Keluar Akun</a>
+          <form method="POST" action="{{ route('logout') }}">
+@csrf
+<button type="submit" class="w-full text-left cursor-pointer flex items-center gap-2.5 px-3 py-2 rounded-xl text-red-600 font-semibold">Keluar Akun</button>
+</form>
         </div>
       </details>
 
@@ -113,15 +116,7 @@
           <div class="lg:sticky lg:top-36 bg-white rounded-3xl border border-border-subtle shadow-sm p-6 flex flex-col gap-6">
 
             <!-- Mini Profile Identity Header -->
-            <div class="flex items-center gap-3.5 pb-5 border-b border-border-subtle">
-              <div id="sidebar-avatar" class="w-12 h-12 rounded-full bg-primary text-white font-bold text-[18px] flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
-                <span id="sidebar-avatar-initials">AH</span>
-              </div>
-              <div class="flex flex-col min-w-0">
-                <span id="sidebar-user-name" class="font-bold text-[15px] text-ink-body truncate">Ahmad Hidayat</span>
-                <span id="sidebar-user-email" class="text-[12px] text-ink-muted truncate">ahmad.hidayat@literasi.id</span>
-              </div>
-            </div>
+            @include('partials.account.sidebar-identity')
 
             <!-- Navigation Menu Links (Updated: Buku Favorit removed, Riwayat Ulasan & Bantuan present) -->
             <nav class="flex flex-col gap-1.5 text-[14px]">
@@ -152,10 +147,13 @@
 
               <div class="h-px bg-border-subtle my-2"></div>
 
-              <a href="{{ $links('login') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-red-600 hover:bg-red-50 transition-colors font-semibold">
+              <form method="POST" action="{{ route('logout') }}">
+@csrf
+<button type="submit" class="w-full text-left cursor-pointer flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-red-600 hover:bg-red-50 transition-colors font-semibold">
                 <span class="material-symbols-outlined text-[20px]">logout</span>
                 <span>Keluar Akun</span>
-              </a>
+              </button>
+</form>
             </nav>
 
           </div>

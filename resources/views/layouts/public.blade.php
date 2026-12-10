@@ -35,6 +35,7 @@
       'accountName' => $viewer['name'] !== '' ? $viewer['name'] : null,
       'accountInitials' => $viewer['initials'] !== '' ? $viewer['initials'] : null,
       'accountEmail' => $viewer['email'] !== '' ? $viewer['email'] : null,
+      'accountAvatar' => $viewer['avatar_url'],
       'cartCount' => $__env->yieldContent('cart_count') === '' ? null : (int) trim($__env->yieldContent('cart_count')),
       'cartActive' => trim($__env->yieldContent('cart_active')) === '1',
       'currentRoute' => trim($__env->yieldContent('current_route')) ?: null,
@@ -69,6 +70,8 @@
       @vite('resources/js/ikapi/buyer/chatbot-widget.js')
     @endif
   @endif
+
+  <x-ikapi.flash />
 
   @include('components.ikapi.session-context')
 

@@ -1,10 +1,12 @@
 /*
 | Vite entry (B9).
 |
-| Two groups:
-|   1. Shared infrastructure always loads: shell interactions, modal, toast and the reusable
-|      HTTP / form / notification / session-context helpers.
-|   2. Prototype demo modules load ONLY when the server-rendered runtime flag says the development
+| Three groups:
+|   1. Shared infrastructure always loads: shell interactions, modal, toast, flash alerts and the
+|      reusable HTTP / form / notification / session-context helpers.
+|   2. Real account flows (login, admin login, register, forgot/reset password, onboarding, profile) always load: they are server-backed
+|      presentation modules with no simulated state and each only runs on its own page.
+|   3. Prototype demo modules load ONLY when the server-rendered runtime flag says the development
 |      preview is enabled (config/frontend-transition.php). Production is hard-disabled, so a legacy
 |      localStorage identity or simulated payment success can never start there. A missing context is
 |      treated as disabled (fail-safe).
@@ -23,6 +25,19 @@ import './ikapi/shared/http.js';
 import './ikapi/shared/form-errors.js';
 import './ikapi/shared/notifications.js';
 import './ikapi/orders/show.js';
+import './ikapi/shared/flash.js';
+import './ikapi/shared/auth-swap.js';
+
+/* Real (server-backed) account flows: presentation only, no demo state. Each module runs only on its own page. */
+import './ikapi/p6/auth/login.js';
+import './ikapi/p6/auth/register.js';
+import './ikapi/p6/auth/onboarding.js';
+import './ikapi/p6/auth/forgot-password.js';
+import './ikapi/p6/auth/reset-password.js';
+import './ikapi/p6/auth/google-link.js';
+import './ikapi/p9/login.js';
+import './ikapi/p6/account/profile.js';
+import './ikapi/p6/account/device.js';
 
 const runtime = window.IKAPI_RUNTIME || {};
 const demoPreview = runtime.demoPreview === true;
@@ -39,16 +54,10 @@ async function bootDemoPreview() {
     await import('./ikapi/buyer/detail.js');
     await import('./ikapi/buyer/preview.js');
 
-    /* P06 group A - simulated auth screens (each module only runs on its own page). */
-    await import('./ikapi/p6/auth/login.js');
-    await import('./ikapi/p6/auth/register.js');
-    await import('./ikapi/p6/auth/forgot-password.js');
+    /* P06 group A - simulated auth screens still on the prototype (each module only runs on its own page). */
     await import('./ikapi/p6/auth/verify-email.js');
-    await import('./ikapi/p6/auth/onboarding.js');
-    await import('./ikapi/p6/auth/publisher-status.js');
 
     /* P06 groups B-E - account, checkout, orders, library, reader, reviews, agenda, help/chatbot. */
-    await import('./ikapi/p6/account/profile.js');
     await import('./ikapi/p6/account/settings.js');
     await import('./ikapi/p6/account/help.js');
     await import('./ikapi/cart/cart.js');
@@ -86,7 +95,6 @@ async function bootDemoPreview() {
     await import('./ikapi/p9/payouts.js');
     await import('./ikapi/p9/communities.js');
     await import('./ikapi/p9/discussion-moderation.js');
-    await import('./ikapi/p9/login.js');
 }
 
 if (demoPreview) {

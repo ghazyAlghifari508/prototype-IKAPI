@@ -6,7 +6,8 @@ use App\Http\Controllers\Controller;
 use Illuminate\Contracts\View\View;
 
 /**
- * GET forgot-password page. The reset workflow is not implemented in B9.
+ * GET forgot-password page. Sending the link is Auth\ForgotPasswordController, choosing the new password is
+ * Auth\ResetPasswordController.
  * Owner: Fadli.
  */
 class PasswordResetPageController extends Controller

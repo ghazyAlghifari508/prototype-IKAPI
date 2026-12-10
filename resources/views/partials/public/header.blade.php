@@ -81,7 +81,11 @@
           <div class="relative" @if ($identityIds) @else data-ikapi-dropdown @endif>
             <button type="button" aria-expanded="false" aria-haspopup="true" @if ($identityIds) id="toggle-dropdown-btn" @else data-ikapi-dropdown-toggle @endif class="flex items-center gap-2.5 p-1.5 pl-2 rounded-full hover:bg-surface-neutral transition-colors focus:outline-none focus:ring-2 focus:ring-[#673de64d]">
               <div @if ($identityIds) id="header-avatar" @endif class="w-8 h-8 rounded-full bg-primary text-white font-bold text-[13px] flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
-                <span @if ($identityIds) id="header-avatar-initials" @endif>{{ $accountInitials ?? 'AH' }}</span>
+                @if (! empty($accountAvatar))
+                  <img src="{{ $accountAvatar }}" alt="" class="w-full h-full object-cover">
+                @else
+                  <span @if ($identityIds) id="header-avatar-initials" @endif>{{ $accountInitials ?? 'AH' }}</span>
+                @endif
               </div>
               <span @if ($identityIds) id="header-user-name" @endif class="hidden md:inline text-[14px] text-ink-body font-semibold">{{ $accountName ?? 'Ahmad Hidayat' }}</span>
               <span class="material-symbols-outlined text-[18px] text-ink-muted">expand_more</span>

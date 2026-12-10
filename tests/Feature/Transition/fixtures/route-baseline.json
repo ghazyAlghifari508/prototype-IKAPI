@@ -172,8 +172,50 @@
     },
     {
         "method": "GET|HEAD",
+        "uri": "akun/pesanan/{order}",
+        "name": "orders.show",
+        "middleware": [
+            "web",
+            "auth",
+            "active",
+            "role:buyer"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "akun/pesanan/{order}/ulasan",
+        "name": "reviews.store",
+        "middleware": [
+            "web",
+            "auth",
+            "active",
+            "role:buyer"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
         "uri": "akun/profil",
         "name": "profile.show",
+        "middleware": [
+            "web",
+            "auth",
+            "active"
+        ]
+    },
+    {
+        "method": "PUT",
+        "uri": "akun/profil",
+        "name": "profile.update",
+        "middleware": [
+            "web",
+            "auth",
+            "active"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "akun/profil/foto",
+        "name": "profile.avatar",
         "middleware": [
             "web",
             "auth",
@@ -188,6 +230,35 @@
             "web",
             "auth",
             "active"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "anggota-ikapi/saran",
+        "name": "ikapi-members.search",
+        "middleware": [
+            "web",
+            "guest",
+            "throttle:ikapi-members"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "atur-ulang-kata-sandi",
+        "name": "password.update",
+        "middleware": [
+            "web",
+            "guest",
+            "throttle:password-reset"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "atur-ulang-kata-sandi/{token}",
+        "name": "password.reset",
+        "middleware": [
+            "web",
+            "guest"
         ]
     },
     {
@@ -216,11 +287,40 @@
         ]
     },
     {
+        "method": "POST",
+        "uri": "daftar",
+        "name": "register.store",
+        "middleware": [
+            "web",
+            "guest",
+            "throttle:register"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "daftar/penerbit",
+        "name": "register.publisher.store",
+        "middleware": [
+            "web",
+            "guest",
+            "throttle:register"
+        ]
+    },
+    {
         "method": "GET|HEAD",
         "uri": "katalog",
         "name": "books.index",
         "middleware": [
             "web"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "keluar",
+        "name": "logout",
+        "middleware": [
+            "web",
+            "auth"
         ]
     },
     {
@@ -231,6 +331,74 @@
             "web",
             "auth",
             "active"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "keranjang/checkout",
+        "name": "checkout.store",
+        "middleware": [
+            "web",
+            "auth",
+            "active",
+            "role:buyer"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "keranjang/checkout/preview",
+        "name": "checkout.preview",
+        "middleware": [
+            "web",
+            "auth",
+            "active",
+            "role:buyer"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "keranjang/pembayaran",
+        "name": "payment.store",
+        "middleware": [
+            "web",
+            "auth",
+            "active",
+            "role:buyer"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "keranjang/pembayaran/{payment}",
+        "name": "payment.show",
+        "middleware": [
+            "web",
+            "auth",
+            "active",
+            "role:buyer"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "keranjang/pembayaran/{payment}/refresh",
+        "name": "payment.refresh",
+        "middleware": [
+            "web",
+            "auth",
+            "active",
+            "role:buyer",
+            "throttle:6,1"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "keranjang/pembayaran/{payment}/simulasi-selesai",
+        "name": "payment.prototype.complete",
+        "middleware": [
+            "web",
+            "auth",
+            "active",
+            "role:buyer",
+            "throttle:12,1"
         ]
     },
     {
@@ -274,6 +442,16 @@
         ]
     },
     {
+        "method": "POST",
+        "uri": "lupa-kata-sandi",
+        "name": "password.email",
+        "middleware": [
+            "web",
+            "guest",
+            "throttle:password-reset"
+        ]
+    },
+    {
         "method": "GET|HEAD",
         "uri": "lupa-kata-sandi",
         "name": "password.request",
@@ -292,9 +470,67 @@
         ]
     },
     {
+        "method": "POST",
+        "uri": "masuk",
+        "name": "login.store",
+        "middleware": [
+            "web",
+            "guest",
+            "throttle:login"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "masuk/google",
+        "name": "login.google",
+        "middleware": [
+            "web",
+            "guest",
+            "throttle:oauth"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "masuk/google/callback",
+        "name": "login.google.callback",
+        "middleware": [
+            "web",
+            "guest",
+            "throttle:oauth"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "masuk/google/hubungkan",
+        "name": "login.google.link",
+        "middleware": [
+            "web",
+            "guest"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "masuk/google/hubungkan",
+        "name": "login.google.link.store",
+        "middleware": [
+            "web",
+            "guest",
+            "throttle:google-link"
+        ]
+    },
+    {
         "method": "GET|HEAD",
         "uri": "onboarding",
         "name": "onboarding",
+        "middleware": [
+            "web",
+            "auth"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "onboarding",
+        "name": "onboarding.store",
         "middleware": [
             "web",
             "auth"
@@ -462,69 +698,6 @@
     },
     {
         "method": "POST",
-        "uri": "keluar",
-        "name": "logout",
-        "middleware": [
-            "web",
-            "auth"
-        ]
-    },
-    {
-        "method": "POST",
-        "uri": "masuk",
-        "name": "login.store",
-        "middleware": [
-            "web",
-            "guest",
-            "throttle:login"
-        ]
-    },
-    {
-        "method": "POST",
-        "uri": "keranjang/checkout/preview",
-        "name": "checkout.preview",
-        "middleware": [
-            "web",
-            "auth",
-            "active",
-            "role:buyer"
-        ]
-    },
-    {
-        "method": "POST",
-        "uri": "keranjang/checkout",
-        "name": "checkout.store",
-        "middleware": [
-            "web",
-            "auth",
-            "active",
-            "role:buyer"
-        ]
-    },
-    {
-        "method": "POST",
-        "uri": "keranjang/pembayaran",
-        "name": "payment.store",
-        "middleware": [
-            "web",
-            "auth",
-            "active",
-            "role:buyer"
-        ]
-    },
-    {
-        "method": "GET|HEAD",
-        "uri": "keranjang/pembayaran/{payment}",
-        "name": "payment.show",
-        "middleware": [
-            "web",
-            "auth",
-            "active",
-            "role:buyer"
-        ]
-    },
-    {
-        "method": "POST",
         "uri": "webhooks/midtrans",
         "name": "webhooks.midtrans",
         "middleware": [
@@ -532,49 +705,43 @@
         ]
     },
     {
-        "method": "POST",
-        "uri": "keranjang/pembayaran/{payment}/refresh",
-        "name": "payment.refresh",
+        "method": "GET|HEAD",
+        "uri": "wilayah/desa/{village}/kode-pos",
+        "name": "regions.postal-codes",
         "middleware": [
             "web",
             "auth",
-            "active",
-            "role:buyer",
-            "throttle:6,1"
+            "active"
         ]
     },
     {
         "method": "GET|HEAD",
-        "uri": "akun/pesanan/{order}",
-        "name": "orders.show",
+        "uri": "wilayah/kabupaten-kota",
+        "name": "regions.regencies",
         "middleware": [
             "web",
             "auth",
-            "active",
-            "role:buyer"
+            "active"
         ]
     },
     {
-        "method": "POST",
-        "uri": "akun/pesanan/{order}/ulasan",
-        "name": "reviews.store",
+        "method": "GET|HEAD",
+        "uri": "wilayah/kabupaten-kota/{regency}/kecamatan",
+        "name": "regions.districts",
         "middleware": [
             "web",
             "auth",
-            "active",
-            "role:buyer"
+            "active"
         ]
     },
     {
-        "method": "POST",
-        "uri": "keranjang/pembayaran/{payment}/simulasi-selesai",
-        "name": "payment.prototype.complete",
+        "method": "GET|HEAD",
+        "uri": "wilayah/kecamatan/{district}/desa",
+        "name": "regions.villages",
         "middleware": [
             "web",
             "auth",
-            "active",
-            "role:buyer",
-            "throttle:12,1"
+            "active"
         ]
     }
 ]

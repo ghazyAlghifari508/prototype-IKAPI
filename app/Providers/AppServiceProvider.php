@@ -53,12 +53,33 @@ class AppServiceProvider extends ServiceProvider
 
     /**
      * Shared failed-login limiter: per submitted email and client IP.
+     * Registration submits and the IKAPI member suggestion lookup are limited per client IP.
      */
     protected function configureRateLimiting(): void
     {
         RateLimiter::for('login', function (Request $request) {
             return Limit::perMinute(LoginRequest::MAX_ATTEMPTS)
                 ->by(LoginRequest::throttleKey($request));
+        });
+
+        RateLimiter::for('register', function (Request $request) {
+            return Limit::perMinute(10)->by('register|'.$request->ip());
+        });
+
+        RateLimiter::for('password-reset', function (Request $request) {
+            return Limit::perMinute(10)->by('password-reset|'.$request->ip());
+        });
+
+        RateLimiter::for('google-link', function (Request $request) {
+            return Limit::perMinute(5)->by('google-link|'.$request->ip());
+        });
+
+        RateLimiter::for('oauth', function (Request $request) {
+            return Limit::perMinute(20)->by('oauth|'.$request->ip());
+        });
+
+        RateLimiter::for('ikapi-members', function (Request $request) {
+            return Limit::perMinute(60)->by('ikapi-members|'.$request->ip());
         });
     }
 

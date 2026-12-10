@@ -22,7 +22,8 @@ it('throttles repeated failed attempts for the same identifier and ip', function
         failedLogin()->assertRedirect(route('login'));
     }
 
-    failedLogin()->assertStatus(429);
+    // blocked: a friendly alert on the login page (not a 429 error page), and no password check happened
+    failedLogin()->assertRedirect(route('login'))->assertSessionHas('error')->assertSessionHasNoErrors();
 });
 
 it('keeps the limiter per identifier, not globally', function () {
@@ -32,7 +33,7 @@ it('keeps the limiter per identifier, not globally', function () {
         failedLogin('target@test.local');
     }
 
-    failedLogin('other@test.local')->assertRedirect(route('login'));
+    failedLogin('other@test.local')->assertRedirect(route('login'))->assertSessionHasErrors('email')->assertSessionMissing('error');
 });
 
 it('expires the throttle window', function () {
@@ -42,11 +43,11 @@ it('expires the throttle window', function () {
         failedLogin();
     }
 
-    failedLogin()->assertStatus(429);
+    failedLogin()->assertSessionHas('error');
 
     $this->travel(61)->seconds();
 
-    failedLogin()->assertRedirect(route('login'));
+    failedLogin()->assertRedirect(route('login'))->assertSessionHasErrors('email')->assertSessionMissing('error');
 });
 
 it('clears the limiter after a successful login', function () {

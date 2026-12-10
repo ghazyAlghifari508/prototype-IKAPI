@@ -44,12 +44,14 @@
 
       <!-- Form panel -->
       <div class="col-span-1 lg:col-span-7 bg-white p-6 sm:p-10 lg:p-12 flex flex-col justify-center">
-        <div class="w-full {{ trim($__env->yieldContent('width', 'md')) === 'lg' ? 'max-w-lg' : 'max-w-md' }} mx-auto @yield('stack', 'space-y-5')">
+        <div data-auth-panel class="w-full {{ trim($__env->yieldContent('width', 'md')) === 'lg' ? 'max-w-lg' : 'max-w-md' }} mx-auto @yield('stack', 'space-y-5')">
           @yield('content')
         </div>
       </div>
     </div>
   </main>
+
+  <x-ikapi.flash />
 
   @include('components.ikapi.session-context')
 

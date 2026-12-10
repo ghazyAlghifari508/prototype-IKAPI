@@ -1,12 +1,54 @@
 {{--
-  Publisher application status (demo states via ?sesi=).
-  Source: docs/design/prototype-copy/user/status_pendaftaran_penerbit_desktop.html (419 lines). Markup, classes, ids and copy are verbatim; only links,
-  asset URLs and the shell come from the app. See docs/migration/p6-buyer-flows.md.
+  Publisher application status ("menunggu verifikasi admin"). Rendered from the persisted publisher profile
+  (and the latest rejection reason recorded by an administrator): the page never stores or invents a status.
+  Source markup: docs/design/prototype-copy/user/status_pendaftaran_penerbit_desktop.html. Classes and copy are kept;
+  the localStorage record and the demo preview chips were removed.
 --}}
 
 @php
     /** Links to screens of later phases resolve to '#' until their route exists: no dead route errors, no fake pages. */
     $links = fn (string $name, array $params = []) => \Illuminate\Support\Facades\Route::has($name) ? route($name, $params) : '#';
+
+    $states = [
+        'pending' => [
+            'label' => 'Menunggu persetujuan',
+            'icon' => 'hourglass_top',
+            'heading' => 'Pendaftaran penerbit sedang ditinjau',
+            'description' => 'Data pendaftaranmu sudah diterima. Tim IKAPI sedang memeriksa pengajuan sebelum akun penerbit dapat digunakan.',
+            'detailStatus' => 'Dalam peninjauan',
+            'next' => 'Admin IKAPI akan memeriksa data pendaftaranmu. Setelah disetujui, kamu dapat mengakses Dashboard Penerbit.',
+            'notice' => ['heading' => 'Dashboard belum dapat diakses', 'text' => 'Akses tersedia setelah pendaftaran disetujui.'],
+        ],
+        'approved' => [
+            'label' => 'Disetujui',
+            'icon' => 'check_circle',
+            'heading' => 'Pendaftaran penerbit disetujui',
+            'description' => 'Akun penerbitmu sudah disetujui. Kamu sekarang dapat mengakses Dashboard Penerbit.',
+            'detailStatus' => 'Disetujui',
+            'next' => 'Gunakan akun penerbitmu untuk masuk ke Dashboard Penerbit dan mulai mengelola katalog.',
+            'notice' => null,
+        ],
+        'rejected' => [
+            'label' => 'Tidak disetujui',
+            'icon' => 'cancel',
+            'heading' => 'Pendaftaran penerbit belum dapat disetujui',
+            'description' => 'Pengajuan pendaftaranmu belum disetujui oleh tim IKAPI.',
+            'detailStatus' => 'Tidak disetujui',
+            'next' => 'Kamu dapat menghubungi tim IKAPI untuk menanyakan data yang perlu diperbaiki.',
+            'notice' => ['heading' => 'Dashboard belum dapat diakses', 'text' => 'Akses tersedia setelah pendaftaran disetujui.'],
+        ],
+    ];
+
+    $key = $application['status'] ?? 'pending';
+    $state = $states[$key] ?? $states['pending'];
+
+    $submittedAt = $application['submitted_at'] ?? null;
+    $submittedLabel = $submittedAt
+        ? $submittedAt->copy()->timezone('Asia/Jakarta')->locale('id')->translatedFormat('j F Y, H:i').' WIB'
+        : null;
+
+    $primary = 'focus-ring inline-flex h-11 items-center justify-center rounded-xl bg-primary px-5 text-[14px] font-bold text-white transition-colors hover:bg-primary-hover';
+    $secondary = 'focus-ring inline-flex h-11 items-center justify-center rounded-xl border border-border-subtle bg-white px-5 text-[14px] font-semibold text-ink-body transition-colors hover:bg-surface-neutral';
 @endphp
 
 @extends('layouts.plain')
@@ -41,84 +83,91 @@ html, body { margin: 0; padding: 0; }
 
       <div class="mx-auto w-full max-w-[640px]">
 
-        <!-- Shown only when the dashboard guard sent the visitor here -->
-        <p id="access-blocked" class="mb-4 hidden rounded-xl border border-border-subtle bg-white px-4 py-3 text-[13px] leading-relaxed text-ink-muted" role="status"></p>
-
         <section class="rounded-2xl border border-border-subtle bg-white px-5 py-7 sm:px-8 sm:py-9" aria-labelledby="status-heading">
 
           <!-- Status -->
           <p id="status-line" class="flex items-center gap-2 text-[13px] font-semibold text-ink-muted" role="status" aria-live="polite">
-            <span class="material-symbols-outlined text-[18px]" id="status-icon" aria-hidden="true">hourglass_top</span>
-            <span id="status-label">Menunggu persetujuan</span>
+            <span class="material-symbols-outlined text-[18px]" id="status-icon" aria-hidden="true">{{ $state['icon'] }}</span>
+            <span id="status-label">{{ $state['label'] }}</span>
           </p>
 
           <h1 id="status-heading" class="mt-3 text-[22px] font-bold leading-snug tracking-tight text-ink-body sm:text-[24px]">
-            Pendaftaran penerbit sedang ditinjau
+            {{ $state['heading'] }}
           </h1>
           <p id="status-description" class="mt-2 text-[14px] leading-relaxed text-ink-muted">
-            Data pendaftaranmu sudah diterima. Tim IKAPI sedang memeriksa pengajuan sebelum akun penerbit dapat digunakan.
+            {{ $state['description'] }}
           </p>
 
           <!-- Detail pengajuan -->
           <div id="detail-block" class="mt-7 border-t border-border-subtle pt-6">
             <h2 class="text-[12.5px] font-bold uppercase tracking-[0.06em] text-ink-muted">Detail pengajuan</h2>
-            <dl class="mt-3 space-y-3 text-[14px]" id="detail-rows">
-              <div class="flex items-start justify-between gap-4">
-                <dt class="text-ink-muted">Nama penerbit</dt>
-                <dd id="detail-name" class="max-w-[62%] break-words text-right font-semibold text-ink-body">-</dd>
-              </div>
-              <div class="flex items-start justify-between gap-4">
-                <dt class="text-ink-muted">Tanggal pengajuan</dt>
-                <dd id="detail-date" class="text-right font-semibold text-ink-body">-</dd>
-              </div>
-              <div class="flex items-start justify-between gap-4">
-                <dt class="text-ink-muted">Status</dt>
-                <dd id="detail-status" class="text-right font-semibold text-ink-body">-</dd>
-              </div>
-            </dl>
-            <p id="detail-empty" class="mt-3 hidden text-[13px] leading-relaxed text-ink-muted">
-              Data pengajuan belum tersedia pada prototype ini.
-            </p>
+            @if ($application)
+              <dl class="mt-3 space-y-3 text-[14px]" id="detail-rows">
+                <div class="flex items-start justify-between gap-4">
+                  <dt class="text-ink-muted">Nama penerbit</dt>
+                  <dd id="detail-name" class="max-w-[62%] break-words text-right font-semibold text-ink-body">{{ $application['name'] }}</dd>
+                </div>
+                @if ($application['member_number'])
+                  <div class="flex items-start justify-between gap-4">
+                    <dt class="text-ink-muted">Nomor anggota IKAPI</dt>
+                    <dd id="detail-member" class="text-right font-semibold text-ink-body">{{ $application['member_number'] }}</dd>
+                  </div>
+                @endif
+                <div class="flex items-start justify-between gap-4">
+                  <dt class="text-ink-muted">Tanggal pengajuan</dt>
+                  <dd id="detail-date" class="text-right font-semibold text-ink-body">{{ $submittedLabel ?? '-' }}</dd>
+                </div>
+                <div class="flex items-start justify-between gap-4">
+                  <dt class="text-ink-muted">Status</dt>
+                  <dd id="detail-status" class="text-right font-semibold text-ink-body">{{ $state['detailStatus'] }}</dd>
+                </div>
+              </dl>
+            @else
+              <p id="detail-empty" class="mt-3 text-[13px] leading-relaxed text-ink-muted">
+                Data pengajuan tidak ditemukan untuk akun ini. Hubungi admin IKAPI untuk bantuan.
+              </p>
+            @endif
           </div>
 
           <!-- Alasan penolakan (only when the administrator recorded one) -->
-          <div id="reason-block" class="mt-7 hidden border-t border-border-subtle pt-6">
-            <h2 class="text-[12.5px] font-bold uppercase tracking-[0.06em] text-ink-muted">Alasan penolakan</h2>
-            <p id="reason-text" class="mt-2 text-[14px] leading-relaxed text-ink-body"></p>
-          </div>
+          @if ($key === 'rejected')
+            <div id="reason-block" class="mt-7 border-t border-border-subtle pt-6">
+              <h2 class="text-[12.5px] font-bold uppercase tracking-[0.06em] text-ink-muted">Alasan penolakan</h2>
+              <p id="reason-text" class="mt-2 text-[14px] leading-relaxed text-ink-body">{{ ($application['reason'] ?? null) ?: 'Belum ada alasan penolakan yang dicatat. Hubungi Admin IKAPI untuk informasi lanjutan.' }}</p>
+            </div>
+          @endif
 
           <!-- Next steps -->
           <div class="mt-7 border-t border-border-subtle pt-6">
             <h2 id="next-heading" class="text-[14px] font-bold text-ink-body">Apa selanjutnya?</h2>
-            <p id="next-text" class="mt-1.5 text-[14px] leading-relaxed text-ink-muted"></p>
+            <p id="next-text" class="mt-1.5 text-[14px] leading-relaxed text-ink-muted">{{ $state['next'] }}</p>
           </div>
 
           <!-- Access notice -->
-          <div id="notice-block" class="mt-6 rounded-xl border border-border-subtle bg-surface-neutral px-4 py-3.5">
-            <p id="notice-heading" class="text-[13.5px] font-bold text-ink-body"></p>
-            <p id="notice-text" class="mt-1 text-[13px] leading-relaxed text-ink-muted"></p>
-          </div>
+          @if ($state['notice'])
+            <div id="notice-block" class="mt-6 rounded-xl border border-border-subtle bg-surface-neutral px-4 py-3.5">
+              <p id="notice-heading" class="text-[13.5px] font-bold text-ink-body">{{ $state['notice']['heading'] }}</p>
+              <p id="notice-text" class="mt-1 text-[13px] leading-relaxed text-ink-muted">{{ $state['notice']['text'] }}</p>
+            </div>
+          @endif
 
-          <!-- Actions for the current status and authentication condition -->
-          <div class="mt-7 flex flex-col gap-2.5 sm:flex-row-reverse sm:justify-start" id="action-block"></div>
+          <!-- Actions for the current status -->
+          <div class="mt-7 flex flex-col gap-2.5 sm:flex-row-reverse sm:justify-start" id="action-block">
+            @if ($key === 'approved')
+              <a href="{{ $links('publisher.dashboard') }}" class="{{ $primary }}">Masuk ke Dashboard</a>
+            @elseif ($key === 'pending')
+              <a href="{{ route('publisher.status', ['periksa' => 1]) }}" class="{{ $primary }}">Periksa Status</a>
+            @else
+              <a href="{{ $links('help.chatbot') }}" class="{{ $primary }}">Hubungi Admin</a>
+            @endif
+
+            <form method="POST" action="{{ route('logout') }}" class="contents">
+              @csrf
+              <button type="submit" class="{{ $secondary }}">Keluar dari Akun</button>
+            </form>
+          </div>
         </section>
-
-        <!-- Demo preview control: separated from the status hierarchy -->
-        <details id="demo-block" class="mt-6 rounded-xl border border-border-subtle bg-white px-4 py-3 text-[12.5px]">
-          <summary class="cursor-pointer font-semibold text-ink-muted">Mode Demo - Status Pengajuan</summary>
-          <div class="mt-3 space-y-3">
-            <p class="text-ink-muted">Pratinjau tampilan tiap status. Pilihan ini hanya mengubah tampilan simulasi dan tidak mengubah status akun atau keputusan Administrator.</p>
-            <div class="flex flex-wrap gap-1.5" id="demo-chips" role="group" aria-label="Skenario demo status pengajuan"></div>
-            <p class="text-ink-muted">Pada prototype ini pengajuan tidak dikirim ke sistem administrasi IKAPI yang sesungguhnya.</p>
-          </div>
-        </details>
 
       </div>
     </main>
 @endsection
-
-@push('overlays')
-  <div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 z-50 hidden -translate-x-1/2 rounded-xl border border-border-subtle bg-white px-4 py-2.5 text-[13px] font-semibold text-ink-body shadow-[0_12px_32px_rgba(34,34,37,0.14)]">
-      <span id="toast-text"></span>
-    </div>
-@endpush

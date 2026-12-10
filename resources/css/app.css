@@ -332,3 +332,154 @@
     .divide-x.divide-divider > :not([hidden]) ~ :not([hidden]) { border-left-color: #efeff2; }
     .divide-x.divide-border-subtle > :not([hidden]) ~ :not([hidden]) { border-left-color: #e5e7eb; }
 }
+
+/*
+| Role tabs (Pembeli / Penerbit) on the login and register pages.
+|   - a white "pill" slides between the tabs instead of the highlight jumping,
+|   - the content that changes with the role (heading, form, links) eases in from the side the person moved towards.
+| Driven by resources/js/ikapi/shared/role-tabs.js. Without JavaScript the selected tab keeps a plain white
+| background (see :not([data-role-tabs-ready])), and "reduce motion" turns every animation off.
+*/
+[data-role-tabs] {
+    position: relative;
+}
+
+[data-role-tabs] .role-tab {
+    position: relative;
+    z-index: 1;
+    transition: color 0.22s ease;
+}
+
+[data-role-tabs]:not([data-role-tabs-ready]) .role-tab[aria-selected='true'] {
+    background-color: #ffffff;
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}
+
+.role-tab-indicator {
+    position: absolute;
+    top: 0.25rem;
+    bottom: 0.25rem;
+    left: 0;
+    z-index: 0;
+    border-radius: 0.5rem;
+    background-color: #ffffff;
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.08);
+    pointer-events: none;
+    transition:
+        transform 0.3s cubic-bezier(0.34, 1.2, 0.5, 1),
+        width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    will-change: transform, width;
+}
+
+@keyframes role-swap-in-right {
+    from {
+        opacity: 0;
+        transform: translateX(18px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes role-swap-in-left {
+    from {
+        opacity: 0;
+        transform: translateX(-18px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.role-swap-right {
+    animation: role-swap-in-right 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: var(--role-swap-delay, 0ms);
+}
+
+.role-swap-left {
+    animation: role-swap-in-left 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: var(--role-swap-delay, 0ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .role-tab-indicator,
+    [data-role-tabs] .role-tab {
+        transition: none !important;
+    }
+
+    .role-swap-left,
+    .role-swap-right {
+        animation: none !important;
+    }
+}
+
+/*
+| Moving between the auth pages (Masuk <-> Daftar, Lupa kata sandi, ...).
+| The form panel eases out towards the side the person is heading and the next page's panel eases in from that side,
+| so the move reads as one continuous slide instead of a hard page reload. The illustration stays put.
+| Driven by resources/js/ikapi/shared/auth-swap.js. "Reduce motion" turns it off and navigation is immediate.
+*/
+@keyframes auth-leave-to-left {
+    to {
+        opacity: 0;
+        transform: translateX(-32px);
+    }
+}
+
+@keyframes auth-leave-to-right {
+    to {
+        opacity: 0;
+        transform: translateX(32px);
+    }
+}
+
+@keyframes auth-enter-from-right {
+    from {
+        opacity: 0;
+        transform: translateX(32px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes auth-enter-from-left {
+    from {
+        opacity: 0;
+        transform: translateX(-32px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.auth-leave-forward {
+    animation: auth-leave-to-left 0.24s cubic-bezier(0.4, 0, 1, 1) both;
+    pointer-events: none;
+}
+
+.auth-leave-back {
+    animation: auth-leave-to-right 0.24s cubic-bezier(0.4, 0, 1, 1) both;
+    pointer-events: none;
+}
+
+.auth-enter-forward {
+    animation: auth-enter-from-right 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.auth-enter-back {
+    animation: auth-enter-from-left 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .auth-leave-forward,
+    .auth-leave-back,
+    .auth-enter-forward,
+    .auth-enter-back {
+        animation: none !important;
+    }
+}

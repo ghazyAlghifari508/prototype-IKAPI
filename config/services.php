@@ -28,6 +28,17 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    /*
+    | Google sign-in (OAuth 2.0 authorization-code flow, buyers only). Create an OAuth "Web application" client in
+    | Google Cloud Console and add the redirect URI below. Leave empty to keep the button disabled with a notice.
+    */
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        // Optional fixed redirect URI; defaults to the /masuk/google/callback URL of the current host.
+        'redirect' => env('GOOGLE_REDIRECT_URI'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
