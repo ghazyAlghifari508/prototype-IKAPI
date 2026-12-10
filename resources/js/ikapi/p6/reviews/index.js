@@ -2,18 +2,23 @@
 // Ported verbatim from docs/design/prototype-copy/user/riwayat_ulasan_desktop.html (inline <script>, 332 lines).
 // Only this wrapper is new: the module runs once the DOM is ready and only on its own page.
 import { onReady } from '../../shared.js';
+import { requestJson } from '../../shared/http.js';
 
 onReady(function () {
     if (!document.querySelector('#review-total-count')) return;
 
     const STORAGE_KEY = 'ikapi_user_profile';
-        const RATING_DETAIL_KEY = 'ikapi_rating_laskar_aksara';
-        const REVIEWS_STORAGE_KEY = 'ikapi_user_review_history';
+        // The signed-in buyer's reviews come from the server (C-19). Nothing about them is kept in
+        // localStorage: edits and deletions are only shown once the server has accepted them.
+        const REVIEWS_URL = window.IKAPI_P6_DATA.reviewsUrl;
+        const initialUserReviews = window.IKAPI_P6_DATA.initialUserReviews || [];
 
-        // Baseline User-Written Reviews (Dedicated to logged-in user)
-        const initialUserReviews = window.IKAPI_P6_DATA.initialUserReviews;;
+        // Server-provided text is never trusted as markup.
+        function escapeHtml(value) {
+          return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
 
-        let userReviews = loadUserReviews();
+        let userReviews = initialUserReviews.slice();
         let editingReviewId = null;
         let deletingReviewId = null;
         let editCurrentRating = 5;
@@ -34,32 +39,6 @@ onReady(function () {
             toast.classList.remove('translate-y-0', 'opacity-100');
             toast.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none');
           }, 2500);
-        }
-
-        function loadUserReviews() {
-          try {
-            const raw = localStorage.getItem(REVIEWS_STORAGE_KEY);
-            if (raw) return JSON.parse(raw);
-          } catch (e) {}
-
-          // Check if user submitted a rating on Detail Buku
-          try {
-            const detailRaw = localStorage.getItem(RATING_DETAIL_KEY);
-            if (detailRaw) {
-              const detailData = JSON.parse(detailRaw);
-              initialUserReviews[0].rating = detailData.rating;
-              if (detailData.text) initialUserReviews[0].comment = detailData.text;
-              if (detailData.date) initialUserReviews[0].date = detailData.date;
-            }
-          } catch (e) {}
-
-          return initialUserReviews.slice();
-        }
-
-        function saveUserReviews(list) {
-          try {
-            localStorage.setItem(REVIEWS_STORAGE_KEY, JSON.stringify(list));
-          } catch (e) {}
         }
 
         function renderReviewList() {
@@ -96,29 +75,29 @@ onReady(function () {
                   <!-- Book Info Row -->
                   <div class="flex items-center gap-4 min-w-0">
                     <div class="w-16 sm:w-20 aspect-[2/3] rounded-2xl overflow-hidden bg-surface-neutral border border-border-subtle shrink-0 shadow-xs">
-                      <img src="${r.cover}" alt="${r.title}" class="w-full h-full object-cover">
+                      <img src="${escapeHtml(r.cover)}" alt="${escapeHtml(r.title)}" class="w-full h-full object-cover">
                     </div>
                     <div class="min-w-0">
                       <div class="flex items-center gap-1 mb-1">
                         ${starsHtml}
                         <span class="text-[12.5px] font-bold text-ink-body ml-1">${r.rating}.0 / 5.0</span>
                       </div>
-                      <h3 class="text-[16px] font-bold text-ink-body leading-snug truncate">${r.title}</h3>
-                      <p class="text-[13px] text-ink-muted mt-0.5">Penulis: ${r.author} • Diulas pada ${r.date}</p>
+                      <h3 class="text-[16px] font-bold text-ink-body leading-snug truncate">${escapeHtml(r.title)}</h3>
+                      <p class="text-[13px] text-ink-muted mt-0.5">Penulis: ${escapeHtml(r.author)} • Diulas pada ${escapeHtml(r.date)}</p>
                     </div>
                   </div>
 
                   <!-- Actions on top right for desktop -->
                   <div class="flex items-center gap-2 self-end sm:self-auto shrink-0">
-                    <a href="detail_buku_desktop.html" class="h-9 px-3.5 rounded-xl border border-border-subtle bg-white hover:bg-surface-neutral text-ink-body text-[13px] font-semibold flex items-center gap-1 transition-colors">
+                    <a href="${escapeHtml(r.url || '#')}" class="h-9 px-3.5 rounded-xl border border-border-subtle bg-white hover:bg-surface-neutral text-ink-body text-[13px] font-semibold flex items-center gap-1 transition-colors">
                       <span>Lihat Buku</span>
                       <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
                     </a>
-                    <button type="button" class="h-9 px-3 rounded-xl border border-border-subtle bg-white hover:bg-surface-soft hover:text-primary text-ink-body text-[13px] font-semibold flex items-center gap-1 transition-colors cursor-pointer" onclick="openEditModal('${r.id}')">
+                    ${r.editable ? `<button type="button" class="h-9 px-3 rounded-xl border border-border-subtle bg-white hover:bg-surface-soft hover:text-primary text-ink-body text-[13px] font-semibold flex items-center gap-1 transition-colors cursor-pointer" onclick="openEditModal(${Number(r.id)})">
                       <span class="material-symbols-outlined text-[16px]">edit</span>
                       <span>Edit</span>
-                    </button>
-                    <button type="button" class="h-9 px-3 rounded-xl border border-border-subtle bg-white hover:bg-red-50 hover:text-red-600 text-ink-muted text-[13px] font-semibold flex items-center gap-1 transition-colors cursor-pointer" onclick="openDeleteModal('${r.id}')">
+                    </button>` : ''}
+                    <button type="button" class="h-9 px-3 rounded-xl border border-border-subtle bg-white hover:bg-red-50 hover:text-red-600 text-ink-muted text-[13px] font-semibold flex items-center gap-1 transition-colors cursor-pointer" onclick="openDeleteModal(${Number(r.id)})">
                       <span class="material-symbols-outlined text-[16px]">delete</span>
                       <span>Hapus</span>
                     </button>
@@ -127,7 +106,9 @@ onReady(function () {
 
                 <!-- Review Comment Body -->
                 <div class="pt-3 border-t border-border-subtle bg-surface-neutral/60 p-4 rounded-2xl text-[14px] text-ink-body leading-relaxed">
-                  <p>${r.comment || '<span class="text-ink-muted italic">Memberikan penilaian tanpa ulasan teks.</span>'}</p>
+                  <p>${r.comment ? escapeHtml(r.comment) : '<span class="text-ink-muted italic">Memberikan penilaian tanpa ulasan teks.</span>'}</p>
+                  ${r.status === 'hidden' ? '<p class="mt-2 text-[12px] text-ink-muted">Ulasan ini disembunyikan dari publik oleh moderator.</p>' : ''}
+                  ${r.status === 'removed' ? '<p class="mt-2 text-[12px] text-ink-muted">Ulasan ini dihapus oleh moderator dan tidak dapat diubah.</p>' : ''}
                 </div>
               </article>
             `;
@@ -151,7 +132,7 @@ onReady(function () {
         // Edit Review Modal
         function openEditModal(reviewId) {
           const review = userReviews.find(r => r.id === reviewId);
-          if (!review) return;
+          if (!review || !review.editable) return;
 
           editingReviewId = reviewId;
           editCurrentRating = review.rating;
@@ -192,29 +173,25 @@ onReady(function () {
           document.getElementById('edit-stars-label').textContent = `${val} Bintang`;
         }
 
-        function handleSaveEditedReview(e) {
+        async function handleSaveEditedReview(e) {
           e.preventDefault();
           const review = userReviews.find(r => r.id === editingReviewId);
           if (!review) return;
 
           const commentVal = document.getElementById('edit-comment-input')?.value.trim();
-          review.rating = editCurrentRating;
-          review.comment = commentVal;
-          review.date = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-          review.timestamp = Date.now();
 
-          // If it's Laskar Aksara Pasundan, sync to detail page storage
-          if (review.id === 'rev-laskar-aksara') {
-            try {
-              localStorage.setItem(RATING_DETAIL_KEY, JSON.stringify({
-                rating: review.rating,
-                text: review.comment,
-                date: review.date
-              }));
-            } catch (e) {}
+          try {
+            const result = await requestJson(`${REVIEWS_URL}/${encodeURIComponent(editingReviewId)}`, {
+              method: 'PUT',
+              body: { rating: editCurrentRating, comment: commentVal },
+            });
+            userReviews = userReviews.map(r => (r.id === editingReviewId ? result.review : r));
+          } catch (error) {
+            // Not saved: keep the dialog open and the old review on screen.
+            showToast(error.message || 'Ulasan gagal diperbarui.', 'error');
+            return;
           }
 
-          saveUserReviews(userReviews);
           renderReviewList();
           closeEditModal();
           showToast('Ulasan berhasil diperbarui!');
@@ -241,24 +218,25 @@ onReady(function () {
           deletingReviewId = null;
         }
 
-        document.getElementById('btn-confirm-delete')?.addEventListener('click', () => {
-          if (!deletingReviewId) return;
-          userReviews = userReviews.filter(r => r.id !== deletingReviewId);
+        document.getElementById('btn-confirm-delete')?.addEventListener('click', async () => {
+          if (deletingReviewId === null) return;
+          const id = deletingReviewId;
 
-          if (deletingReviewId === 'rev-laskar-aksara') {
-            try {
-              localStorage.removeItem(RATING_DETAIL_KEY);
-            } catch (e) {}
+          try {
+            await requestJson(`${REVIEWS_URL}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+          } catch (error) {
+            showToast(error.message || 'Ulasan gagal dihapus.', 'error');
+            return;
           }
 
-          saveUserReviews(userReviews);
+          userReviews = userReviews.filter(r => r.id !== id);
           renderReviewList();
           closeDeleteModal();
           showToast('Ulasan berhasil dihapus', 'delete');
         });
 
         // Account Dropdown & Identity
-        document.addEventListener('DOMContentLoaded', () => {
+        (function init() {
           try {
             const raw = localStorage.getItem(STORAGE_KEY);
             if (raw) {
@@ -313,7 +291,7 @@ onReady(function () {
               }
             });
           }
-        });
+        })();
 
     // Prototype markup calls these from inline handlers; ES modules are scoped, so publish them.
     Object.assign(window, { closeDeleteModal, closeEditModal, handleSaveEditedReview, handleSortReviews, openDeleteModal, openEditModal, selectEditRating });

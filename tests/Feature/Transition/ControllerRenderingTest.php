@@ -2,6 +2,8 @@
 
 use App\Enums\PublisherStatus;
 use App\Enums\UserRole;
+use App\Models\Book;
+use App\Models\BookEntitlement;
 use App\Models\PublisherProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -54,6 +56,12 @@ it('renders buyer pages for an authenticated active buyer', function () {
     $this->get('/akun/pengaturan')->assertOk()->assertViewIs('buyer.account.settings');
     $this->get('/akun/pesanan')->assertOk()->assertViewIs('buyer.orders.index')->assertViewHas('orders');
     $this->get('/akun/perpustakaan')->assertOk()->assertViewIs('buyer.library.index');
+    // The reader now requires an active entitlement (FL3): own the book first, then it opens.
+    $this->get('/akun/perpustakaan/laskar-aksara-pasundan/baca')->assertNotFound();
+    BookEntitlement::factory()->create([
+        'user_id' => $buyer->id,
+        'book_id' => Book::factory()->create(['slug' => 'laskar-aksara-pasundan'])->id,
+    ]);
     $this->get('/akun/perpustakaan/laskar-aksara-pasundan/baca')->assertOk()->assertViewIs('buyer.reader.show');
     $this->get('/akun/perpustakaan/tidak-ada/baca')->assertNotFound();
     $this->get('/akun/ulasan')->assertOk()->assertViewIs('buyer.reviews.index')->assertViewHas('reviews');

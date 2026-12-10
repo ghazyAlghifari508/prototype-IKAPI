@@ -310,6 +310,6 @@
 
 @push('head')
 <script>
-window.IKAPI_P6_DATA = @json(['initialUserReviews' => $reviews]);
+window.IKAPI_P6_DATA = @json(['initialUserReviews' => $reviews, 'reviewsUrl' => $reviewsUrl]);
 </script>
 @endpush

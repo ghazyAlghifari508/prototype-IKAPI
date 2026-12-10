@@ -404,6 +404,6 @@
 
 @push('head')
 <script>
-window.IKAPI_P6_DATA = @json(['bookPagesData' => $reader['pages'], 'bookmarksData' => $reader['bookmarks']],);
+window.IKAPI_P6_DATA = @json($readerData);
 </script>
 @endpush

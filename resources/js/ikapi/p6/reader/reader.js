@@ -2,20 +2,23 @@
 // Ported verbatim from docs/design/prototype-copy/user/web_reader_desktop.html (inline <script>, 468 lines).
 // Only this wrapper is new: the module runs once the DOM is ready and only on its own page.
 import { onReady } from '../../shared.js';
+import { requestJson } from '../../shared/http.js';
 
 onReady(function () {
     if (!document.querySelector('#book-page')) return;
 
     // Storage keys
         const SETTINGS_KEY = 'ikapi_reader_settings';
-        const BOOKMARKS_KEY = 'ikapi_reader_bookmarks';
-        const POSITION_KEY = 'ikapi_reader_pos_laskar_aksara';
+        // Reading position and bookmarks are persisted on the server (C-14); localStorage keeps only
+        // presentation preferences (theme, font), which carry no authority.
+        const READER = window.IKAPI_P6_DATA;
+        const URLS = READER.urls || {};
 
         // Canonical total book pages from Detail Buku: 268 halaman
-        const TOTAL_BOOK_PAGES = 268;
+        const TOTAL_BOOK_PAGES = Number.isInteger(READER.totalPages) && READER.totalPages > 0 ? READER.totalPages : 268;
 
         // Four real prototype pages for Chapter 3
-        const bookPagesData = window.IKAPI_P6_DATA.bookPagesData;;
+        const bookPagesData = READER.bookPagesData;
 
         // State Variables
         let currentPageIndex = 0; // index in bookPagesData (0 = page 41)
@@ -24,7 +27,7 @@ onReady(function () {
         let currentFontSize = '18px';
         let currentLineHeight = '1.8';
 
-        const bookmarksData = window.IKAPI_P6_DATA.bookmarksData;;
+        let bookmarksData = READER.bookmarksData || [];
 
         let toastTimer = null;
         function showToast(message, icon = 'info') {
@@ -43,6 +46,37 @@ onReady(function () {
             toast.classList.remove('translate-y-0', 'opacity-100');
             toast.classList.add('-translate-y-6', 'opacity-0', 'pointer-events-none');
           }, 2500);
+        }
+
+        // Server-provided text is never trusted as markup.
+        function escapeHtml(value) {
+          return String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        // READING PROGRESS (C-14): debounced save of the last page. The UI never claims it saved.
+        let progressReady = false;
+        let lastSavedPage = null;
+        let progressTimer = null;
+        let progressFailureShown = false;
+
+        function queueProgressSave(pageNumber, percent) {
+          if (!progressReady || !URLS.progress || pageNumber === lastSavedPage) return;
+          if (progressTimer) clearTimeout(progressTimer);
+          progressTimer = setTimeout(async () => {
+            try {
+              await requestJson(URLS.progress, {
+                method: 'PUT',
+                body: { position: String(pageNumber), progress_percent: Math.min(100, Math.max(0, percent)) },
+              });
+              lastSavedPage = pageNumber;
+              progressFailureShown = false;
+            } catch (error) {
+              if (!progressFailureShown) {
+                progressFailureShown = true;
+                showToast('Posisi baca belum tersimpan.', 'error');
+              }
+            }
+          }, 800);
         }
 
         // Render Current Reading Page
@@ -84,10 +118,7 @@ onReady(function () {
           document.getElementById('btn-prev-page').disabled = currentPageIndex === 0;
           document.getElementById('btn-next-page').disabled = currentPageIndex === totalInChapter - 1;
 
-          // Save position to localStorage
-          try {
-            localStorage.setItem(POSITION_KEY, String(currentPageIndex));
-          } catch (e) {}
+          queueProgressSave(data.pageNumber, bookPercent);
 
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }
@@ -213,11 +244,6 @@ onReady(function () {
               if (s.fontSize) setTextSize(s.fontSize);
               if (s.lineHeight) setLineHeight(s.lineHeight);
             }
-            const savedPos = localStorage.getItem(POSITION_KEY);
-            if (savedPos !== null) {
-              const p = parseInt(savedPos, 10);
-              if (p >= 0 && p < bookPagesData.length) currentPageIndex = p;
-            }
           } catch (e) {}
         }
 
@@ -240,55 +266,65 @@ onReady(function () {
 
           container.innerHTML = bookmarksData.map(bm => `
             <div class="p-3.5 rounded-2xl border theme-border hover:border-primary transition-all flex justify-between items-start gap-2 theme-paper">
-              <button type="button" class="text-left flex-1 min-w-0 cursor-pointer" onclick="goToPageNumber(${bm.page})">
+              <button type="button" class="text-left flex-1 min-w-0 cursor-pointer" onclick="goToPageNumber(${Number(bm.page)})">
                 <span class="text-[12px] font-bold text-primary block">Halaman ${bm.page}</span>
-                <p class="text-[13px] font-bold theme-text truncate mt-0.5">${bm.chapter}</p>
-                <p class="text-[11px] theme-muted mt-1">${bm.time}</p>
+                <p class="text-[13px] font-bold theme-text truncate mt-0.5">${escapeHtml(bm.chapter)}</p>
+                <p class="text-[11px] theme-muted mt-1">${escapeHtml(bm.time)}</p>
               </button>
-              <button type="button" aria-label="Hapus Penanda" class="text-gray-400 hover:text-red-500 p-1 transition-colors cursor-pointer" onclick="removeBookmark(${bm.page})">
+              <button type="button" aria-label="Hapus Penanda" class="text-gray-400 hover:text-red-500 p-1 transition-colors cursor-pointer" onclick="removeBookmark(${Number(bm.id)})">
                 <span class="material-symbols-outlined text-[18px]">delete</span>
               </button>
             </div>
           `).join('');
         }
 
-        function addCurrentBookmark() {
-          const curPage = bookPagesData[currentPageIndex].pageNumber;
-          const isExist = bookmarksData.some(b => b.page === curPage);
+        async function addCurrentBookmark() {
+          const page = bookPagesData[currentPageIndex];
+          const curPage = page.pageNumber;
 
-          if (isExist) {
+          if (bookmarksData.some(b => b.page === curPage)) {
             showToast('Halaman ini sudah ditandai.', 'info');
             return;
           }
 
-          bookmarksData.push({
-            page: curPage,
-            chapter: `${bookPagesData[currentPageIndex].chapter}: ${bookPagesData[currentPageIndex].chapterTitle}`,
-            time: 'Baru saja'
-          });
+          if (!URLS.bookmarks) {
+            showToast('Penanda belum dapat disimpan.', 'error');
+            return;
+          }
 
           try {
-            localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(bookmarksData));
-          } catch (e) {}
+            const result = await requestJson(URLS.bookmarks, {
+              method: 'POST',
+              body: { position: String(curPage), label: `${page.chapter}: ${page.chapterTitle}` },
+            });
+            bookmarksData.push(result.bookmark);
+            bookmarksData.sort((a, b) => a.page - b.page);
+          } catch (error) {
+            if (error.code === 'bookmark_exists') {
+              showToast('Halaman ini sudah ditandai.', 'info');
+            } else {
+              showToast(error.message || 'Penanda gagal disimpan.', 'error');
+            }
+            return;
+          }
 
           renderBookmarksList();
           showToast(`Halaman ${curPage} berhasil ditandai!`, 'bookmark_added');
         }
 
-        function removeBookmark(pageNo) {
-          bookmarksData = bookmarksData.filter(b => b.page !== pageNo);
+        async function removeBookmark(id) {
+          if (!URLS.bookmarks) return;
+
           try {
-            localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(bookmarksData));
-          } catch (e) {}
+            await requestJson(`${URLS.bookmarks}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+          } catch (error) {
+            showToast(error.message || 'Penanda gagal dihapus.', 'error');
+            return;
+          }
+
+          bookmarksData = bookmarksData.filter(b => b.id !== id);
           renderBookmarksList();
           showToast('Penanda buku dihapus.', 'delete');
-        }
-
-        function loadSavedBookmarks() {
-          try {
-            const raw = localStorage.getItem(BOOKMARKS_KEY);
-            if (raw) bookmarksData = JSON.parse(raw);
-          } catch (e) {}
         }
 
         // DRAWER & MODAL MANAGEMENT
@@ -351,13 +387,25 @@ onReady(function () {
           }
         });
 
-        // Initializer
-        document.addEventListener('DOMContentLoaded', () => {
+        // Initializer. This runs inside onReady(), i.e. the DOM is already available: waiting for
+        // DOMContentLoaded here would never fire when the module is loaded late.
+        (function init() {
           loadSavedSettings();
-          loadSavedBookmarks();
+
+          const resume = READER.resumePage;
+          if (Number.isInteger(resume)) {
+            const idx = bookPagesData.findIndex(p => p.pageNumber === resume);
+            if (idx !== -1) currentPageIndex = idx;
+          }
+
           renderCurrentPage();
           renderBookmarksList();
-        });
+
+          // Only page turns after this point are saved; opening the book must not overwrite the
+          // stored position with the first page of the fixture content.
+          lastSavedPage = bookPagesData[currentPageIndex]?.pageNumber ?? null;
+          progressReady = true;
+        })();
 
     // Prototype markup calls these from inline handlers; ES modules are scoped, so publish them.
     Object.assign(window, { addCurrentBookmark, changePage, closeAllDrawers, goToPageNumber, handleScrub, navigateToChapter, openDrawer, removeBookmark, setFontFamily, setLineHeight, setReaderTheme, setTextSize, toggleFullscreen });
