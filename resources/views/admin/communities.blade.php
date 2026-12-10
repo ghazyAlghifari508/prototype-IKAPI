@@ -211,5 +211,13 @@
 @push('head')
 <script>
   window.IKAPI_P9 = { page: 'communities' };
+  window.IKAPI_P9_DATA = {
+    serverBacked: true,
+    communities: @json($communities),
+    endpoints: {
+      activate: @json($endpoints['activate']),
+      deactivate: @json($endpoints['deactivate'])
+    }
+  };
 </script>
 @endpush

@@ -2,6 +2,7 @@
 // Ported verbatim from docs/design/prototype-copy/admin/kelola_komunitas_desktop.html (inline <script>, 428 lines).
 // Only this wrapper is new: module scope and the app route names.
 import { onReady } from '../shared.js';
+import { requestJson } from '../shared/http.js';
 
 onReady(function () {
     if (!document.querySelector('#community-rows')) return;
@@ -10,6 +11,15 @@ onReady(function () {
       'use strict';
 
       var $ = function (id) { return document.getElementById(id); };
+
+      /* Server-backed directory. When present it is authoritative; the demo dataset below is only
+         the fallback when window.IKAPI_P9_DATA is absent. */
+      var SERVER = window.IKAPI_P9_DATA || null;
+      var serverBacked = SERVER !== null;
+      var endpoints = (SERVER && SERVER.endpoints) || {};
+      var records = serverBacked
+        ? (Array.isArray(SERVER.communities) ? SERVER.communities.map(function (c) { return Object.assign({}, c); }) : [])
+        : null;
 
       var COMMUNITY_KEY = 'ikapi_communities_demo';
       var TOPIC_KEY = 'ikapi_community_topics_demo';
@@ -75,18 +85,24 @@ onReady(function () {
       }
 
       function communities() {
+        if (serverBacked) return records;
         var stored = readJSON(COMMUNITY_KEY, null);
         if (Array.isArray(stored) && stored.length) return stored;
         writeJSON(COMMUNITY_KEY, DEFAULTS);
         return DEFAULTS.slice();
       }
 
+      function findRecord(id) {
+        return communities().filter(function (c) { return c.id === id; })[0] || null;
+      }
+
       function saveCommunities(list) { return writeJSON(COMMUNITY_KEY, list); }
 
-      function topicCount(communityId) {
+      function topicCount(record) {
+        if (serverBacked) return record.topicCount || 0;
         var topics = readJSON(TOPIC_KEY, []);
         if (!Array.isArray(topics)) return 0;
-        return topics.filter(function (t) { return t.communityId === communityId && !t.removed; }).length;
+        return topics.filter(function (t) { return t.communityId === record.id && !t.removed; }).length;
       }
 
       function statusLabel(status) { return status === 'inactive' ? 'Nonaktif' : 'Aktif'; }
@@ -113,7 +129,7 @@ onReady(function () {
             return (c.name + ' ' + c.location + ' ' + c.focusLabel).toLowerCase().indexOf(q) !== -1;
           });
         }
-        return list.sort(function (a, b) { return a.name.localeCompare(b.name); });
+        return list;
       }
 
       function render() {
@@ -187,8 +203,7 @@ onReady(function () {
 
       /* ---------- drawer ---------- */
       function openDrawer(id, trigger) {
-        var list = communities();
-        var record = id ? list.filter(function (c) { return c.id === id; })[0] : null;
+        var record = id ? findRecord(id) : null;
         if (!record) return;
 
         ui.selectedId = record.id;
@@ -203,7 +218,7 @@ onReady(function () {
         $('view-focus').textContent = record.focusLabel;
         $('view-location').textContent = record.location;
         $('view-status').textContent = statusLabel(record.status);
-        $('view-topics').textContent = topicCount(record.id);
+        $('view-topics').textContent = topicCount(record);
         $('view-short').textContent = record.shortDesc;
         $('view-full').textContent = record.fullDesc || 'Belum ada deskripsi lengkap.';
 
@@ -233,7 +248,7 @@ onReady(function () {
         var view = ui.mode === 'view';
         $('drawer-view').classList.toggle('hidden', !view);
         $('drawer-form').classList.toggle('hidden', view);
-        $('btn-edit').classList.toggle('hidden', !view || ui.mode === 'create');
+        $('btn-edit').classList.toggle('hidden', serverBacked || !view || ui.mode === 'create');
         $('btn-edit').classList.toggle('items-center', !view);
         $('btn-edit').classList.toggle('inline-flex', !view);
         $('btn-toggle-status').classList.toggle('hidden', !view);
@@ -271,6 +286,7 @@ onReady(function () {
       }
 
       function startCreate() {
+        if (serverBacked) return;
         ui.mode = 'create';
         ui.selectedId = null;
         ui.lastTrigger = document.activeElement;
@@ -283,7 +299,8 @@ onReady(function () {
       }
 
       function startEdit() {
-        var record = communities().filter(function (c) { return c.id === ui.selectedId; })[0];
+        if (serverBacked) return;
+        var record = findRecord(ui.selectedId);
         if (!record) return;
         ui.mode = 'edit';
         $('drawer-title').textContent = 'Edit Komunitas';
@@ -293,6 +310,7 @@ onReady(function () {
       }
 
       function saveForm() {
+        if (serverBacked) return;
         var name = $('form-name').value.trim();
         var location = $('form-location').value.trim();
         var shortDesc = $('form-short').value.trim();
@@ -364,19 +382,24 @@ onReady(function () {
         openDrawer(ui.selectedId, ui.lastTrigger);
       }
 
-      function toggleStatus() {
-        var list = communities();
-        var record = list.filter(function (c) { return c.id === ui.selectedId; })[0];
-        if (!record) return;
+      function showError(message) {
+        note(message);
+        toast(message);
+      }
 
-        var next = (record.status || 'active') === 'active' ? 'inactive' : 'active';
-        record.status = next;
-
-        if (!saveCommunities(list)) {
-          toast('Status belum tersimpan. Coba lagi.');
-          return;
+      function errorMessage(error, fallback) {
+        if (error && error.errors) {
+          var keys = Object.keys(error.errors);
+          if (keys.length && error.errors[keys[0]]) {
+            var first = error.errors[keys[0]];
+            return Array.isArray(first) ? first[0] : String(first);
+          }
         }
+        return (error && error.message) || fallback;
+      }
 
+      function applyStatus(record, next) {
+        record.status = next;
         note(next === 'inactive'
           ? 'Komunitas dinonaktifkan. Profil dan diskusinya tidak lagi tampil di direktori publik.'
           : 'Komunitas diaktifkan kembali.');
@@ -385,26 +408,75 @@ onReady(function () {
         openDrawer(record.id, ui.lastTrigger);
       }
 
+      function toggleStatus() {
+        var record = findRecord(ui.selectedId);
+        if (!record) return;
+
+        var next = (record.status || 'active') === 'active' ? 'inactive' : 'active';
+
+        if (!serverBacked) {
+          record.status = next;
+          if (!saveCommunities(communities())) { toast('Status belum tersimpan. Coba lagi.'); return; }
+          applyStatus(record, next);
+          return;
+        }
+
+        var endpoint = next === 'inactive' ? endpoints.deactivate : endpoints.activate;
+        if (!endpoint) return;
+
+        var button = $('btn-toggle-status');
+        button.disabled = true;
+
+        requestJson(endpoint.replace('__ID__', record.id), { method: 'POST' })
+          .then(function (payload) {
+            var applied = payload && payload.data && payload.data.community
+              ? payload.data.community.status
+              : next;
+            record.status = applied;
+            note(applied === 'inactive'
+              ? 'Komunitas dinonaktifkan. Profil dan diskusinya tidak lagi tampil di direktori publik.'
+              : 'Komunitas diaktifkan kembali.');
+            toast((payload && payload.message) || (applied === 'inactive' ? 'Komunitas dinonaktifkan.' : 'Komunitas diaktifkan.'));
+            render();
+            openDrawer(record.id, ui.lastTrigger);
+          })
+          .catch(function (error) {
+            showError(errorMessage(error, 'Status komunitas belum dapat diubah.'));
+          })
+          .finally(function () { button.disabled = false; });
+      }
+
       /* ---------- demo menu ---------- */
       var demoToggle = $('demo-toggle'), demoMenu = $('demo-menu');
+
+      if (serverBacked) {
+        /* Real rows are authoritative: the demo dataset and local editing are not offered. */
+        if (demoToggle) demoToggle.classList.add('hidden');
+        if (demoMenu) demoMenu.classList.add('hidden');
+        if ($('btn-add')) $('btn-add').classList.add('hidden');
+      }
+
       function closeDemo() {
+        if (!demoMenu || !demoToggle) return;
         demoMenu.classList.add('hidden');
         demoToggle.setAttribute('aria-expanded', 'false');
       }
-      demoToggle.addEventListener('click', function () {
-        var open = demoMenu.classList.contains('hidden');
-        demoMenu.classList.toggle('hidden', !open);
-        demoToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      });
-      demoMenu.addEventListener('click', function (e) {
-        var item = e.target.closest('[data-demo]');
-        if (!item) return;
-        closeDemo();
-        if (!saveCommunities(DEFAULTS.slice())) { toast('Data demo tidak dapat dipulihkan.'); return; }
-        note('Data komunitas dikembalikan ke kondisi awal.');
-        toast('Data komunitas dipulihkan.');
-        render();
-      });
+      if (demoToggle && demoMenu) {
+        demoToggle.addEventListener('click', function () {
+          var open = demoMenu.classList.contains('hidden');
+          demoMenu.classList.toggle('hidden', !open);
+          demoToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        demoMenu.addEventListener('click', function (e) {
+          var item = e.target.closest('[data-demo]');
+          if (!item) return;
+          closeDemo();
+          if (!saveCommunities(DEFAULTS.slice())) { toast('Data demo tidak dapat dipulihkan.'); return; }
+          note('Data komunitas dikembalikan ke kondisi awal.');
+          toast('Data komunitas dipulihkan.');
+          render();
+        });
+      }
 
       $('community-search').addEventListener('input', function (e) { ui.query = e.target.value; render(); });
       $('status-filter').addEventListener('change', function (e) { ui.status = e.target.value; render(); });
@@ -423,11 +495,11 @@ onReady(function () {
 
       document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
-        if (!$('demo-menu').classList.contains('hidden')) { closeDemo(); return; }
+        if (demoMenu && !demoMenu.classList.contains('hidden')) { closeDemo(); return; }
         closeDrawer();
       });
       document.addEventListener('click', function (e) {
-        if (!demoMenu.contains(e.target) && !demoToggle.contains(e.target)) closeDemo();
+        if (demoToggle && demoMenu && !demoMenu.contains(e.target) && !demoToggle.contains(e.target)) closeDemo();
       });
 
       render();

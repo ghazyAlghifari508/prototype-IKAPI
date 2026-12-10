@@ -3,8 +3,10 @@
 use App\Http\Controllers\Admin\AuditLogPageController;
 use App\Http\Controllers\Admin\AuthPageController;
 use App\Http\Controllers\Admin\CatalogPageController;
+use App\Http\Controllers\Admin\CommunityAdminController;
 use App\Http\Controllers\Admin\CommunityPageController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\DiscussionModerationPageController;
 use App\Http\Controllers\Admin\ModerationController;
 use App\Http\Controllers\Admin\MonitoringPageController;
 use App\Http\Controllers\Admin\PayoutPageController;
@@ -44,7 +46,15 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/ulasan/{review}/pulihkan', [ModerationController::class, 'restoreReview'])->name('reviews.restore');
         Route::post('/ulasan/{review}/hapus', [ModerationController::class, 'removeReview'])->name('reviews.remove');
         Route::get('/komunitas', [CommunityPageController::class, 'index'])->name('communities');
-        Route::get('/moderasi-diskusi', [CommunityPageController::class, 'discussionModeration'])->name('discussion-moderation');
+        Route::post('/komunitas/{community}/aktifkan', [CommunityAdminController::class, 'activate'])->name('communities.activate');
+        Route::post('/komunitas/{community}/nonaktifkan', [CommunityAdminController::class, 'deactivate'])->name('communities.deactivate');
+        Route::post('/topik/{topic}/sembunyikan', [ModerationController::class, 'hideTopic'])->name('topics.hide');
+        Route::post('/topik/{topic}/pulihkan', [ModerationController::class, 'restoreTopic'])->name('topics.restore');
+        Route::post('/topik/{topic}/hapus', [ModerationController::class, 'removeTopic'])->name('topics.remove');
+        Route::post('/balasan/{reply}/sembunyikan', [ModerationController::class, 'hideReply'])->name('replies.hide');
+        Route::post('/balasan/{reply}/pulihkan', [ModerationController::class, 'restoreReply'])->name('replies.restore');
+        Route::post('/balasan/{reply}/hapus', [ModerationController::class, 'removeReply'])->name('replies.remove');
+        Route::get('/moderasi-diskusi', [DiscussionModerationPageController::class, 'index'])->name('discussion-moderation');
     });
 
     Route::middleware('guest')->get('/masuk', [AuthPageController::class, 'show'])->name('login');

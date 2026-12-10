@@ -7,6 +7,8 @@ use App\Enums\ReportStatus;
 use App\Enums\ReviewStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Book;
+use App\Models\CommunityReply;
+use App\Models\CommunityTopic;
 use App\Models\ContentReport;
 use App\Models\Review;
 use App\Services\Admin\AdminAudit;
@@ -60,6 +62,8 @@ class ModerationController extends Controller
             $label = match ($report->target_type) {
                 'book' => $this->takeDownBookById($report->target_id, $request),
                 'review' => $this->removeReviewById($report->target_id),
+                'topic' => $this->removeTopicById($report->target_id),
+                'reply' => $this->removeReplyById($report->target_id),
                 default => abort(422, 'Jenis laporan tidak dikenal.'),
             };
 
@@ -194,6 +198,97 @@ class ModerationController extends Controller
         $book = Book::query()->findOrFail($bookId);
 
         return $this->takeDownBookRecord($book, $request);
+    }
+
+    public function hideTopic(Request $request, CommunityTopic $topic): JsonResponse
+    {
+        return $this->setTopicStatus($request, $topic, CommunityTopic::STATUS_HIDDEN, 'community_topic.hidden', 'Topik diskusi disembunyikan.');
+    }
+
+    public function restoreTopic(Request $request, CommunityTopic $topic): JsonResponse
+    {
+        return $this->setTopicStatus($request, $topic, CommunityTopic::STATUS_PUBLISHED, 'community_topic.restored', 'Topik diskusi ditampilkan kembali.');
+    }
+
+    public function removeTopic(Request $request, CommunityTopic $topic): JsonResponse
+    {
+        return $this->setTopicStatus($request, $topic, CommunityTopic::STATUS_REMOVED, 'community_topic.removed', 'Topik diskusi dihapus.');
+    }
+
+    public function hideReply(Request $request, CommunityReply $reply): JsonResponse
+    {
+        return $this->setReplyStatus($request, $reply, CommunityReply::STATUS_HIDDEN, 'community_reply.hidden', 'Balasan disembunyikan.');
+    }
+
+    public function restoreReply(Request $request, CommunityReply $reply): JsonResponse
+    {
+        return $this->setReplyStatus($request, $reply, CommunityReply::STATUS_PUBLISHED, 'community_reply.restored', 'Balasan ditampilkan kembali.');
+    }
+
+    public function removeReply(Request $request, CommunityReply $reply): JsonResponse
+    {
+        return $this->setReplyStatus($request, $reply, CommunityReply::STATUS_REMOVED, 'community_reply.removed', 'Balasan dihapus.');
+    }
+
+    private function setTopicStatus(Request $request, CommunityTopic $topic, string $status, string $action, string $message): JsonResponse
+    {
+        abort_if($topic->status === $status, 409, 'Status topik sudah seperti itu.');
+
+        DB::transaction(function () use ($request, $topic, $status, $action): void {
+            $topic->forceFill(['status' => $status])->save();
+
+            $this->audit->record($request->user(), $action, 'community_topic', $topic->id, [
+                'title' => $topic->title,
+                'community_id' => $topic->community_id,
+            ]);
+        });
+
+        return response()->json([
+            'ok' => true,
+            'message' => $message,
+            'data' => ['topic' => ['id' => $topic->id, 'status' => $status]],
+        ]);
+    }
+
+    private function setReplyStatus(Request $request, CommunityReply $reply, string $status, string $action, string $message): JsonResponse
+    {
+        abort_if($reply->status === $status, 409, 'Status balasan sudah seperti itu.');
+
+        DB::transaction(function () use ($request, $reply, $status, $action): void {
+            $reply->forceFill(['status' => $status])->save();
+
+            $this->audit->record($request->user(), $action, 'community_reply', $reply->id, [
+                'topic_id' => $reply->topic_id,
+            ]);
+        });
+
+        return response()->json([
+            'ok' => true,
+            'message' => $message,
+            'data' => ['reply' => ['id' => $reply->id, 'status' => $status]],
+        ]);
+    }
+
+    /**
+     * @return string the resulting topic status
+     */
+    private function removeTopicById(int $topicId): string
+    {
+        $topic = CommunityTopic::query()->findOrFail($topicId);
+        $topic->forceFill(['status' => CommunityTopic::STATUS_REMOVED])->save();
+
+        return CommunityTopic::STATUS_REMOVED;
+    }
+
+    /**
+     * @return string the resulting reply status
+     */
+    private function removeReplyById(int $replyId): string
+    {
+        $reply = CommunityReply::query()->findOrFail($replyId);
+        $reply->forceFill(['status' => CommunityReply::STATUS_REMOVED])->save();
+
+        return CommunityReply::STATUS_REMOVED;
     }
 
     /**

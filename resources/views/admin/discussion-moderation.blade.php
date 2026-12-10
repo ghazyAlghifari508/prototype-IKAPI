@@ -180,5 +180,6 @@
 @push('head')
 <script>
   window.IKAPI_P9 = { page: 'discussion-moderation' };
+  window.IKAPI_P9_DATA = @json($portal);
 </script>
 @endpush

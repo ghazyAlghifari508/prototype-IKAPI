@@ -1065,5 +1065,85 @@
             "auth",
             "role:admin"
         ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/komunitas/{community}/aktifkan",
+        "name": "admin.communities.activate",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/komunitas/{community}/nonaktifkan",
+        "name": "admin.communities.deactivate",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/topik/{topic}/sembunyikan",
+        "name": "admin.topics.hide",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/topik/{topic}/pulihkan",
+        "name": "admin.topics.restore",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/topik/{topic}/hapus",
+        "name": "admin.topics.remove",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/balasan/{reply}/sembunyikan",
+        "name": "admin.replies.hide",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/balasan/{reply}/pulihkan",
+        "name": "admin.replies.restore",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/balasan/{reply}/hapus",
+        "name": "admin.replies.remove",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
     }
 ]

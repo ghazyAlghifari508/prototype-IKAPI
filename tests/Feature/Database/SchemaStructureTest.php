@@ -27,6 +27,8 @@ it('has all framework and finalized business tables', function () {
         'publisher_earnings', 'withdrawals', 'withdrawal_status_histories',
         // content
         'events', 'news_articles',
+        // community literasi (ADM-5/ADM-6)
+        'communities', 'community_topics', 'community_replies',
     ];
 
     foreach ($tables as $table) {
@@ -35,7 +37,7 @@ it('has all framework and finalized business tables', function () {
 });
 
 it('keeps deferred tables out of the schema', function () {
-    foreach (['reading_preferences', 'reading_preference_categories', 'communities', 'community_members', 'community_topics', 'community_replies', 'book_view_histories', 'event_registrations'] as $table) {
+    foreach (['reading_preferences', 'reading_preference_categories', 'community_members', 'book_view_histories', 'event_registrations'] as $table) {
         expect(DB::getSchemaBuilder()->hasTable($table))->toBeFalse("Deferred table must not exist: {$table}");
     }
 });

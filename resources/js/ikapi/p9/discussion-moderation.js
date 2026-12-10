@@ -1,7 +1,8 @@
 // discussion-moderation - Portal Administrator
 // Ported verbatim from docs/design/prototype-copy/admin/moderasi_diskusi_komunitas_desktop.html (inline <script>, 447 lines).
-// Only this wrapper is new: module scope and the app route names.
+// Only this wrapper is new: module scope, the app route names, the server payload and its actions.
 import { onReady } from '../shared.js';
+import { requestJson } from '../shared/http.js';
 
 onReady(function () {
     if (!document.querySelector('#tab-pending')) return;
@@ -10,6 +11,11 @@ onReady(function () {
       'use strict';
 
       var $ = function (id) { return document.getElementById(id); };
+
+      /* Server payload injected by admin.discussion-moderation; null on a standalone page. */
+      var SERVER = window.IKAPI_P9_DATA || null;
+      var serverBacked = SERVER !== null && SERVER.serverBacked === true;
+      var endpoints = (SERVER && SERVER.endpoints) || {};
 
       var REPORT_KEY = 'ikapi_discussion_reports_demo';
       var TOPIC_KEY = 'ikapi_community_topics_demo';
@@ -24,8 +30,10 @@ onReady(function () {
 
       var STATUS_LABEL = { pending: 'Menunggu', kept: 'Ditolak laporannya', removed: 'Konten dihapus' };
 
-      var ui = { tab: 'pending', query: '', type: 'all', selectedId: null, lastTrigger: null };
+      var ui = { tab: 'pending', query: '', type: 'all', selectedKey: null, lastTrigger: null };
+      var deciding = false;
 
+      /* ---------- demo store (fallback dataset only) ---------- */
       function readJSON(key, fallback) {
         try {
           var raw = window.localStorage.getItem(key);
@@ -76,6 +84,110 @@ onReady(function () {
         }).length;
       }
 
+      /* ---------- queue records (server rows, or the browser demo dataset) ---------- */
+      function shortTime(iso) {
+        return new Date(iso).toLocaleString('id-ID', {
+          day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+      }
+
+      function serverRecords() {
+        return ((SERVER && SERVER.records) || []).map(function (r) {
+          return {
+            key: 'rpt-' + r.reportId,
+            id: 'LAP-' + r.reportId,
+            reportId: r.reportId,
+            targetType: r.targetType,
+            targetId: r.targetId,
+            communityName: r.communityName || 'Komunitas',
+            topicTitle: r.topicTitle || 'Topik tidak ditemukan',
+            excerpt: r.excerpt || '',
+            author: r.author || '-',
+            category: r.category || 'Lainnya',
+            reporters: typeof r.reporters === 'number' ? r.reporters : 1,
+            reportedAt: r.reportedAt,
+            timeText: r.timeText || shortTime(r.reportedAt),
+            status: (r.decision === 'kept' || r.decision === 'removed') ? r.decision : 'pending',
+            details: r.note || '',
+            contentRemoved: r.decision === 'removed',
+            topicBodyText: '',
+            parentAuthor: null,
+            parentBody: '',
+            siblingsText: '',
+            demo: false
+          };
+        });
+      }
+
+      function demoRecords() {
+        return reports().map(function (r) {
+          var target = targetOf(r);
+          var topic = r.targetType === 'topic' ? target : parentTopicOf(target);
+          var parent = (r.targetType === 'reply' && target && target.parentReplyId)
+            ? replies().filter(function (x) { return x.id === target.parentReplyId; })[0] || null
+            : null;
+          var siblings = (r.targetType === 'reply' && topic)
+            ? replies().filter(function (x) { return x.topicId === topic.id && x.id !== r.targetId && !x.removed; }).length
+            : 0;
+
+          return {
+            key: 'demo-' + r.id,
+            id: r.id,
+            reportId: null,
+            targetType: r.targetType,
+            targetId: r.targetId,
+            communityName: communityName(r.communityId),
+            topicTitle: topic ? topic.title : 'Topik tidak ditemukan',
+            excerpt: target ? (target.body || target.title || '') : '',
+            author: target ? (target.authorName || '-') : '-',
+            category: r.reasonLabel || 'Lainnya',
+            reporters: reportCountFor(r.targetType, r.targetId),
+            reportedAt: r.createdAt,
+            timeText: shortTime(r.createdAt),
+            status: r.status,
+            details: r.details || '',
+            contentRemoved: !!(target && target.removed),
+            topicBodyText: topic ? topic.body : '',
+            parentAuthor: parent ? parent.authorName : null,
+            parentBody: parent ? (parent.removed ? 'Komentar telah dihapus' : parent.body) : '',
+            siblingsText: r.targetType === 'reply'
+              ? (siblings ? siblings + ' balasan lain pada topik ini.' : 'Belum ada balasan lain pada topik ini.')
+              : '',
+            demo: true,
+            raw: r
+          };
+        });
+      }
+
+      function deriveCounts(list) {
+        var counts = { pending: 0, kept: 0, removed: 0, all: list.length };
+        list.forEach(function (r) {
+          if (counts[r.status] !== undefined) counts[r.status] += 1;
+        });
+        return counts;
+      }
+
+      function serverCounts() {
+        var source = (SERVER && SERVER.counts) || null;
+        if (!source) return null;
+        return {
+          pending: Number(source.pending) || 0,
+          kept: Number(source.kept) || 0,
+          removed: Number(source.removed) || 0,
+          all: Number(source.all) || 0
+        };
+      }
+
+      var records = serverBacked ? serverRecords() : demoRecords();
+      /* The server counters are database truth (the rows above are capped); a decision keeps them in step. */
+      var counts = (serverBacked ? serverCounts() : null) || deriveCounts(records);
+
+      function byKey(key) { return records.filter(function (r) { return r.key === key; })[0]; }
+
+      function statusLabelOf(record) {
+        return STATUS_LABEL[record.status] || record.statusLabel || record.status;
+      }
+
       function note(text) {
         var el = $('page-note');
         el.textContent = text || '';
@@ -89,35 +201,88 @@ onReady(function () {
         toast.timer = window.setTimeout(function () { $('toast').classList.add('hidden'); }, 2600);
       }
 
+      /* ---------- server helpers ---------- */
+      function endpointFor(template, id) {
+        return String(template || '').replace('__ID__', id);
+      }
+
+      function serverMessage(payload, fallback) {
+        return (payload && typeof payload.message === 'string' && payload.message !== '') ? payload.message : fallback;
+      }
+
+      function errorText(error) {
+        var message = (error && error.message) ? error.message : 'Permintaan tidak dapat diproses.';
+        var errors = error && error.errors;
+        if (errors && typeof errors === 'object') {
+          var parts = [];
+          Object.keys(errors).forEach(function (key) {
+            [].concat(errors[key] || []).forEach(function (m) { if (m) parts.push(String(m)); });
+          });
+          if (parts.length) message = message + ' ' + parts.join(' ');
+        }
+        return message;
+      }
+
+      /* The decision is patched from the response body only, never flipped optimistically. */
+      function decisionFrom(payload, fallback) {
+        var status = (payload && payload.data && payload.data.report) ? payload.data.report.status : null;
+        if (status === 'dismissed') return 'kept';
+        if (status === 'actioned') return 'removed';
+        return STATUS_LABEL[status] ? status : fallback;
+      }
+
+      function applyDecision(record, next) {
+        if (record.status === next) return;
+        if (counts[record.status] !== undefined) counts[record.status] -= 1;
+        if (counts[next] !== undefined) counts[next] += 1;
+        record.status = next;
+      }
+
+      /* Actioning a report removes the reported content, so every row on that content says so. */
+      function markTargetRemoved(record) {
+        records.forEach(function (x) {
+          if (x.targetType === record.targetType && x.targetId === record.targetId) x.contentRemoved = true;
+        });
+      }
+
+      function paintFailure(error) {
+        var message = errorText(error);
+        var decision = $('detail-decision');
+        decision.textContent = message;
+        decision.style.color = '#B42318';
+        note(message);
+        toast(message);
+      }
+
+      /* ---------- filtering ---------- */
+      function inTab(record) { return ui.tab === 'pending' ? record.status === 'pending' : true; }
+
       function filtered() {
-        var list = reports();
-        if (ui.tab === 'pending') list = list.filter(function (r) { return r.status === 'pending'; });
-        if (ui.type !== 'all') list = list.filter(function (r) { return r.targetType === ui.type; });
+        var list = records.filter(inTab);
+
+        if (ui.type !== 'all') {
+          list = list.filter(function (r) { return r.targetType === ui.type; });
+        }
 
         var q = ui.query.trim().toLowerCase();
         if (q) {
           list = list.filter(function (r) {
-            var target = targetOf(r);
             var haystack = [
-              r.id, r.reasonLabel, r.details,
-              target ? (target.title || target.body || '') : '',
-              target ? (target.authorName || '') : '',
-              communityName(r.communityId)
+              r.id, r.category, r.details, r.topicTitle, r.excerpt, r.author, r.communityName
             ].join(' ').toLowerCase();
             return haystack.indexOf(q) !== -1;
           });
         }
 
         return list.sort(function (a, b) {
-          return new Date(b.createdAt) - new Date(a.createdAt);
+          return new Date(b.reportedAt) - new Date(a.reportedAt);
         });
       }
 
+      /* ---------- table ---------- */
       function render() {
-        var all = reports();
-        var pending = all.filter(function (r) { return r.status === 'pending'; }).length;
-        $('count-pending').textContent = '(' + pending + ')';
-        $('count-all').textContent = '(' + all.length + ')';
+        $('count-pending').textContent = '(' + counts.pending + ')';
+        $('count-all').textContent = '(' + counts.all + ')';
 
         var pendingTab = ui.tab === 'pending';
         $('tab-pending').setAttribute('aria-selected', pendingTab ? 'true' : 'false');
@@ -133,8 +298,7 @@ onReady(function () {
         $('table-summary').textContent = list.length + ' laporan ditampilkan';
         $('state-empty').classList.toggle('hidden', list.length > 0);
 
-        list.forEach(function (report) {
-          var target = targetOf(report);
+        list.forEach(function (record) {
           var tr = document.createElement('tr');
           tr.className = 'border-b border-divider transition-colors hover:bg-soft';
 
@@ -142,34 +306,34 @@ onReady(function () {
           contentCell.className = 'px-4 py-3';
           var type = document.createElement('span');
           type.className = 'block text-[11px] font-bold uppercase tracking-[0.06em] text-primary';
-          type.textContent = report.targetType === 'topic' ? 'Topik' : 'Balasan';
+          type.textContent = record.targetType === 'topic' ? 'Topik' : 'Balasan';
           var preview = document.createElement('p');
           preview.className = 'mt-0.5 line-clamp-2 max-w-[320px] text-[13px] font-medium leading-snug text-ink';
-          preview.textContent = target ? (target.title || target.body) : 'Konten tidak ditemukan';
+          preview.textContent = record.excerpt || 'Konten tidak ditemukan';
           contentCell.appendChild(type);
           contentCell.appendChild(preview);
 
           var communityCell = document.createElement('td');
           communityCell.className = 'px-4 py-3 text-[12.5px] text-muted';
-          communityCell.textContent = communityName(report.communityId);
+          communityCell.textContent = record.communityName;
 
           var reasonCell = document.createElement('td');
           reasonCell.className = 'px-4 py-3 text-[12.5px] text-ink';
-          reasonCell.textContent = report.reasonLabel;
+          reasonCell.textContent = record.category;
 
           var reporterCell = document.createElement('td');
           reporterCell.className = 'num px-4 py-3 text-[12px] text-muted';
-          reporterCell.textContent = report.reporterUserId;
+          reporterCell.textContent = record.reporters + ' laporan';
 
           var statusCell = document.createElement('td');
           statusCell.className = 'px-4 py-3';
           var status = document.createElement('span');
-          status.className = report.status === 'pending'
+          status.className = record.status === 'pending'
             ? 'text-[12px] font-semibold text-muted'
-            : report.status === 'removed'
+            : record.status === 'removed'
               ? 'text-[12px] font-semibold text-[#B42318]'
               : 'text-[12px] font-semibold text-[#0F7B4F]';
-          status.textContent = STATUS_LABEL[report.status] || report.status;
+          status.textContent = statusLabelOf(record);
           statusCell.appendChild(status);
 
           var actionCell = document.createElement('td');
@@ -178,7 +342,7 @@ onReady(function () {
           button.type = 'button';
           button.className = 'focus-ring inline-flex h-8 items-center rounded-lg border border-border px-3 text-[12.5px] font-semibold text-ink hover:bg-neutral';
           button.textContent = 'Tinjau';
-          button.addEventListener('click', function () { openDrawer(report.id, button); });
+          button.setAttribute('data-open', record.key);
           actionCell.appendChild(button);
 
           tr.appendChild(contentCell);
@@ -191,40 +355,44 @@ onReady(function () {
         });
       }
 
-      function paintToggleButtons(report) {
-        var decided = report.status !== 'pending';
-        $('btn-keep').disabled = decided;
-        $('btn-remove').disabled = decided;
-        $('btn-keep').textContent = report.status === 'kept' ? 'Sudah Dipertahankan' : 'Pertahankan';
-        $('btn-remove').textContent = report.status === 'removed' ? 'Konten Sudah Dihapus' : 'Hapus Konten';
+      function paintToggleButtons(record) {
+        var target = record || byKey(ui.selectedKey);
+        var decided = !target || target.status !== 'pending';
+        $('btn-keep').disabled = decided || deciding;
+        $('btn-remove').disabled = decided || deciding;
+        if (!target) return;
+        $('btn-keep').textContent = target.status === 'kept' ? 'Sudah Dipertahankan' : 'Pertahankan';
+        $('btn-remove').textContent = target.status === 'removed' ? 'Konten Sudah Dihapus' : 'Hapus Konten';
       }
 
-      function openDrawer(reportId, trigger) {
-        var report = reports().filter(function (r) { return r.id === reportId; })[0];
-        if (!report) return;
+      function reopenIfVisible(key) {
+        render();
+        var stillListed = filtered().some(function (r) { return r.key === key; });
+        if (stillListed) openDrawer(key, ui.lastTrigger); else closeDrawer();
+      }
 
-        ui.selectedId = report.id;
+      /* ---------- drawer ---------- */
+      function openDrawer(key, trigger) {
+        var record = byKey(key);
+        if (!record) return;
+
+        ui.selectedKey = record.key;
         ui.lastTrigger = trigger || null;
 
-        var target = targetOf(report);
-        var topic = report.targetType === 'topic' ? target : parentTopicOf(target);
-
-        $('drawer-id').textContent = report.id;
-        $('detail-community').textContent = communityName(report.communityId);
-        $('detail-type').textContent = report.targetType === 'topic' ? 'Topik' : 'Balasan';
-        $('detail-topic').textContent = topic ? topic.title : 'Topik tidak ditemukan';
-        $('detail-author').textContent = target ? target.authorName || '-' : '-';
-        $('detail-time').textContent = new Date(report.createdAt).toLocaleString('id-ID', {
-          day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
-        });
-        $('detail-status').textContent = STATUS_LABEL[report.status] || report.status;
-        $('detail-report-count').textContent = reportCountFor(report.targetType, report.targetId) + ' laporan';
-        $('detail-content').textContent = target ? (target.body || '') : 'Konten tidak tersedia.';
-        $('detail-reason').textContent = report.reasonLabel;
-        $('detail-details').textContent = report.details ? report.details : 'Tidak ada keterangan tambahan.';
+        $('drawer-id').textContent = record.id;
+        $('detail-community').textContent = record.communityName;
+        $('detail-type').textContent = record.targetType === 'topic' ? 'Topik' : 'Balasan';
+        $('detail-topic').textContent = record.topicTitle;
+        $('detail-author').textContent = record.author;
+        $('detail-time').textContent = record.timeText;
+        $('detail-status').textContent = statusLabelOf(record);
+        $('detail-report-count').textContent = record.reporters + ' laporan';
+        $('detail-content').textContent = record.excerpt || 'Konten tidak tersedia.';
+        $('detail-reason').textContent = record.category;
+        $('detail-details').textContent = record.details ? record.details : 'Tidak ada keterangan tambahan.';
 
         var contentNote = $('detail-content-note');
-        if (target && target.removed) {
+        if (record.contentRemoved) {
           contentNote.textContent = 'Konten ini sudah tidak ditampilkan kepada anggota komunitas.';
           contentNote.classList.remove('hidden');
         } else {
@@ -233,44 +401,38 @@ onReady(function () {
 
         var contextBlock = $('context-block');
         var parentReplyBlock = $('context-parent-reply');
-        if (report.targetType === 'reply' && topic) {
-          contextBlock.classList.remove('hidden');
-          $('context-topic-title').textContent = 'Topik: ' + topic.title;
-          $('context-topic-body').textContent = topic.body;
 
-          if (target && target.parentReplyId) {
-            var parentReply = replies().filter(function (r) { return r.id === target.parentReplyId; })[0];
-            if (parentReply) {
-              parentReplyBlock.classList.remove('hidden');
-              $('context-parent-author').textContent = 'Membalas ' + parentReply.authorName + ':';
-              $('context-parent-body').textContent = parentReply.removed ? 'Komentar telah dihapus' : parentReply.body;
-            } else {
-              parentReplyBlock.classList.add('hidden');
-            }
-          } else {
-            parentReplyBlock.classList.add('hidden');
+        if (record.targetType === 'reply') {
+          contextBlock.classList.remove('hidden');
+          $('context-topic-title').textContent = 'Topik: ' + record.topicTitle;
+
+          var topicBody = $('context-topic-body');
+          topicBody.textContent = record.topicBodyText || '';
+          topicBody.classList.toggle('hidden', !record.topicBodyText);
+
+          parentReplyBlock.classList.toggle('hidden', !record.parentAuthor);
+          if (record.parentAuthor) {
+            $('context-parent-author').textContent = 'Membalas ' + record.parentAuthor + ':';
+            $('context-parent-body').textContent = record.parentBody;
           }
 
-          var siblings = replies().filter(function (r) {
-            return r.topicId === topic.id && r.id !== report.targetId && !r.removed;
-          });
-          $('context-other-replies').textContent = siblings.length
-            ? siblings.length + ' balasan lain pada topik ini.'
-            : 'Belum ada balasan lain pada topik ini.';
+          $('context-other-replies').textContent = record.siblingsText || '';
         } else {
           contextBlock.classList.add('hidden');
-          if (parentReplyBlock) parentReplyBlock.classList.add('hidden');
+          parentReplyBlock.classList.add('hidden');
         }
 
-        if (report.status === 'kept') {
-          $('detail-decision').textContent = 'Laporan ditutup. Konten tetap ditampilkan.';
-        } else if (report.status === 'removed') {
-          $('detail-decision').textContent = 'Konten dihapus dari tampilan publik dan laporan ditutup.';
+        var decision = $('detail-decision');
+        decision.style.color = '';
+        if (record.status === 'kept') {
+          decision.textContent = 'Laporan ditutup. Konten tetap ditampilkan.';
+        } else if (record.status === 'removed') {
+          decision.textContent = 'Konten dihapus dari tampilan publik dan laporan ditutup.';
         } else {
-          $('detail-decision').textContent = 'Belum ada keputusan. Laporan tidak otomatis menghapus konten.';
+          decision.textContent = 'Belum ada keputusan. Laporan tidak otomatis menghapus konten.';
         }
 
-        paintToggleButtons(report);
+        paintToggleButtons(record);
 
         $('review-drawer').classList.add('is-open');
         $('review-drawer').setAttribute('aria-hidden', 'false');
@@ -283,12 +445,19 @@ onReady(function () {
         drawer.classList.remove('is-open');
         drawer.setAttribute('aria-hidden', 'true');
         $('drawer-scrim').classList.add('hidden');
-        if (ui.lastTrigger) ui.lastTrigger.focus();
+        if (ui.lastTrigger && document.contains(ui.lastTrigger)) ui.lastTrigger.focus();
+        ui.lastTrigger = null;
       }
 
-      function keepReport() {
+      /* ---------- demo decisions (fallback dataset only) ---------- */
+      function reloadDemo() {
+        records = demoRecords();
+        counts = deriveCounts(records);
+      }
+
+      function demoKeep(record) {
         var list = reports();
-        var report = list.filter(function (r) { return r.id === ui.selectedId; })[0];
+        var report = list.filter(function (r) { return r.id === record.raw.id; })[0];
         if (!report || report.status !== 'pending') return;
 
         report.status = 'kept';
@@ -298,13 +467,13 @@ onReady(function () {
 
         note('Laporan ' + report.id + ' ditutup. Konten tetap ditampilkan.');
         toast('Laporan dipertahankan.');
-        render();
-        openDrawer(report.id, ui.lastTrigger);
+        reloadDemo();
+        reopenIfVisible(record.key);
       }
 
-      function removeReport() {
+      function demoRemove(record) {
         var list = reports();
-        var report = list.filter(function (r) { return r.id === ui.selectedId; })[0];
+        var report = list.filter(function (r) { return r.id === record.raw.id; })[0];
         if (!report || report.status !== 'pending') return;
 
         var target = targetOf(report);
@@ -320,7 +489,7 @@ onReady(function () {
           if (!saveTopics(topicList)) { toast('Keputusan belum tersimpan. Coba lagi.'); return; }
         } else {
           var replyList = replies();
-          var reply = replyList.filter(function (r) { return r.id === report.targetId; })[0];
+          var reply = replyList.filter(function (x) { return x.id === report.targetId; })[0];
           if (!reply) { toast('Balasan tidak ditemukan.'); return; }
           reply.removed = true;
           reply.removedAt = new Date().toISOString();
@@ -340,8 +509,64 @@ onReady(function () {
 
         note('Konten ' + (report.targetType === 'topic' ? 'topik' : 'balasan') + ' ' + report.targetId + ' dihapus dari tampilan publik.');
         toast('Konten dihapus dan laporan ditutup.');
-        render();
-        openDrawer(report.id, ui.lastTrigger);
+        reloadDemo();
+        reopenIfVisible(record.key);
+      }
+
+      /* ---------- decisions ---------- */
+      function keepReport() {
+        if (deciding) return;
+        var record = byKey(ui.selectedKey);
+        if (!record || record.status !== 'pending') return;
+
+        if (!serverBacked) { demoKeep(record); return; }
+
+        deciding = true;
+        note('');
+        paintToggleButtons(record);
+
+        requestJson(endpointFor(endpoints.dismiss, record.reportId), { method: 'POST' })
+          .then(function (payload) {
+            applyDecision(record, decisionFrom(payload, 'kept'));
+            note('Laporan ' + record.id + ' ditutup. Konten tetap ditampilkan.');
+            reopenIfVisible(record.key);
+            toast(serverMessage(payload, 'Laporan dipertahankan.'));
+          })
+          .catch(paintFailure)
+          .finally(function () {
+            deciding = false;
+            paintToggleButtons(byKey(ui.selectedKey) || record);
+          });
+      }
+
+      function removeReport() {
+        if (deciding) return;
+        var record = byKey(ui.selectedKey);
+        if (!record || record.status !== 'pending') return;
+
+        if (!serverBacked) { demoRemove(record); return; }
+
+        deciding = true;
+        note('');
+        paintToggleButtons(record);
+
+        /* The drawer's note is the reporter's keterangan: it is what the endpoint records. */
+        var details = String(record.details || '').trim();
+        var body = details === '' ? {} : { note: details };
+
+        requestJson(endpointFor(endpoints.action, record.reportId), { method: 'POST', body: body })
+          .then(function (payload) {
+            applyDecision(record, decisionFrom(payload, 'removed'));
+            markTargetRemoved(record);
+            note('Konten ' + (record.targetType === 'topic' ? 'topik' : 'balasan') + ' ' + record.targetId + ' dihapus dari tampilan publik.');
+            reopenIfVisible(record.key);
+            toast(serverMessage(payload, 'Konten dihapus dan laporan ditutup.'));
+          })
+          .catch(paintFailure)
+          .finally(function () {
+            deciding = false;
+            paintToggleButtons(byKey(ui.selectedKey) || record);
+          });
       }
 
       /* ---------- demo data ---------- */
@@ -403,6 +628,7 @@ onReady(function () {
         if (!saveReports(list)) { toast('Contoh laporan tidak dapat dimuat.'); return; }
         note('Contoh laporan demo dimuat. Data ini hanya tersimpan di browser ini.');
         toast('Contoh laporan dimuat.');
+        reloadDemo();
         render();
       }
 
@@ -410,27 +636,39 @@ onReady(function () {
         if (!saveReports([])) { toast('Laporan demo tidak dapat dikosongkan.'); return; }
         note('Semua laporan demo dikosongkan.');
         toast('Laporan demo dikosongkan.');
+        reloadDemo();
         render();
       }
 
+      /* ---------- demo menu (hidden once the page is server-backed) ---------- */
       var demoToggle = $('demo-toggle'), demoMenu = $('demo-menu');
+
       function closeDemo() {
+        if (!demoMenu || !demoToggle) return;
         demoMenu.classList.add('hidden');
         demoToggle.setAttribute('aria-expanded', 'false');
       }
-      demoToggle.addEventListener('click', function () {
-        var open = demoMenu.classList.contains('hidden');
-        demoMenu.classList.toggle('hidden', !open);
-        demoToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      });
-      demoMenu.addEventListener('click', function (e) {
-        var item = e.target.closest('[data-demo]');
-        if (!item) return;
-        closeDemo();
-        if (item.getAttribute('data-demo') === 'seed') seedDemoReports();
-        else clearDemoReports();
-      });
 
+      if (serverBacked) {
+        /* Real rows are authoritative: the demo scenarios are never offered next to them. */
+        if (demoToggle) demoToggle.classList.add('hidden');
+        if (demoMenu) demoMenu.classList.add('hidden');
+      } else if (demoToggle && demoMenu) {
+        demoToggle.addEventListener('click', function () {
+          var open = demoMenu.classList.contains('hidden');
+          demoMenu.classList.toggle('hidden', !open);
+          demoToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        demoMenu.addEventListener('click', function (e) {
+          var item = e.target.closest('[data-demo]');
+          if (!item) return;
+          closeDemo();
+          if (item.getAttribute('data-demo') === 'seed') seedDemoReports();
+          else clearDemoReports();
+        });
+      }
+
+      /* ---------- toolbar / drawer wiring ---------- */
       $('tab-pending').addEventListener('click', function () { ui.tab = 'pending'; render(); });
       $('tab-all').addEventListener('click', function () { ui.tab = 'all'; render(); });
       $('report-search').addEventListener('input', function (e) { ui.query = e.target.value; render(); });
@@ -440,13 +678,20 @@ onReady(function () {
       $('drawer-close').addEventListener('click', closeDrawer);
       $('drawer-scrim').addEventListener('click', closeDrawer);
 
+      document.addEventListener('click', function (e) {
+        var open = e.target.closest('[data-open]');
+        if (open) {
+          var record = byKey(open.getAttribute('data-open'));
+          if (record) openDrawer(record.key, open);
+          return;
+        }
+        if (demoMenu && demoToggle && !demoMenu.contains(e.target) && !demoToggle.contains(e.target)) closeDemo();
+      });
+
       document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
-        if (!$('demo-menu').classList.contains('hidden')) { closeDemo(); return; }
+        if (demoMenu && !demoMenu.classList.contains('hidden')) { closeDemo(); return; }
         closeDrawer();
-      });
-      document.addEventListener('click', function (e) {
-        if (!demoMenu.contains(e.target) && !demoToggle.contains(e.target)) closeDemo();
       });
 
       render();
