@@ -6,7 +6,6 @@
   Header/footer come from layouts.public (P04); sections live in partials/buyer/*.
 --}}
 @section('title', 'IKAPI Store Jawa Barat — Toko E-Book Resmi Penerbit Daerah')
-@section('cart_count', '2')
 
 @section('content')
   @include('partials.buyer.hero', ['slides' => $home['slides']])

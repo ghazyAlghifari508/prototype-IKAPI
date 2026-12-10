@@ -219,7 +219,7 @@
           <p class="num text-[12.5px] text-muted" id="confirm-new-account">-</p>
         </div>
       </div>
-      <p class="mt-3 text-[12px] leading-relaxed text-muted">Perubahan disimpan pada prototype ini dan tidak mengubah data rekening sungguhan.</p>
+      <p class="mt-3 text-[12px] leading-relaxed text-muted">Rekening pencairan penerbit akan diperbarui setelah konfirmasi ini.</p>
       <div class="mt-5 flex items-center justify-end gap-2 border-t border-divider pt-4">
         <button type="button" data-close-bank-confirm="" class="focus-ring inline-flex h-10 items-center rounded-xl border border-border px-4 text-[14px] font-semibold text-ink hover:bg-neutral">Kembali</button>
         <button type="button" id="btn-bank-confirm" class="focus-ring inline-flex h-10 items-center rounded-xl bg-primary px-4 text-[14px] font-semibold text-white hover:bg-primary-hover">Konfirmasi Perubahan</button>
@@ -247,5 +247,6 @@
 @push('head')
 <script>
   window.IKAPI_P8 = { page: 'settings' };
+  window.IKAPI_P8_DATA = @json($portal);
 </script>
 @endpush

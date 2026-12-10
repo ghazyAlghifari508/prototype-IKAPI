@@ -121,5 +121,6 @@
 @push('head')
 <script>
   window.IKAPI_P8 = { page: 'reviews' };
+  window.IKAPI_P8_DATA = @json($portal);
 </script>
 @endpush

@@ -6,7 +6,7 @@
 | Differences kept deliberate: paragraph text is escaped (the prototype injects it raw) and the button label is
 | rebuilt from the fixture price instead of a hardcoded string.
 */
-import { onReady, showToast } from './shared.js';
+import { onReady, showToast, addToCart, setCartBadge } from './shared.js';
 
 onReady(function () {
     var dataEl = document.getElementById('preview-data');
@@ -83,17 +83,39 @@ onReady(function () {
     var addBtn = document.getElementById('btnAddToCart');
     var addLabel = document.getElementById('btnAddToCartText');
     if (addBtn) {
-        addBtn.addEventListener('click', function (event) {
+        addBtn.addEventListener('click', async function (event) {
             event.preventDefault();
-            if (addLabel) {
-                addLabel.textContent = 'Ditambahkan ke Keranjang';
-                addBtn.classList.add('bg-primary-hover');
-                window.setTimeout(function () {
-                    addLabel.textContent = 'Beli Buku Penuh (Rp ' + Number(data.price).toLocaleString('id-ID') + ')';
-                    addBtn.classList.remove('bg-primary-hover');
-                }, 1800);
+
+            var bookId = addBtn.getAttribute('data-book-id') || data.bookId;
+            if (!bookId) return;
+
+            addBtn.disabled = true;
+            addBtn.classList.add('opacity-60', 'cursor-not-allowed');
+
+            try {
+                var payload = await addToCart(bookId);
+                if (!payload) return;
+
+                setCartBadge(payload.data.count);
+
+                if (addLabel) {
+                    addLabel.textContent = payload.created ? 'Ditambahkan ke Keranjang' : 'Sudah di Keranjang';
+                    addBtn.classList.add('bg-primary-hover');
+                    window.setTimeout(function () {
+                        addLabel.textContent = 'Beli Buku Penuh (Rp ' + Number(data.price).toLocaleString('id-ID') + ')';
+                        addBtn.classList.remove('bg-primary-hover');
+                    }, 1800);
+                }
+
+                showToast(payload.created
+                    ? data.title + ' ditambahkan ke keranjang'
+                    : data.title + ' sudah ada di keranjang');
+            } catch (error) {
+                showToast((error && error.message) || 'Buku belum dapat ditambahkan ke keranjang');
+            } finally {
+                addBtn.disabled = false;
+                addBtn.classList.remove('opacity-60', 'cursor-not-allowed');
             }
-            showToast(data.title + ' ditambahkan ke keranjang');
         });
     }
 

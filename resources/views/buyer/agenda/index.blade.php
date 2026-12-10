@@ -60,7 +60,6 @@
 
 @section('current_route', 'agenda')
 
-@section('cart_count', '2')
 
 @section('search_placeholder', 'Cari judul buku, lokakarya, atau artikel...')
 

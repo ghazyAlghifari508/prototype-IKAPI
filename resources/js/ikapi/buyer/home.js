@@ -6,7 +6,7 @@
 |   - add to cart (shelf + agenda cards): bump the header badge, toast like the prototype
 | Hooks: the carousel keeps the prototype ids; cart buttons keep .btn-add-to-cart / data-book-* attributes.
 */
-import { onReady, showToast, bumpCartBadge } from './shared.js';
+import { onReady, showToast, addToCart, setCartBadge } from './shared.js';
 
 onReady(function () {
     /* ---------------- Hero carousel ---------------- */
@@ -97,11 +97,31 @@ onReady(function () {
 
     /* ---------------- Add to cart (shelf cards) ---------------- */
     document.querySelectorAll('.btn-add-to-cart').forEach(function (btn) {
-        btn.addEventListener('click', function (event) {
+        btn.addEventListener('click', async function (event) {
             event.preventDefault();
+
+            var bookId = btn.getAttribute('data-book-id');
             var title = btn.getAttribute('data-book-title') || 'Buku';
-            bumpCartBadge();
-            showToast('"' + title + '" berhasil ditambahkan ke keranjang');
+
+            if (!bookId) return;
+
+            btn.disabled = true;
+            btn.classList.add('opacity-60', 'cursor-not-allowed');
+
+            try {
+                var payload = await addToCart(bookId);
+                if (!payload) return;
+
+                setCartBadge(payload.data.count);
+                showToast(payload.created
+                    ? '"' + title + '" berhasil ditambahkan ke keranjang'
+                    : '"' + title + '" sudah ada di keranjang');
+            } catch (error) {
+                showToast((error && error.message) || 'Buku belum dapat ditambahkan ke keranjang');
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-60', 'cursor-not-allowed');
+            }
         });
     });
 });

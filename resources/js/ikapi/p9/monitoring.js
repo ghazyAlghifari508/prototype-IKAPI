@@ -1,7 +1,9 @@
 // monitoring - Portal Administrator
-// Ported verbatim from docs/design/prototype-copy/admin/monitoring_global_desktop.html (inline <script>, 443 lines).
-// Only this wrapper is new: module scope and the app route names.
+// Ported from docs/design/prototype-copy/admin/monitoring_global_desktop.html (inline <script>, 443 lines).
+// Server-backed through window.IKAPI_P9_DATA: every supported period (totals, daily, transactions)
+// ships in one payload, so the preset buttons switch without another request.
 import { onReady } from '../shared.js';
+import { requestJson } from '../shared/http.js';
 
 onReady(function () {
     if (!document.querySelector('#revenue-chart')) return;
@@ -12,8 +14,14 @@ onReady(function () {
       var $ = function (id) { return document.getElementById(id); };
       var rupiah = function (n) { return 'Rp ' + Number(n).toLocaleString('id-ID'); };
 
-      /* Demo dataset: the six transactions available in the existing page.
-         Snapshot figures (books, publishers) are marked as snapshot in the UI. */
+      var SERVER = window.IKAPI_P9_DATA || null;
+      var serverBacked = !!(SERVER && SERVER.serverBacked === true);
+      var endpoints = (SERVER && SERVER.endpoints) || {};
+
+      var PERIOD_KEYS = ['14', '30', '90', 'semua'];
+      var PAGE_SIZE = 5;
+
+      /* Demo dataset: fallback only when the server payload is absent. */
       var BASE_TX = [
         { id: 'ORD-2026-0891', at: '2026-11-14T14:22:00+07:00', date: '2026-11-14', dateText: '14 Nov 2026, 14:22 WIB', book: 'Sang Pemimpi', publisher: 'PT Mizan Pustaka Utama', method: 'QRIS Gopay', amount: 145000, status: 'Berhasil' },
         { id: 'ORD-2026-0890', at: '2026-11-14T13:40:00+07:00', date: '2026-11-14', dateText: '14 Nov 2026, 13:40 WIB', book: 'Laskar Pelangi', publisher: 'PT Bentang Pustaka', method: 'BCA Virtual Account', amount: 85000, status: 'Berhasil' },
@@ -30,47 +38,154 @@ onReady(function () {
       var SNAPSHOT_END = '2026-11-14';   /* last date covered by the demo dataset */
       var SNAPSHOT_BOOKS = 56;
       var SNAPSHOT_PUBLISHERS = 12;
-      var PAGE_SIZE = 5;
 
-      var tx = BASE_TX.slice();
+      var periods = serverBacked ? normalizePeriods(SERVER.periods) : demoPeriods();
+      var publishers = serverBacked ? (SERVER.publishers || []) : demoPublishers();
+
       var ui = { preset: '14', publisher: 'all', page: 1, demo: 'A' };
       var applied = { preset: '14', publisher: 'all' };
 
       function note(t) { var el = $('page-note'); el.textContent = t || ''; el.classList.toggle('hidden', !t); }
 
-      function presetRange(preset) {
-        var end = new Date(SNAPSHOT_END + 'T00:00:00+07:00');
-        var start = new Date(end.getTime());
-        if (preset === '7') start.setDate(end.getDate() - 6);
-        else if (preset === '14') start.setDate(end.getDate() - 13);
-        else if (preset === '30') start.setDate(end.getDate() - 29);
-        else start = new Date('2026-11-01T00:00:00+07:00');
-        return { start: start, end: end };
+      function emptyTotals() {
+        return { revenue: 0, orders: 0, users: 0, books: 0, publishers: 0, reports: 0, payouts: 0 };
       }
 
-      function fmtShort(d) {
-        return new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(d);
-      }
-
-      function scopedRows() {
-        if (!tx.length) return [];
-        var r = presetRange(applied.preset);
-        return tx.filter(function (t) {
-          var d = new Date(t.date + 'T00:00:00+07:00');
-          var inRange = d >= r.start && d <= r.end;
-          var inPub = applied.publisher === 'all' || t.publisher === applied.publisher;
-          return inRange && inPub;
-        }).sort(function (a, b) { return new Date(b.at) - new Date(a.at); });
-      }
-
-      function series(rows) {
-        var map = {};
-        rows.forEach(function (t) {
-          if (!map[t.date]) map[t.date] = { date: t.date, revenue: 0, count: 0 };
-          map[t.date].revenue += t.amount;
-          map[t.date].count += 1;
+      function normalizePeriods(raw) {
+        var out = {};
+        PERIOD_KEYS.forEach(function (key) {
+          var entry = (raw && raw[key]) || {};
+          out[key] = {
+            totals: Object.assign(emptyTotals(), entry.totals || {}),
+            daily: Array.isArray(entry.daily) ? entry.daily : [],
+            transactions: Array.isArray(entry.transactions) ? entry.transactions : []
+          };
         });
-        return Object.keys(map).sort().map(function (k) { return map[k]; });
+        return out;
+      }
+
+      function emptyPeriods() {
+        var out = {};
+        PERIOD_KEYS.forEach(function (key) {
+          out[key] = { totals: emptyTotals(), daily: [], transactions: [] };
+        });
+        return out;
+      }
+
+      function periodEntry() {
+        return periods[applied.preset] || { totals: emptyTotals(), daily: [], transactions: [] };
+      }
+
+      function publisherLabel(value) {
+        var hit = publishers.filter(function (p) { return String(p.id) === String(value); })[0];
+        return hit ? hit.name : String(value);
+      }
+
+      /* ---------- demo fallback (only when SERVER is null) ---------- */
+      function shiftDay(dayKey, delta) {
+        var d = new Date(dayKey + 'T12:00:00Z');
+        d.setUTCDate(d.getUTCDate() + delta);
+        return d.toISOString().slice(0, 10);
+      }
+
+      function shortDay(dayKey) {
+        return new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' })
+          .format(new Date(dayKey + 'T00:00:00+07:00'));
+      }
+
+      function demoRange(key) {
+        if (key === 'semua') {
+          var dates = BASE_TX.map(function (t) { return t.date; }).sort();
+          return { start: dates[0], end: SNAPSHOT_END };
+        }
+        return { start: shiftDay(SNAPSHOT_END, -((parseInt(key, 10)) - 1)), end: SNAPSHOT_END };
+      }
+
+      function demoPeriods() {
+        var out = {};
+        PERIOD_KEYS.forEach(function (key) {
+          var range = demoRange(key);
+          var rows = BASE_TX
+            .filter(function (t) { return t.date >= range.start && t.date <= range.end; })
+            .map(function (t) {
+              return {
+                reference: t.id, at: t.at, date: t.date, dateText: t.dateText,
+                book: t.book, publisher: t.publisher, publisher_id: t.publisher,
+                method: t.method, amount: t.amount, status: t.status
+              };
+            })
+            .sort(function (a, b) { return new Date(b.at) - new Date(a.at); });
+
+          var daily = [];
+          var cursor = range.start;
+          while (cursor <= range.end) {
+            var revenue = 0, orders = 0;
+            rows.forEach(function (r) {
+              if (r.date === cursor) { revenue += r.amount; orders += 1; }
+            });
+            daily.push({ date: cursor, dateText: shortDay(cursor), revenue: revenue, orders: orders });
+            cursor = shiftDay(cursor, 1);
+          }
+
+          var totals = emptyTotals();
+          totals.revenue = rows.reduce(function (a, r) { return a + r.amount; }, 0);
+          totals.orders = rows.length;
+          totals.books = SNAPSHOT_BOOKS;
+          totals.publishers = SNAPSHOT_PUBLISHERS;
+
+          out[key] = { totals: totals, daily: daily, transactions: rows };
+        });
+        return out;
+      }
+
+      function demoPublishers() {
+        var list = [];
+        BASE_TX.forEach(function (t) { if (list.indexOf(t.publisher) === -1) list.push(t.publisher); });
+        return list.map(function (name) { return { id: name, name: name }; });
+      }
+
+      /* ---------- active slice ---------- */
+      function activeRows() {
+        if (applied.publisher === 'all') {
+          return periodEntry().transactions.slice();
+        }
+        var id = String(applied.publisher);
+        return periodEntry().transactions.filter(function (t) {
+          return String(t.publisher_id) === id;
+        });
+      }
+
+      function activeTotals() {
+        var totals = periodEntry().totals;
+        if (applied.publisher === 'all') return totals;
+
+        var rows = activeRows();
+        return Object.assign({}, totals, {
+          revenue: rows.reduce(function (a, t) { return a + t.amount; }, 0),
+          orders: rows.length
+        });
+      }
+
+      function activePoints(rows) {
+        var daily = periodEntry().daily;
+
+        if (applied.publisher === 'all') return daily.slice();
+
+        var revenue = {}, orders = {};
+        rows.forEach(function (t) {
+          revenue[t.date] = (revenue[t.date] || 0) + t.amount;
+          orders[t.date] = (orders[t.date] || 0) + 1;
+        });
+
+        if (!daily.length) {
+          return Object.keys(revenue).sort().map(function (day) {
+            return { date: day, dateText: shortDay(day), revenue: revenue[day], orders: orders[day] };
+          });
+        }
+
+        return daily.map(function (p) {
+          return { date: p.date, dateText: p.dateText, revenue: revenue[p.date] || 0, orders: orders[p.date] || 0 };
+        });
       }
 
       /* ---------- chart ---------- */
@@ -92,7 +207,7 @@ onReady(function () {
 
         var W = 720, H = 260, padL = 64, padR = 20, padT = 20, padB = 42;
         var maxV = Math.max.apply(null, points.map(function (p) { return p.revenue; }));
-        var top = maxV * 1.15;
+        var top = maxV > 0 ? maxV * 1.15 : 1;
         var innerW = W - padL - padR;
         var innerH = H - padT - padB;
         var stepX = points.length > 1 ? innerW / (points.length - 1) : 0;
@@ -135,7 +250,7 @@ onReady(function () {
           var g = document.createElementNS(NS, 'g');
           g.setAttribute('tabindex', '0');
           g.setAttribute('role', 'button');
-          g.setAttribute('aria-label', fmtShort(new Date(p.date + 'T00:00:00+07:00')) + ', omzet ' + rupiah(p.revenue) + ', ' + p.count + ' transaksi');
+          g.setAttribute('aria-label', shortDay(p.date) + ', omzet ' + rupiah(p.revenue) + ', ' + p.orders + ' transaksi');
           g.setAttribute('data-point', String(i));
           g.style.cursor = 'pointer';
 
@@ -155,14 +270,14 @@ onReady(function () {
 
         /* dynamic peak */
         var peak = points.reduce(function (a, b) { return b.revenue > a.revenue ? b : a; }, points[0]);
-        $('chart-peak').textContent = 'Puncak ' + fmtShort(new Date(peak.date + 'T00:00:00+07:00')) + ', ' + rupiah(peak.revenue);
+        $('chart-peak').textContent = 'Puncak ' + shortDay(peak.date) + ', ' + rupiah(peak.revenue);
       }
 
       function showTip(p, x, y) {
         var tip = $('chart-tooltip');
-        $('tip-date').textContent = fmtShort(new Date(p.date + 'T00:00:00+07:00'));
+        $('tip-date').textContent = shortDay(p.date);
         $('tip-revenue').textContent = rupiah(p.revenue);
-        $('tip-count').textContent = String(p.count);
+        $('tip-count').textContent = String(p.orders);
         tip.classList.remove('hidden');
         var svg = $('revenue-chart');
         var ratio = svg.clientWidth / 720 || 1;
@@ -173,17 +288,17 @@ onReady(function () {
 
       /* ---------- table ---------- */
       function render() {
-        var rows = scopedRows();
-        var points = series(rows);
+        var rows = activeRows();
+        var totals = activeTotals();
+        var points = activePoints(rows);
 
-        var revenue = rows.reduce(function (a, t) { return a + t.amount; }, 0);
-        $('kpi-revenue').textContent = rupiah(revenue);
-        $('kpi-count').textContent = String(rows.length);
+        $('kpi-revenue').textContent = rupiah(totals.revenue);
+        $('kpi-count').textContent = String(totals.orders);
         $('kpi-revenue-sub').textContent = applied.publisher === 'all'
-          ? 'Dari transaksi demo terfilter'
-          : 'Dari transaksi ' + applied.publisher;
-        $('kpi-books').textContent = String(SNAPSHOT_BOOKS);
-        $('kpi-publishers').textContent = String(SNAPSHOT_PUBLISHERS);
+          ? 'Dari transaksi pada periode terpilih'
+          : 'Dari transaksi ' + publisherLabel(applied.publisher);
+        $('kpi-books').textContent = String(totals.books);
+        $('kpi-publishers').textContent = String(totals.publishers);
 
         renderChart(points);
 
@@ -204,7 +319,7 @@ onReady(function () {
 
           var tdId = document.createElement('td');
           tdId.className = 'num whitespace-nowrap px-4 py-3.5 font-semibold text-ink';
-          tdId.textContent = '#' + t.id;
+          tdId.textContent = '#' + t.reference;
 
           var tdBook = document.createElement('td');
           tdBook.className = 'px-4 py-3.5';
@@ -246,14 +361,17 @@ onReady(function () {
 
         $('table-count').textContent = 'Menampilkan ' + visible.length + ' dari ' + rows.length + ' transaksi';
         $('table-sub').textContent = applied.publisher === 'all'
-          ? 'Transaksi demo pada periode terpilih'
-          : 'Transaksi ' + applied.publisher + ' pada periode terpilih';
+          ? 'Transaksi pada periode terpilih'
+          : 'Transaksi ' + publisherLabel(applied.publisher) + ' pada periode terpilih';
         $('page-current').textContent = String(ui.page);
         $('page-prev').disabled = ui.page <= 1;
         $('page-next').disabled = ui.page >= pages;
 
-        var r = presetRange(applied.preset);
-        $('date-range').textContent = fmtShort(r.start) + ' - ' + fmtShort(r.end);
+        var daily = periodEntry().daily;
+        $('date-range').textContent = daily.length
+          ? shortDay(daily[0].date) + ' - ' + shortDay(daily[daily.length - 1].date)
+          : '-';
+
         paintPresets();
         syncDemoMenu();
       }
@@ -271,36 +389,44 @@ onReady(function () {
       document.querySelectorAll('.preset-btn').forEach(function (b) {
         b.addEventListener('click', function () {
           ui.preset = b.getAttribute('data-preset');
-          paintPresets();
+          applied.preset = ui.preset;
+          ui.page = 1;
+          render();
         });
       });
 
       function paintPublishers() {
         var sel = $('publisher-filter');
-        var list = [];
-        tx.forEach(function (t) { if (list.indexOf(t.publisher) === -1) list.push(t.publisher); });
         sel.innerHTML = '';
         var all = document.createElement('option');
         all.value = 'all'; all.textContent = 'Semua Penerbit';
         sel.appendChild(all);
-        list.forEach(function (p) {
+        publishers.forEach(function (p) {
           var o = document.createElement('option');
-          o.value = p; o.textContent = p;
+          o.value = String(p.id); o.textContent = p.name;
           sel.appendChild(o);
         });
-        sel.value = list.indexOf(ui.publisher) !== -1 ? ui.publisher : 'all';
+        var known = publishers.some(function (p) { return String(p.id) === String(ui.publisher); });
+        sel.value = known ? String(ui.publisher) : 'all';
         ui.publisher = sel.value;
+        applied.publisher = sel.value;
       }
 
       $('publisher-filter').addEventListener('change', function (e) {
         ui.publisher = e.target.value;
+        applied.publisher = ui.publisher;
+        ui.page = 1;
+        render();
       });
 
       function doReset() {
         ui.preset = '14'; ui.publisher = 'all';
         applied.preset = '14'; applied.publisher = 'all';
         ui.page = 1;
-        tx = BASE_TX.slice();
+        periods = serverBacked ? normalizePeriods(SERVER.periods) : demoPeriods();
+        $('view-error').classList.add('hidden');
+        $('view-data').classList.remove('hidden');
+        $('retry-note').classList.add('hidden');
         paintPublishers();
         note('');
         render();
@@ -313,27 +439,42 @@ onReady(function () {
 
       /* ---------- CSV export ---------- */
       $('btn-export').addEventListener('click', function () {
-        var rows = scopedRows();
+        var rows = activeRows();
         if (!rows.length) return;
+
+        if (serverBacked && endpoints.export) {
+          var url = endpoints.export
+            .replace('__PERIODE__', encodeURIComponent(applied.preset))
+            .replace('__PUBLISHER__', applied.publisher === 'all' ? '' : encodeURIComponent(applied.publisher));
+          note('Mengunduh CSV transaksi periode terpilih.');
+          window.location.assign(url);
+          return;
+        }
+
         var out = [['Tanggal', 'ID Transaksi', 'Buku', 'Penerbit', 'Metode Bayar', 'Nominal', 'Status']];
-        rows.forEach(function (t) { out.push([t.dateText, t.id, t.book, t.publisher, t.method, t.amount, t.status]); });
+        rows.forEach(function (t) { out.push([t.dateText, t.reference, t.book, t.publisher, t.method, t.amount, t.status]); });
         out.push([]);
         out.push(['Total omzet', '', '', '', '', rows.reduce(function (a, t) { return a + t.amount; }, 0), '']);
         var csv = out.map(function (r) { return r.join(';'); }).join('\r\n');
         var blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
-        var url = URL.createObjectURL(blob);
+        var blobUrl = URL.createObjectURL(blob);
         var a = document.createElement('a');
-        a.href = url;
+        a.href = blobUrl;
         a.download = 'monitoring-transaksi-ikapi.csv';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        URL.revokeObjectURL(blobUrl);
         note('CSV dibuat dari ' + rows.length + ' transaksi yang tampil saat ini.');
       });
 
       /* ---------- demo scenarios ---------- */
       var demoToggle = $('demo-toggle'), demoMenu = $('demo-menu');
+      if (serverBacked) {
+        demoToggle.classList.add('hidden');
+        demoMenu.classList.add('hidden');
+      }
+
       function closeDemo() { demoMenu.classList.add('hidden'); demoToggle.setAttribute('aria-expanded', 'false'); }
       function syncDemoMenu() {
         document.querySelectorAll('.demo-item').forEach(function (b) {
@@ -346,26 +487,27 @@ onReady(function () {
       }
 
       function applyDemo(s) {
+        if (serverBacked) return;
+
         ui.demo = s;
         $('view-error').classList.add('hidden');
         $('view-data').classList.remove('hidden');
         $('retry-note').classList.add('hidden');
         note('');
 
-        tx = BASE_TX.slice();
+        periods = s === 'D' ? emptyPeriods() : demoPeriods();
+        ui.preset = '14';
         ui.publisher = 'all';
         ui.page = 1;
 
-        if (s === 'B') { ui.preset = '7'; }
-        else if (s === 'C') { ui.preset = '14'; ui.publisher = 'PT Mizan Pustaka Utama'; }
-        else if (s === 'D') { tx = []; ui.preset = '14'; }
+        if (s === 'B') { ui.preset = '30'; }
+        else if (s === 'C') { ui.publisher = publishers.length ? String(publishers[0].id) : 'all'; }
         else if (s === 'E') {
           $('view-data').classList.add('hidden');
           $('view-error').classList.remove('hidden');
-        } else { ui.preset = '14'; }
+        }
 
         applied.preset = ui.preset;
-        applied.publisher = ui.publisher;
         paintPublishers();
         render();
       }
@@ -383,6 +525,10 @@ onReady(function () {
       });
 
       $('btn-retry').addEventListener('click', function () {
+        if (serverBacked) {
+          window.location.reload();
+          return;
+        }
         var btn = $('btn-retry');
         btn.disabled = true;
         window.setTimeout(function () {
@@ -396,7 +542,8 @@ onReady(function () {
       });
 
       /* ---------- notifications / sidebar / keyboard ---------- */
-      var notifBtn = $('btn-notif'), notifPanel = $('notif-panel');
+      var notifBtn = $('btn-notif') || document.createElement('button');
+      var notifPanel = $('notif-panel') || document.createElement('div');
       notifBtn.addEventListener('click', function () {
         var open = notifPanel.classList.contains('hidden');
         notifPanel.classList.toggle('hidden', !open);
@@ -419,7 +566,9 @@ onReady(function () {
         closeSidebar();
       });
 
-      var sidebar = $('publisher-sidebar'), scrim = $('sidebar-scrim'), toggle = $('sidebar-toggle');
+      var sidebar = $('publisher-sidebar') || document.createElement('aside');
+      var scrim = $('sidebar-scrim') || document.createElement('div');
+      var toggle = $('sidebar-toggle') || document.createElement('button');
       function openSidebar() {
         sidebar.classList.add('is-open');
         scrim.classList.remove('hidden');

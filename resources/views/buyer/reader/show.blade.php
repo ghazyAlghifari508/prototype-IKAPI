@@ -112,7 +112,7 @@
 </style>
 @endpush
 
-@section('title', 'Laskar Aksara Pasundan — Web Reader IKAPI Store')
+@section('title', $book['title'].' — Web Reader IKAPI Store')
 
 @section('body_class', 'theme-canvas antialiased min-h-screen flex flex-col justify-between transition-colors duration-300')
 
@@ -132,10 +132,10 @@
 
         <!-- Center Title and Author -->
         <div class="flex flex-col items-center justify-center text-center min-w-0 flex-1 truncate px-2">
-          <h1 class="font-bold text-[14px] sm:text-[15px] theme-text truncate max-w-xs md:max-w-md">
-            Laskar Aksara Pasundan
+          <h1 id="reader-book-title" class="font-bold text-[14px] sm:text-[15px] theme-text truncate max-w-xs md:max-w-md">
+            {{ $book['title'] }}
           </h1>
-          <span class="text-[12px] theme-muted truncate">Ayi R. Kurnia • E-Book Berlisensi</span>
+          <span class="text-[12px] theme-muted truncate">{{ $book['author'] }} &bull; E-Book Berlisensi</span>
         </div>
 
         <!-- Controls: TOC, Bookmark, Settings, Fullscreen -->
@@ -171,8 +171,8 @@
 
         <!-- Top Running Header -->
         <div class="flex items-center justify-between border-b theme-border pb-3 mb-8 text-[12.5px] theme-muted font-sans tracking-wide">
-          <span class="truncate">Laskar Aksara Pasundan</span>
-          <span id="running-chapter-label" class="shrink-0 ml-2 font-bold text-primary">Bab 3</span>
+          <span id="running-book-title" class="truncate">{{ $book['title'] }}</span>
+          <span id="running-chapter-label" class="shrink-0 ml-2 font-bold text-primary">TENTANG BUKU</span>
         </div>
 
         <!-- Dynamic Chapter Content Area -->
@@ -182,8 +182,8 @@
 
         <!-- Page Bottom Indicator in Paper -->
         <div class="mt-10 pt-4 border-t theme-border flex items-center justify-between text-[12.5px] theme-muted font-sans">
-          <span id="footer-chapter-name">Bab 3: Hulu Cimanuk</span>
-          <span id="footer-page-number" class="font-mono font-bold theme-text">Hal 41</span>
+          <span id="footer-chapter-name">{{ $book['title'] }}</span>
+          <span id="footer-page-number" class="font-mono font-bold theme-text">Hal {{ $progress['position'] }}</span>
         </div>
 
       </article>
@@ -202,27 +202,35 @@
           <!-- Center Counter Status -->
           <div class="flex items-center gap-2 text-center">
             <span id="page-indicator" class="font-bold text-[13px] sm:text-[14px] theme-text">
-              Halaman 41 dari 44
+              Halaman {{ $progress['position'] }} dari {{ $progress['total_pages'] }}
             </span>
             <span id="progress-percent" class="text-[12px] font-bold text-primary">
-              (16% dari buku)
+              ({{ $progress['progress_percent'] }}% dari buku)
             </span>
           </div>
 
-          <!-- Next Button -->
-          <button id="btn-next-page" type="button" class="inline-flex items-center gap-1 text-[13px] font-bold theme-text hover:text-primary transition-colors py-1.5 px-3 rounded-xl hover:bg-[#0000000d] dark:hover:bg-[#ffffff0d] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer" onclick="changePage(1)">
-            <span class="hidden sm:inline">Berikutnya</span>
-            <span class="material-symbols-outlined text-[18px]">chevron_right</span>
-          </button>
+          <div class="flex items-center gap-1">
+            <!-- Manual progress save -->
+            <button id="btn-save-progress" type="button" class="inline-flex items-center gap-1.5 text-[13px] font-bold text-white bg-primary hover:bg-primary-hover transition-colors py-1.5 px-3 rounded-xl disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer" onclick="saveReadingProgress()">
+              <span id="save-progress-icon" class="material-symbols-outlined text-[17px]">save</span>
+              <span id="save-progress-label">Simpan Progress</span>
+            </button>
+
+            <!-- Next Button -->
+            <button id="btn-next-page" type="button" class="inline-flex items-center gap-1 text-[13px] font-bold theme-text hover:text-primary transition-colors py-1.5 px-3 rounded-xl hover:bg-[#0000000d] dark:hover:bg-[#ffffff0d] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer" onclick="changePage(1)">
+              <span class="hidden sm:inline">Berikutnya</span>
+              <span class="material-symbols-outlined text-[18px]">chevron_right</span>
+            </button>
+          </div>
         </div>
 
         <!-- Scrubbable Progress Bar -->
         <div class="w-full flex items-center gap-2.5 pt-0.5">
-          <span id="progress-min-label" class="text-[11px] font-mono theme-muted">41</span>
+          <span id="progress-min-label" class="text-[11px] font-mono theme-muted">1</span>
           <div class="relative flex-1 h-2 bg-[#0000001a] dark:bg-[#ffffff1a] rounded-full overflow-hidden cursor-pointer" onclick="handleScrub(event)">
-            <div id="progress-bar-fill" class="h-full bg-primary rounded-full transition-all duration-300" style="width: 25%;"></div>
+            <div id="progress-bar-fill" class="h-full bg-primary rounded-full transition-all duration-300" style="width: {{ $progress['progress_percent'] }}%;"></div>
           </div>
-          <span id="progress-max-label" class="text-[11px] font-mono theme-muted">44</span>
+          <span id="progress-max-label" class="text-[11px] font-mono theme-muted">{{ $progress['total_pages'] }}</span>
         </div>
 
       </div>
@@ -362,48 +370,49 @@
       </div>
 
       <div class="flex-1 overflow-y-auto p-4 space-y-2">
-        <button type="button" class="toc-item w-full text-left p-3.5 rounded-2xl bg-surface-soft border border-[#673de633] flex items-center justify-between cursor-pointer" onclick="navigateToChapter(41)">
-          <div>
-            <p class="text-[11px] text-primary font-bold uppercase">Bab 3 (Aktif)</p>
-            <p class="text-[13px] theme-text font-bold leading-tight mt-0.5">Menelusuri Jejak Aksara Kuno di Hulu Cimanuk</p>
-          </div>
-          <span class="text-[12px] font-mono text-primary font-bold">Hal 41</span>
-        </button>
-        <button type="button" class="toc-item w-full text-left p-3.5 rounded-2xl hover:bg-[#0000000d] dark:hover:bg-[#ffffff0d] transition-colors flex items-center justify-between cursor-pointer border border-transparent" onclick="navigateToChapter(43)">
-          <div>
-            <p class="text-[11px] theme-muted font-bold uppercase">Bab 3 — Bagian 2</p>
-            <p class="text-[13px] theme-text font-bold leading-tight mt-0.5">Malam di Pondok Ki Warsa</p>
-          </div>
-          <span class="text-[12px] font-mono theme-muted">Hal 43</span>
-        </button>
+        @php
+            $chapters = [];
+            foreach ($pages as $page) {
+                $key = $page['chapter'];
+                if (! isset($chapters[$key])) {
+                    $chapters[$key] = ['page' => $page['pageNumber'], 'title' => $page['chapterTitle']];
+                }
+            }
+        @endphp
+        @foreach ($chapters as $chapter => $entry)
+          <button type="button" class="toc-item w-full text-left p-3.5 rounded-2xl {{ $loop->first ? 'bg-surface-soft border border-[#673de633]' : 'hover:bg-[#0000000d] dark:hover:bg-[#ffffff0d] border border-transparent' }} flex items-center justify-between cursor-pointer" onclick="navigateToChapter({{ $entry['page'] }})">
+            <div>
+              <p class="text-[11px] {{ $loop->first ? 'text-primary' : 'theme-muted' }} font-bold uppercase">{{ $chapter }}</p>
+              <p class="text-[13px] theme-text font-bold leading-tight mt-0.5">{{ $entry['title'] }}</p>
+            </div>
+            <span class="text-[12px] font-mono {{ $loop->first ? 'text-primary' : 'theme-muted' }} font-bold">Hal {{ $entry['page'] }}</span>
+          </button>
+        @endforeach
       </div>
     </div>
 
-  <div id="modal-unlicensed" role="dialog" aria-modal="true" class="fixed inset-0 bg-[#00000099] backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden font-sans">
-      <div class="w-full max-w-md theme-chrome rounded-3xl shadow-2xl p-6 sm:p-8 text-center space-y-4 border theme-border">
-        <div class="w-14 h-14 mx-auto rounded-full bg-red-50 text-red-600 flex items-center justify-center">
-          <span class="material-symbols-outlined text-[32px]">lock</span>
-        </div>
-        <div class="space-y-1">
-          <h3 class="text-[20px] font-bold theme-text">Buku Tidak Dapat Dibuka</h3>
-          <p class="text-[14px] theme-muted leading-relaxed max-w-xs mx-auto">
-            Akun ini belum memiliki akses untuk membaca buku tersebut.
-          </p>
-        </div>
-        <div class="flex flex-col gap-2.5 pt-2">
-          <a href="{{ $links('books.show', ['book' => 'laskar-aksara-pasundan']) }}" class="w-full py-2.5 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-[14px] transition-colors shadow-xs">
-            Lihat Buku di Katalog
-          </a>
-          <a href="{{ $links('library') }}" class="w-full py-2 px-4 rounded-xl border theme-border theme-text hover:bg-[#0000000d] dark:hover:bg-[#ffffff0d] font-semibold text-[13px] transition-colors">
-            Kembali ke Perpustakaan
-          </a>
-        </div>
-      </div>
-    </div>
 @endpush
+
+@php
+    $readerData = [
+        'bookPagesData' => $pages,
+        'bookmarksData' => $bookmarks,
+        'bookId' => $book['id'],
+        'bookSlug' => $book['slug'],
+        'bookTitle' => $book['title'],
+        'totalPages' => $progress['total_pages'],
+        'initialPosition' => $progress['position'],
+        'progressPercent' => $progress['progress_percent'],
+        'endpoints' => [
+            'progress' => route('reader.progress', ['book' => $book['slug']]),
+            'update' => route('reader.progress.update', ['book' => $book['slug']]),
+            'library' => route('library'),
+        ],
+    ];
+@endphp
 
 @push('head')
 <script>
-window.IKAPI_P6_DATA = @json(['bookPagesData' => $reader['pages'], 'bookmarksData' => $reader['bookmarks']],);
+window.IKAPI_P6_DATA = @json($readerData);
 </script>
 @endpush

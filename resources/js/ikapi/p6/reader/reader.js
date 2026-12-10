@@ -2,23 +2,26 @@
 // Ported verbatim from docs/design/prototype-copy/user/web_reader_desktop.html (inline <script>, 468 lines).
 // Only this wrapper is new: the module runs once the DOM is ready and only on its own page.
 import { onReady } from '../../shared.js';
+import { requestJson } from '../../shared/http.js';
 
 onReady(function () {
     if (!document.querySelector('#book-page')) return;
 
-    // Storage keys
+    // Non-authoritative preferences may stay in localStorage; the reading position may not.
         const SETTINGS_KEY = 'ikapi_reader_settings';
         const BOOKMARKS_KEY = 'ikapi_reader_bookmarks';
-        const POSITION_KEY = 'ikapi_reader_pos_laskar_aksara';
 
-        // Canonical total book pages from Detail Buku: 268 halaman
-        const TOTAL_BOOK_PAGES = 268;
-
-        // Four real prototype pages for Chapter 3
-        const bookPagesData = window.IKAPI_P6_DATA.bookPagesData;;
+        const runtime = window.IKAPI_P6_DATA || {};
+        const bookPagesData = runtime.bookPagesData || [];
+        const progressEndpoints = runtime.endpoints || {};
+        let totalBookPages = Math.max(1, Number(runtime.totalPages) || bookPagesData.length || 1);
 
         // State Variables
-        let currentPageIndex = 0; // index in bookPagesData (0 = page 41)
+        let currentPageIndex = 0;
+        let initialized = false;
+        let saving = false;
+        let pendingPosition = null;
+        let autosaveTimer = null;
         let currentTheme = 'light';
         let currentFontFamily = 'serif';
         let currentFontSize = '18px';
@@ -62,20 +65,17 @@ onReady(function () {
           document.getElementById('footer-chapter-name').textContent = `${data.chapter}: ${data.chapterTitle}`;
           document.getElementById('footer-page-number').textContent = `Hal ${data.pageNumber}`;
 
-          // Calculate progress relative to total book pages (268 pages)
-          const bookPercent = Math.round((data.pageNumber / TOTAL_BOOK_PAGES) * 100);
+          // Progress comes from the backend-provided total pages, never a hardcoded count.
+          const bookPercent = Math.min(100, Math.max(0, Math.round((data.pageNumber / totalBookPages) * 100)));
           const totalInChapter = bookPagesData.length;
-          const curInChapter = currentPageIndex + 1;
 
-          document.getElementById('page-indicator').textContent = `Halaman ${data.pageNumber} (${curInChapter} dari ${totalInChapter} di Bab 3)`;
+          document.getElementById('page-indicator').textContent = `Halaman ${data.pageNumber} dari ${totalBookPages}`;
           document.getElementById('progress-percent').textContent = `(${bookPercent}% dari buku)`;
 
-          // Progress bar within active chapter
-          const chapterPercent = Math.round((curInChapter / totalInChapter) * 100);
-          document.getElementById('progress-bar-fill').style.width = `${chapterPercent}%`;
+          document.getElementById('progress-bar-fill').style.width = `${bookPercent}%`;
 
-          document.getElementById('progress-min-label').textContent = String(bookPagesData[0].pageNumber);
-          document.getElementById('progress-max-label').textContent = String(bookPagesData[totalInChapter - 1].pageNumber);
+          document.getElementById('progress-min-label').textContent = '1';
+          document.getElementById('progress-max-label').textContent = String(totalBookPages);
 
           document.getElementById('bm-current-page').textContent = String(data.pageNumber);
           document.getElementById('bm-current-chapter').textContent = `${data.chapter}: ${data.chapterTitle}`;
@@ -84,12 +84,97 @@ onReady(function () {
           document.getElementById('btn-prev-page').disabled = currentPageIndex === 0;
           document.getElementById('btn-next-page').disabled = currentPageIndex === totalInChapter - 1;
 
-          // Save position to localStorage
-          try {
-            localStorage.setItem(POSITION_KEY, String(currentPageIndex));
-          } catch (e) {}
+          if (initialized) scheduleAutosave();
 
           window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        /* ----------------------------------------------------------------- reading progress */
+        function currentPosition() {
+          const data = bookPagesData[currentPageIndex];
+
+          return data ? Number(data.pageNumber) : 1;
+        }
+
+        function setSaveBusy(busy) {
+          const button = document.getElementById('btn-save-progress');
+          const label = document.getElementById('save-progress-label');
+          const icon = document.getElementById('save-progress-icon');
+
+          if (button) button.disabled = busy;
+          if (label) label.textContent = busy ? 'Menyimpan...' : 'Simpan Progress';
+          if (icon) icon.textContent = busy ? 'progress_activity' : 'save';
+          if (icon) icon.classList.toggle('animate-spin', busy);
+        }
+
+        function applyProgressPayload(data) {
+          if (!data) return;
+
+          totalBookPages = Math.max(1, Number(data.total_pages) || totalBookPages);
+
+          const percent = Math.min(100, Math.max(0, Number(data.progress_percent) || 0));
+          const percentEl = document.getElementById('progress-percent');
+          const fillEl = document.getElementById('progress-bar-fill');
+          const maxEl = document.getElementById('progress-max-label');
+
+          if (percentEl) percentEl.textContent = `(${percent}% dari buku)`;
+          if (fillEl) fillEl.style.width = `${percent}%`;
+          if (maxEl) maxEl.textContent = String(totalBookPages);
+        }
+
+        /**
+         * Saves the latest position. Requests are serialized: while one is in flight, a newer
+         * position is remembered and sent afterwards, so a stale response can never win.
+         */
+        async function persist(position) {
+          if (!progressEndpoints.update) return null;
+
+          if (saving) {
+            pendingPosition = position;
+            return null;
+          }
+
+          saving = true;
+
+          try {
+            return await requestJson(progressEndpoints.update, {
+              method: 'PUT',
+              body: { position: Number(position) },
+            });
+          } finally {
+            saving = false;
+
+            if (pendingPosition !== null) {
+              const next = pendingPosition;
+              pendingPosition = null;
+              void persist(next);
+            }
+          }
+        }
+
+        function scheduleAutosave() {
+          clearTimeout(autosaveTimer);
+          autosaveTimer = setTimeout(() => {
+            void persist(currentPosition()).catch(() => {});
+          }, 1200);
+        }
+
+        /* Explicit save: flush pending position first, then confirm the latest page. */
+        async function saveReadingProgress() {
+          clearTimeout(autosaveTimer);
+          setSaveBusy(true);
+
+          try {
+            const payload = await persist(currentPosition());
+            const data = payload && payload.data;
+
+            if (data) applyProgressPayload(data);
+            showToast('Progress membaca berhasil disimpan.', 'check_circle');
+          } catch (error) {
+            showToast((error && error.message) || 'Progress belum dapat disimpan. Coba lagi.', 'error');
+          } finally {
+            setSaveBusy(false);
+          }
         }
 
         function changePage(delta) {
@@ -212,11 +297,6 @@ onReady(function () {
               if (s.fontFamily) setFontFamily(s.fontFamily);
               if (s.fontSize) setTextSize(s.fontSize);
               if (s.lineHeight) setLineHeight(s.lineHeight);
-            }
-            const savedPos = localStorage.getItem(POSITION_KEY);
-            if (savedPos !== null) {
-              const p = parseInt(savedPos, 10);
-              if (p >= 0 && p < bookPagesData.length) currentPageIndex = p;
             }
           } catch (e) {}
         }
@@ -343,7 +423,6 @@ onReady(function () {
 
           if (e.key === 'Escape') {
             closeAllDrawers();
-            document.getElementById('modal-unlicensed')?.classList.add('hidden');
           } else if (e.key === 'ArrowRight' || e.key === 'PageDown') {
             changePage(1);
           } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
@@ -351,14 +430,45 @@ onReady(function () {
           }
         });
 
+        /* Start at the persisted position; the browser never decides it. */
+        function applyInitialPosition() {
+          const position = Math.max(1, Number(runtime.initialPosition) || 1);
+          const idx = bookPagesData.findIndex(p => p.pageNumber >= position);
+
+          currentPageIndex = idx === -1 ? Math.max(0, bookPagesData.length - 1) : idx;
+        }
+
         // Initializer
         (() => {
           loadSavedSettings();
           loadSavedBookmarks();
+          applyInitialPosition();
           renderCurrentPage();
           renderBookmarksList();
+          initialized = true;
         })();
 
+        /* Flush the latest position before leaving the reader. */
+        const backLink = document.querySelector('a[data-path="reader-library"]');
+        if (backLink) {
+          backLink.addEventListener('click', (event) => {
+            event.preventDefault();
+            const target = backLink.getAttribute('href') || progressEndpoints.library || '/akun/perpustakaan';
+            clearTimeout(autosaveTimer);
+
+            void persist(currentPosition())
+              .catch(() => {})
+              .finally(() => { window.location.href = target; });
+          });
+        }
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'hidden' && initialized) {
+            clearTimeout(autosaveTimer);
+            void persist(currentPosition()).catch(() => {});
+          }
+        });
+
     // Prototype markup calls these from inline handlers; ES modules are scoped, so publish them.
-    Object.assign(window, { addCurrentBookmark, changePage, closeAllDrawers, goToPageNumber, handleScrub, navigateToChapter, openDrawer, removeBookmark, setFontFamily, setLineHeight, setReaderTheme, setTextSize, toggleFullscreen });
+    Object.assign(window, { addCurrentBookmark, changePage, closeAllDrawers, goToPageNumber, handleScrub, navigateToChapter, openDrawer, removeBookmark, saveReadingProgress, setFontFamily, setLineHeight, setReaderTheme, setTextSize, toggleFullscreen });
 });

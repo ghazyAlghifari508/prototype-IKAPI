@@ -2,6 +2,7 @@
 // Ported verbatim from docs/design/prototype-copy/penerbit/ulasan_pembeli_desktop.html (inline <script>, 448 lines).
 // Only this wrapper is new: module scope, the demo fixture injection and the app route names.
 import { onReady } from '../shared.js';
+import { requestJson } from '../shared/http.js';
 
 onReady(function () {
     if (!document.querySelector('#review-list')) return;
@@ -11,8 +12,13 @@ onReady(function () {
 
       var $ = function (id) { return document.getElementById(id); };
 
+      /* Real reviews are rendered from the server payload; the demo fixture is only a fallback. */
+      var SERVER = window.IKAPI_P8_DATA || null;
+      var serverBacked = SERVER !== null;
+      var endpoints = (SERVER && SERVER.endpoints) || {};
+
       /* Review dataset (seeded demo data, e-book relevant). */
-      var BASE_REVIEWS = [
+      var DEMO_REVIEWS = [
         {
           id: 1,
           book: 'Laskar Aksara Pasundan',
@@ -54,6 +60,8 @@ onReady(function () {
           reply: { content: 'Terima kasih banyak atas dukungannya! Suplemen botani pegunungan sedang kami siapkan untuk edisi digital berikutnya.', date: '09 November 2026' }
         }
       ];
+
+      var BASE_REVIEWS = serverBacked ? (SERVER.reviews || []) : DEMO_REVIEWS;
 
       var reviews = BASE_REVIEWS.map(function (r) { return Object.assign({}, r); });
       var ui = { query: '', filter: 'all', demo: 'A' };
@@ -301,6 +309,8 @@ onReady(function () {
         var myRequest = ++requestId;
         render();
 
+        if (serverBacked) { postReply(id, value, myRequest); return; }
+
         window.setTimeout(function () {
           if (myRequest !== requestId) return;   /* demo state changed meanwhile */
           sendingFor = null;
@@ -314,6 +324,50 @@ onReady(function () {
           render();
           showToast('Balasan tersimpan dalam simulasi prototype ini.');
         }, 700);
+      }
+
+      /* Persist the reply for real; the server keeps exactly one reply per review. */
+      function postReply(id, value, myRequest) {
+        var url = String(endpoints.reply || '').replace('__ID__', id);
+
+        requestJson(url, { method: 'POST', body: { body: value } })
+          .then(function (payload) {
+            if (myRequest !== requestId) return;
+            sendingFor = null;
+
+            var data = (payload && payload.data && payload.data.reply) || {};
+            var target = reviews.filter(function (r) { return r.id === id; })[0];
+            if (target) {
+              target.reply = {
+                content: data.content || data.body || value,
+                date: data.date || ''
+              };
+            }
+
+            delete draftReply[id];
+            editorOpenFor = null;
+            render();
+            showToast((payload && payload.message) || 'Balasan tersimpan.');
+          })
+          .catch(function (error) {
+            if (myRequest !== requestId) return;
+            sendingFor = null;
+            editorOpenFor = id;
+            draftReply[id] = value;
+            render();
+
+            var err = document.querySelector('[data-error="' + id + '"]');
+            if (err) {
+              err.textContent = replyErrorMessage(error);
+              err.classList.remove('hidden');
+            }
+          });
+      }
+
+      function replyErrorMessage(error) {
+        var errors = (error && error.errors) || {};
+        var first = errors.body && errors.body[0];
+        return first || (error && error.message) || 'Balasan belum dapat disimpan.';
       }
 
       $('btn-clear-search').addEventListener('click', function () {
@@ -341,7 +395,15 @@ onReady(function () {
 
       /* ---------- demo states A–G ---------- */
       var demoToggle = $('demo-toggle'), demoMenu = $('demo-menu');
-      function closeDemo() { demoMenu.classList.add('hidden'); demoToggle.setAttribute('aria-expanded', 'false'); }
+      if (serverBacked) {
+        /* Real data is authoritative: the demo affordance is not offered. */
+        if (demoToggle) demoToggle.classList.add('hidden');
+        if (demoMenu) demoMenu.classList.add('hidden');
+      }
+      function closeDemo() {
+        if (demoMenu) demoMenu.classList.add('hidden');
+        if (demoToggle) demoToggle.setAttribute('aria-expanded', 'false');
+      }
       function syncDemoMenu() {
         document.querySelectorAll('.demo-item').forEach(function (b) {
           var on = b.getAttribute('data-demo') === ui.demo;
@@ -386,17 +448,21 @@ onReady(function () {
         render();
       }
 
-      demoToggle.addEventListener('click', function () {
-        var open = demoMenu.classList.contains('hidden');
-        demoMenu.classList.toggle('hidden', !open);
-        demoToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      });
-      demoMenu.addEventListener('click', function (e) {
-        var btn = e.target.closest('.demo-item');
-        if (!btn) return;
-        closeDemo();
-        applyDemo(btn.getAttribute('data-demo'));
-      });
+      if (demoToggle) {
+        demoToggle.addEventListener('click', function () {
+          var open = demoMenu.classList.contains('hidden');
+          demoMenu.classList.toggle('hidden', !open);
+          demoToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+      }
+      if (demoMenu) {
+        demoMenu.addEventListener('click', function (e) {
+          var btn = e.target.closest('.demo-item');
+          if (!btn) return;
+          closeDemo();
+          applyDemo(btn.getAttribute('data-demo'));
+        });
+      }
 
       /* ---------- notifications / sidebar / keyboard ---------- */
       var notifBtn = $('btn-notif'), notifPanel = $('notif-panel');

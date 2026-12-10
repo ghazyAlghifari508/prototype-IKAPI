@@ -12,7 +12,7 @@ onReady(function () {
       var $ = function (id) { return document.getElementById(id); };
       var rupiah = function (n) { return 'Rp ' + Number(n).toLocaleString('id-ID'); };
 
-      var BASE = {
+      var DEMO_BASE = {
         kpi: { revenue: 18450000, paid: 142, books: 56, publishers: 12 },
         queue: [
           { category: 'Pendaftaran Penerbit', count: 2, unit: 'menunggu', detail: 'PT Mizan Pustaka Utama, CV Angkasa Bandung', cta: 'Tinjau Akun', href: '/admin/pengguna' },
@@ -27,6 +27,9 @@ onReady(function () {
           { id: 'ORD-2026-0888', buyer: 'Anita Wulandari', qty: 1, amount: 95000, at: '14 Nov 2026, 09:30 WIB' }
         ]
       };
+      var live = window.IKAPI_ADMIN_DATA;
+      var BASE = live && live.kpi ? live : DEMO_BASE;
+      var serverBacked = !!live;
 
       var ui = { demo: 'A' };
       var data = { kpi: BASE.kpi, queue: BASE.queue, activity: BASE.activity };
@@ -176,6 +179,11 @@ onReady(function () {
 
       /* ---------- demo states A–D ---------- */
       var demoToggle = $('demo-toggle'), demoMenu = $('demo-menu');
+
+      if (serverBacked) {
+        demoToggle.classList.add('hidden');
+        demoMenu.classList.add('hidden');
+      }
       function closeDemo() { demoMenu.classList.add('hidden'); demoToggle.setAttribute('aria-expanded', 'false'); }
       function syncDemoMenu() {
         document.querySelectorAll('.demo-item').forEach(function (b) {
@@ -237,12 +245,13 @@ onReady(function () {
           data = { kpi: BASE.kpi, queue: BASE.queue, activity: BASE.activity };
           render();
           syncDemoMenu();
-          note('Data ditampilkan kembali menggunakan data demo prototype.');
+          note(serverBacked ? 'Data terbaru berhasil dimuat kembali.' : 'Data ditampilkan kembali menggunakan data demo prototype.');
         }, 800);
       });
 
       /* ---------- notifications / sidebar / keyboard ---------- */
-      var notifBtn = $('btn-notif'), notifPanel = $('notif-panel');
+      var notifBtn = $('btn-notif') || document.createElement('button');
+      var notifPanel = $('notif-panel') || document.createElement('div');
       notifBtn.addEventListener('click', function () {
         var open = notifPanel.classList.contains('hidden');
         notifPanel.classList.toggle('hidden', !open);
@@ -265,7 +274,9 @@ onReady(function () {
         closeSidebar();
       });
 
-      var sidebar = $('publisher-sidebar'), scrim = $('sidebar-scrim'), toggle = $('sidebar-toggle');
+      var sidebar = $('publisher-sidebar') || document.createElement('aside');
+      var scrim = $('sidebar-scrim') || document.createElement('div');
+      var toggle = $('sidebar-toggle') || document.createElement('button');
       function openSidebar() {
         sidebar.classList.add('is-open');
         scrim.classList.remove('hidden');

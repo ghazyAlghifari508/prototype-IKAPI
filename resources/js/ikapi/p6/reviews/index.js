@@ -12,8 +12,11 @@ onReady(function () {
 
         // Baseline User-Written Reviews (Dedicated to logged-in user)
         const initialUserReviews = window.IKAPI_P6_DATA.initialUserReviews;;
+        // When the server rendered the rows from MySQL, that list is authoritative and the
+        // legacy localStorage draft store must not shadow it.
+        const serverBacked = window.IKAPI_P6_DATA.serverBacked === true;
 
-        let userReviews = loadUserReviews();
+        let userReviews = serverBacked ? (initialUserReviews || []) : loadUserReviews();
         let editingReviewId = null;
         let deletingReviewId = null;
         let editCurrentRating = 5;
@@ -110,10 +113,11 @@ onReady(function () {
 
                   <!-- Actions on top right for desktop -->
                   <div class="flex items-center gap-2 self-end sm:self-auto shrink-0">
-                    <a href="detail_buku_desktop.html" class="h-9 px-3.5 rounded-xl border border-border-subtle bg-white hover:bg-surface-neutral text-ink-body text-[13px] font-semibold flex items-center gap-1 transition-colors">
+                    <a href="${r.url || '#'}" class="h-9 px-3.5 rounded-xl border border-border-subtle bg-white hover:bg-surface-neutral text-ink-body text-[13px] font-semibold flex items-center gap-1 transition-colors">
                       <span>Lihat Buku</span>
                       <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
                     </a>
+                    ${serverBacked ? '' : `
                     <button type="button" class="h-9 px-3 rounded-xl border border-border-subtle bg-white hover:bg-surface-soft hover:text-primary text-ink-body text-[13px] font-semibold flex items-center gap-1 transition-colors cursor-pointer" onclick="openEditModal('${r.id}')">
                       <span class="material-symbols-outlined text-[16px]">edit</span>
                       <span>Edit</span>
@@ -121,7 +125,7 @@ onReady(function () {
                     <button type="button" class="h-9 px-3 rounded-xl border border-border-subtle bg-white hover:bg-red-50 hover:text-red-600 text-ink-muted text-[13px] font-semibold flex items-center gap-1 transition-colors cursor-pointer" onclick="openDeleteModal('${r.id}')">
                       <span class="material-symbols-outlined text-[16px]">delete</span>
                       <span>Hapus</span>
-                    </button>
+                    </button>`}
                   </div>
                 </div>
 

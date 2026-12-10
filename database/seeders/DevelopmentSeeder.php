@@ -92,6 +92,17 @@ class DevelopmentSeeder extends Seeder
                 ],
             );
         }
+
+        // Focused data correction: existing demo books without a readable asset path
+        // inherit a per-book synthetic demo path so the cart/checkout can accept them.
+        // Only the path is filled; status, price and publisher are left untouched.
+        Book::query()
+            ->where('status', BookStatus::Published->value)
+            ->where(static fn ($query) => $query->whereNull('file_path')->orWhere('file_path', ''))
+            ->get()
+            ->each(static function (Book $book): void {
+                $book->forceFill(['file_path' => 'demo/ebooks/'.$book->slug.'.pdf'])->save();
+            });
     }
 
     private function seedAccount(string $email, string $name, UserRole $role): void

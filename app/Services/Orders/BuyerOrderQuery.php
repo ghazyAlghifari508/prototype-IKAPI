@@ -103,6 +103,8 @@ final class BuyerOrderQuery
                         'created_at' => $this->iso($review->created_at),
                     ],
                     'can_review' => $canReviewItem,
+                    'can_read' => in_array((int) $item->book_id, $entitled, true),
+                    'read_url' => $item->book?->slug === null ? null : route('reader', ['book' => $item->book->slug]),
                 ];
             })->all(),
             'review_eligible' => $finalizedPaid,

@@ -76,7 +76,6 @@
 @section('title', 'Rincian Pesanan '.$order['reference'].' — IKAPI Store Jawa Barat')
 @section('header_z', 'z-40')
 @section('account', 'member')
-@section('cart_count', '2')
 @section('search_placeholder', 'Cari judul buku, penulis, atau topik...')
 @section('identity_ids', '1')
 @section('main_pt', 'pt-28')
@@ -146,6 +145,18 @@
                 <span class="text-ink-muted block text-[11px] font-bold uppercase tracking-wider mb-1">Format Pembelian</span>
                 <span class="font-semibold text-ink-body">E-Book Digital (Web Reader)</span>
               </div>
+              @if ($order['status'] === 'awaiting_payment' && $order['payment_expires_at'])
+                <div>
+                  <span class="text-ink-muted block text-[11px] font-bold uppercase tracking-wider mb-1">Batas Pembayaran</span>
+                  <span class="font-semibold text-ink-body">{{ $dateLabel($order['payment_expires_at']) }}</span>
+                </div>
+              @endif
+              @if ($order['paid_at'])
+                <div>
+                  <span class="text-ink-muted block text-[11px] font-bold uppercase tracking-wider mb-1">Waktu Pembayaran</span>
+                  <span class="font-semibold text-ink-body">{{ $dateLabel($order['paid_at']) }}</span>
+                </div>
+              @endif
             </div>
           </div>
 
@@ -168,9 +179,17 @@
                     <span class="text-[12px] text-emerald-700 font-semibold">Diskon {{ $formatRupiah($item['discount_amount']) }}</span>
                   @endif
                 </div>
-                <div class="text-right shrink-0">
-                  <span class="text-[11px] text-ink-muted uppercase tracking-wider block">Subtotal</span>
-                  <span class="text-[15px] font-bold text-ink-body">{{ $formatRupiah($item['subtotal']) }}</span>
+                <div class="text-right shrink-0 flex flex-col items-end gap-2">
+                  <div>
+                    <span class="text-[11px] text-ink-muted uppercase tracking-wider block">Subtotal</span>
+                    <span class="text-[15px] font-bold text-ink-body">{{ $formatRupiah($item['subtotal']) }}</span>
+                  </div>
+                  @if ($order['status'] === 'paid' && $item['can_read'] && $item['read_url'])
+                    <a href="{{ $item['read_url'] }}" class="h-9 px-4 rounded-xl border border-border-subtle bg-white hover:bg-surface-neutral text-ink-body text-[13px] font-semibold flex items-center gap-1.5 transition-colors">
+                      <span class="material-symbols-outlined text-[16px] text-primary">menu_book</span>
+                      <span>Baca E-Book</span>
+                    </a>
+                  @endif
                 </div>
               </div>
             @empty

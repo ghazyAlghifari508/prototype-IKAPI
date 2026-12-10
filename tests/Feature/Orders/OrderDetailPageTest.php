@@ -124,6 +124,8 @@ it('does not show review actions on a non-successful order', function () {
     $this->actingAs($this->buyer)
         ->get(route('orders.show', $order->id))
         ->assertOk()
+        ->assertSee('Batas Pembayaran')
+        ->assertSee('Lanjutkan Pembayaran')
         ->assertDontSee('Ulasan Pembelian')
         ->assertDontSee('Kirim Ulasan');
 });

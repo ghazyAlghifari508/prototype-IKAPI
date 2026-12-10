@@ -231,6 +231,7 @@
     </div>
 
     <footer class="border-t border-divider px-5 py-3">
+      <p id="drawer-error" role="alert" class="mb-2 hidden text-[12px] leading-relaxed text-[#B42318]"></p>
       <div class="flex items-center justify-end gap-2">
         <button type="button" id="btn-reject" class="focus-ring inline-flex h-10 items-center rounded-xl border border-border px-4 text-[13.5px] font-semibold text-ink hover:bg-neutral disabled:cursor-not-allowed disabled:opacity-40">Tolak Pengajuan</button>
         <button type="button" id="btn-finalize" class="focus-ring inline-flex h-10 items-center rounded-xl bg-primary px-4 text-[13.5px] font-semibold text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40">Selesaikan Pencairan</button>
@@ -248,6 +249,10 @@
         <div class="flex justify-between gap-3"><dt class="text-muted">Rekening tujuan</dt><dd class="num text-right text-ink" id="finalize-account">-</dd></div>
       </dl>
       <p class="mt-3 text-[12px] leading-relaxed text-muted">Saya menyatakan transfer telah dilakukan di luar aplikasi dan bukti yang dilampirkan sesuai.</p>
+      <label for="proof-input" class="mt-4 block text-[12.5px] font-semibold text-ink">Bukti Transfer <span class="font-normal text-muted">(opsional)</span></label>
+      <input id="proof-input" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" class="mt-1.5 block w-full cursor-pointer rounded-xl border border-border bg-white px-3 py-2 text-[12.5px] text-ink file:mr-3 file:rounded-lg file:border-0 file:bg-soft file:px-3 file:py-1.5 file:text-[12.5px] file:font-semibold file:text-primary">
+      <p class="mt-1 text-[11.5px] text-muted">Maksimal 5 MB. Format PDF, JPG, atau PNG.</p>
+      <p id="finalize-error" role="alert" class="mt-1 hidden text-[12px] leading-relaxed text-[#B42318]"></p>
       <div class="mt-5 flex items-center justify-end gap-2 border-t border-divider pt-4">
         <button type="button" data-close-finalize="" class="focus-ring inline-flex h-10 items-center rounded-xl border border-border px-4 text-[14px] font-semibold text-ink hover:bg-neutral">Kembali</button>
         <button type="button" id="btn-confirm-finalize" class="focus-ring inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-[14px] font-semibold text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60">
@@ -293,5 +298,6 @@
 @push('head')
 <script>
   window.IKAPI_P9 = { page: 'payouts' };
+  window.IKAPI_P9_DATA = @json($portal);
 </script>
 @endpush

@@ -67,7 +67,7 @@
       </div>
       <!-- Purchase Action Button (Hostinger Primary Solid Purple) -->
       <div class="w-full sm:w-auto">
-        <button id="btnAddToCart" type="button" class="w-full sm:w-auto h-10 px-5 rounded-xl bg-primary hover:bg-primary-hover text-white text-[13px] sm:text-[14px] font-bold flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer active:scale-[0.99]">
+        <button id="btnAddToCart" type="button" data-book-id="{{ $book['id'] }}" class="w-full sm:w-auto h-10 px-5 rounded-xl bg-primary hover:bg-primary-hover text-white text-[13px] sm:text-[14px] font-bold flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer active:scale-[0.99]">
           <span class="material-symbols-outlined text-[18px]">shopping_bag</span>
           <span id="btnAddToCartText">Beli Buku Penuh (Rp {{ number_format((int) $book['price'], 0, ',', '.') }})</span>
         </button>
@@ -76,7 +76,8 @@
   </div>
 
   {{-- Page content for the client-side navigation, from the same fixture the server just rendered. --}}
-  <script type="application/json" id="preview-data">@json(['pages' => $pages, 'title' => $book['title'], 'price' => (int) $book['price']])</script>
+  @php($previewPayload = ['pages' => $pages, 'title' => $book['title'], 'price' => (int) $book['price'], 'bookId' => (int) $book['id']])
+  <script type="application/json" id="preview-data">@json($previewPayload)</script>
 @endsection
 
 @push('overlays')

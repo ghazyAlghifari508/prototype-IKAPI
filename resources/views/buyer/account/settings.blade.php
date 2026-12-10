@@ -67,7 +67,6 @@
 
 @section('account', 'member')
 
-@section('cart_count', '2')
 
 @section('search_placeholder', 'Cari judul buku, penulis, atau topik...')
 

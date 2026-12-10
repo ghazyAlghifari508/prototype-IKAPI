@@ -311,5 +311,6 @@
 @push('head')
 <script>
   window.IKAPI_P8 = { page: 'dashboard' };
+  window.IKAPI_P8_DATA = @json($portal);
 </script>
 @endpush

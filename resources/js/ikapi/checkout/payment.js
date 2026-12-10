@@ -183,6 +183,16 @@ onReady(function () {
         if (label) label.textContent = `Order ID #${reference}`;
 
         setTotals(realOrder.total ?? realOrder.amount);
+
+        const subtotalEl = document.getElementById('order-details-subtotal');
+        if (subtotalEl && realOrder.subtotal !== undefined && realOrder.subtotal !== null) {
+            subtotalEl.textContent = formatRupiah(realOrder.subtotal);
+        }
+
+        const feeEl = document.getElementById('order-details-service-fee');
+        if (feeEl) {
+            feeEl.textContent = Number(realOrder.service_fee || 0) > 0 ? formatRupiah(realOrder.service_fee) : 'Gratis';
+        }
         startCountdown(realOrder.order_payment_expires_at || realOrder.payment_expires_at, realOrder.server_time);
 
         ['status-success-order-id', 'status-pending-order-id', 'status-failed-order-id', 'status-expired-order-id'].forEach((id) => {

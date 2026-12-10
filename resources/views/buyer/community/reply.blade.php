@@ -139,7 +139,6 @@
 @section('title', 'Balas Komentar — IKAPI Store Jawa Barat')
 
 @section('header_z', 'z-40')
-@section('cart_count', '2')
 @section('current_route', 'community')
 @section('search_placeholder', 'Cari judul buku, penulis, atau komunitas...')
 @section('main_pt', 'pt-32')

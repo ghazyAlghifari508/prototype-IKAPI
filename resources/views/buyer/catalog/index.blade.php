@@ -9,7 +9,6 @@
 --}}
 @section('title', 'Katalog Buku Digital — IKAPI Store Jawa Barat')
 @section('main_class', 'min-h-[calc(100vh-16rem)]')
-@section('cart_count', '2')
 
 @section('content')
   <!-- Editorial Header Block -->

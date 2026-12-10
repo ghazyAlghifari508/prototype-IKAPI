@@ -131,11 +131,6 @@
           <a class="hidden h-10 items-center rounded-xl bg-primary px-5 text-[14px] font-semibold text-white shadow-xs transition-colors hover:bg-primary-hover sm:flex" href="{{ \Illuminate\Support\Facades\Route::has('register') ? route('register') : '#' }}">
             <span>Daftar</span>
           </a>
-          @if ($accountPill)
-            <a href="{{ \Illuminate\Support\Facades\Route::has('profile.show') ? route('profile.show') : '#' }}" class="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-white shadow-xs" aria-label="Akun Saya">
-              <span class="material-symbols-outlined text-[18px]">person</span>
-            </a>
-          @endif
         @endif
       </div>
     </div>

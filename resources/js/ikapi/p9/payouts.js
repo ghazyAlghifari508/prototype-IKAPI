@@ -2,6 +2,7 @@
 // Ported verbatim from docs/design/prototype-copy/admin/kelola_pencairan_dana_desktop.html (inline <script>, 570 lines).
 // Only this wrapper is new: module scope and the app route names.
 import { onReady } from '../shared.js';
+import { requestJson } from '../shared/http.js';
 
 onReady(function () {
     if (!document.querySelector('#payout-search')) return;
@@ -13,6 +14,11 @@ onReady(function () {
       var rupiah = function (n) { return 'Rp ' + Number(n).toLocaleString('id-ID'); };
       var MAX_BYTES = 5 * 1024 * 1024;
       var ALLOWED = ['application/pdf', 'image/jpeg', 'image/png'];
+
+      /* Server payload: real withdrawals from /admin/pencairan. Demo data stays as fallback only. */
+      var SERVER = window.IKAPI_P9_DATA || null;
+      var serverBacked = !!(SERVER && SERVER.serverBacked);
+      var endpoints = (SERVER && SERVER.endpoints) || {};
 
       /* Demo payout dataset. Amounts and royalty figures come from the existing page.
          Account for PT Kiblat follows the publisher profile/invoice source (•••• 4892). */
@@ -44,7 +50,8 @@ onReady(function () {
         }
       ];
 
-      var payouts = BASE_PAYOUTS.map(function (p) { return Object.assign({}, p); });
+      var BASE_ROWS = serverBacked ? (SERVER.payouts || []) : BASE_PAYOUTS;
+      var payouts = BASE_ROWS.map(function (p) { return Object.assign({}, p); });
       var ui = { tab: 'proses', query: '', bank: 'all', sort: 'newest', page: 1, pageSize: 8, demo: 'A' };
       var selectedId = null;
       var finalizing = false;
@@ -57,12 +64,22 @@ onReady(function () {
         var d = new Date(iso + 'T00:00:00+07:00');
         return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(d);
       }
-      function statusLabel(s) { return s === 'proses' ? 'Dalam Proses' : (s === 'selesai' ? 'Selesai' : 'Ditolak'); }
+      function statusLabel(s) {
+        return { diajukan: 'Diajukan', proses: 'Dalam Proses', disetujui: 'Disetujui', ditolak: 'Ditolak', selesai: 'Selesai' }[s] || 'Diajukan';
+      }
       function statusClass(s) {
         if (s === 'selesai') return 'text-[12px] font-semibold text-[#0F7B4F]';
         if (s === 'ditolak') return 'text-[12px] font-semibold text-[#B42318]';
+        if (s === 'disetujui') return 'text-[12px] font-semibold text-primary';
         return 'text-[12px] font-semibold text-muted';
       }
+      var TAB_STATUS = { proses: ['diajukan', 'proses', 'disetujui'], selesai: ['selesai'], ditolak: ['ditolak'] };
+      var OPEN_STATUS = ['diajukan', 'proses', 'disetujui'];
+      var PRIMARY = {
+        diajukan: { label: 'Proses Pengajuan', action: 'process' },
+        proses: { label: 'Setujui Pengajuan', action: 'approve' },
+        disetujui: { label: 'Selesaikan Pencairan', action: 'finalize' }
+      };
       function note(t) { var el = $('page-note'); el.textContent = t || ''; el.classList.toggle('hidden', !t); }
       function toast(t) {
         $('toast-text').textContent = t;
@@ -72,11 +89,67 @@ onReady(function () {
       }
       function fmtSize(b) { return (b / 1024 / 1024).toFixed(1) + ' MB'; }
 
+      /* ---------- server mutations ---------- */
+      var busy = false;
+
+      function syncActions(p) {
+        var primary = p ? PRIMARY[p.status] : null;
+        $('btn-reject').disabled = busy || !p || OPEN_STATUS.indexOf(p.status) === -1;
+        $('btn-finalize').disabled = busy || !primary;
+        $('btn-finalize').textContent = primary ? primary.label : 'Pengajuan ' + statusLabel(p ? p.status : '');
+      }
+
+      function setBusy(state) {
+        busy = state;
+        syncActions(byId(selectedId));
+      }
+
+      function showError(id, error) {
+        var el = $(id);
+        var message = (error && error.message) || 'Permintaan tidak dapat diproses.';
+        if (error && error.errors) {
+          var parts = [];
+          Object.keys(error.errors).forEach(function (key) {
+            (error.errors[key] || []).forEach(function (text) { parts.push(text); });
+          });
+          if (parts.length) message = parts.join(' ');
+        }
+        el.textContent = message;
+        el.classList.remove('hidden');
+      }
+
+      function hideError(id) {
+        var el = $(id);
+        el.textContent = '';
+        el.classList.add('hidden');
+      }
+
+      function applyWithdrawal(p, payload) {
+        var w = payload && payload.data && payload.data.withdrawal;
+        if (!w) return;
+        if (w.status) p.status = w.status;
+        if (typeof w.proofName === 'string') p.proofName = w.proofName;
+        if (typeof w.proofUrl === 'string') p.proofUrl = w.proofUrl;
+      }
+
+      function endpoint(action, p) {
+        var template = endpoints[action];
+        if (!template || p.withdrawalId === undefined || p.withdrawalId === null) return null;
+        return template.replace('__ID__', String(p.withdrawalId));
+      }
+
+      function refreshSelected(p) {
+        render();
+        var stillVisible = filtered().some(function (x) { return x.id === p.id; });
+        if (stillVisible) openDrawer(p, null);
+        else closeDrawer();
+      }
+
       /* ---------- filtering ---------- */
       function filtered() {
         var q = ui.query.trim().toLowerCase();
         var list = payouts.filter(function (p) {
-          if (p.status !== ui.tab) return false;
+          if (TAB_STATUS[ui.tab].indexOf(p.status) === -1) return false;
           var okBank = ui.bank === 'all' || p.bank === ui.bank;
           var okSearch = !q || (p.publisher + ' ' + p.id + ' ' + p.bank).toLowerCase().indexOf(q) !== -1;
           return okBank && okSearch;
@@ -107,7 +180,9 @@ onReady(function () {
 
       function paintTabs() {
         var counts = { proses: 0, selesai: 0, ditolak: 0 };
-        payouts.forEach(function (p) { counts[p.status]++; });
+        Object.keys(TAB_STATUS).forEach(function (tab) {
+          counts[tab] = payouts.filter(function (p) { return TAB_STATUS[tab].indexOf(p.status) !== -1; }).length;
+        });
         document.querySelectorAll('.tab-btn').forEach(function (btn) {
           var t = btn.getAttribute('data-tab');
           btn.querySelector('.tab-count').textContent = '(' + counts[t] + ')';
@@ -117,7 +192,7 @@ onReady(function () {
             (on ? 'bg-white font-bold text-primary shadow-sm' : 'font-semibold text-muted hover:text-ink');
         });
 
-        var pending = payouts.filter(function (p) { return p.status === 'proses'; });
+        var pending = payouts.filter(function (p) { return OPEN_STATUS.indexOf(p.status) !== -1; });
         var total = pending.reduce(function (a, p) { return a + p.amount; }, 0);
         var sum = $('payout-summary');
         sum.textContent = '';
@@ -209,7 +284,7 @@ onReady(function () {
           var btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'focus-ring rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-primary transition-colors hover:bg-soft';
-          btn.textContent = p.status === 'proses' ? 'Periksa' : 'Lihat Detail';
+          btn.textContent = OPEN_STATUS.indexOf(p.status) !== -1 ? 'Periksa' : 'Lihat Detail';
           btn.setAttribute('data-open', p.id);
           tdAction.appendChild(btn);
 
@@ -249,7 +324,7 @@ onReady(function () {
         $('drawer-date').textContent = fmtDate(p.date);
         $('drawer-bank').textContent = p.bank;
         $('drawer-holder').textContent = p.holder;
-        $('drawer-account').textContent = fullAcc(p.account);
+        $('drawer-account').textContent = fullAcc(p.accountFull || p.account);
 
         /* Royalty breakdown: only when the record actually has the figures. */
         var hasRoyalty = !!p.royalty;
@@ -280,9 +355,9 @@ onReady(function () {
           : 'Penerbit belum mengunggah bukti transfer untuk pengajuan ini.';
 
         /* Actions */
-        $('btn-finalize').disabled = !editable;
-        $('btn-reject').disabled = !editable;
-        $('btn-finalize').textContent = editable ? 'Selesaikan Pencairan' : 'Pengajuan ' + statusLabel(p.status);
+        $('drawer-error').classList.add('hidden');
+        $('drawer-error').textContent = '';
+        syncActions(p);
 
         $('drawer-scrim').classList.remove('hidden');
         $('payout-drawer').classList.add('is-open');
@@ -313,7 +388,7 @@ onReady(function () {
       $('btn-copy-account').addEventListener('click', function () {
         var p = byId(selectedId);
         if (!p) return;
-        var text = p.account;
+        var text = p.accountFull || p.account;
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).then(function () { toast('Nomor rekening disalin.'); },
             function () { toast('Nomor rekening: ' + text); });
@@ -331,14 +406,26 @@ onReady(function () {
 
       /* ---------- stored proof preview ---------- */
       $('btn-stored-preview').addEventListener('click', function () {
+        var p = byId(selectedId);
         var body = $('preview-body');
         body.innerHTML = '';
-        $('preview-title').textContent = 'Bukti transfer';
-        var img = document.createElement('img');
-        img.src = '/assets/ikapi/ilustration/bukti-transfer-demo.jpg';
-        img.alt = 'Bukti transfer pengajuan pencairan';
-        img.className = 'mx-auto max-h-[70vh] w-auto rounded-lg border border-border object-contain';
-        body.appendChild(img);
+        $('preview-title').textContent = (p && p.proofName) || 'Bukti transfer';
+        var src = (p && p.proofUrl) || '/assets/ikapi/ilustration/bukti-transfer-demo.jpg';
+
+        if (/\.pdf$/i.test(src.split('?')[0])) {
+          var frame = document.createElement('iframe');
+          frame.src = src;
+          frame.title = 'Bukti transfer pengajuan pencairan';
+          frame.className = 'h-[70vh] w-full rounded-lg border border-border bg-white';
+          body.appendChild(frame);
+        } else {
+          var img = document.createElement('img');
+          img.src = src;
+          img.alt = 'Bukti transfer pengajuan pencairan';
+          img.className = 'mx-auto max-h-[70vh] w-auto rounded-lg border border-border object-contain';
+          body.appendChild(img);
+        }
+
         $('modal-preview').classList.remove('hidden');
       });
 
@@ -346,14 +433,46 @@ onReady(function () {
         el.addEventListener('click', function () { $('modal-preview').classList.add('hidden'); });
       });
 
-      /* ---------- finalize ---------- */
+      /* ---------- drawer primary action: proses / setujui / selesaikan ---------- */
       $('btn-finalize').addEventListener('click', function () {
         var p = byId(selectedId);
-        if (!p || p.status !== 'proses') return;
-        $('finalize-publisher').textContent = p.publisher;
-        $('finalize-amount').textContent = rupiah(p.amount);
-        $('finalize-account').textContent = p.bank + ' ' + mask(p.account);
-        $('modal-finalize').classList.remove('hidden');
+        if (!p) return;
+        var primary = PRIMARY[p.status];
+        if (!primary) return;
+
+        if (primary.action === 'finalize') {
+          $('finalize-publisher').textContent = p.publisher;
+          $('finalize-amount').textContent = rupiah(p.amount);
+          $('finalize-account').textContent = p.bank + ' ' + mask(p.account);
+          $('proof-input').value = '';
+          hideError('finalize-error');
+          $('modal-finalize').classList.remove('hidden');
+          return;
+        }
+
+        if (!serverBacked) {
+          p.status = primary.action === 'process' ? 'proses' : 'disetujui';
+          refreshSelected(p);
+          toast(primary.action === 'process' ? 'Pengajuan sedang diproses pada state prototype ini.' : 'Pengajuan disetujui pada state prototype ini.');
+          return;
+        }
+
+        var url = endpoint(primary.action, p);
+        if (!url) return;
+
+        hideError('drawer-error');
+        setBusy(true);
+
+        requestJson(url, { method: 'POST' })
+          .then(function (payload) {
+            applyWithdrawal(p, payload);
+            toast((payload && payload.message) || 'Status pengajuan diperbarui.');
+            refreshSelected(p);
+          })
+          .catch(function (error) {
+            showError('drawer-error', error);
+          })
+          .finally(function () { setBusy(false); });
       });
 
       document.querySelectorAll('[data-close-finalize]').forEach(function (el) {
@@ -365,32 +484,80 @@ onReady(function () {
         var p = byId(selectedId);
         if (!p) { $('modal-finalize').classList.add('hidden'); return; }
 
-        finalizing = true;
+        var input = $('proof-input');
+        var file = input && input.files && input.files.length ? input.files[0] : null;
+
+        if (file) {
+          if (ALLOWED.indexOf(file.type) === -1) {
+            showError('finalize-error', { message: 'Bukti transfer harus berupa PDF, JPG, atau PNG.' });
+            return;
+          }
+          if (file.size > MAX_BYTES) {
+            showError('finalize-error', { message: 'Ukuran bukti transfer maksimal 5 MB.' });
+            return;
+          }
+        }
+
+        hideError('finalize-error');
+
         var btn = $('btn-confirm-finalize');
+
+        if (!serverBacked) {
+          finalizing = true;
+          btn.disabled = true;
+          $('finalize-label').textContent = 'Memproses...';
+
+          window.setTimeout(function () {
+            finalizing = false;
+            btn.disabled = false;
+            $('finalize-label').textContent = 'Konfirmasi Penyelesaian';
+
+            p.status = 'selesai';
+            p.proofName = p.proofName || (file ? file.name : 'bukti-transfer.jpg');
+            $('modal-finalize').classList.add('hidden');
+            closeDrawer();
+            render();
+            toast('Pencairan ditandai selesai pada simulasi prototype ini.');
+          }, 700);
+          return;
+        }
+
+        var url = endpoint('complete', p);
+        if (!url) return;
+
+        finalizing = true;
         btn.disabled = true;
-        $('finalize-label').textContent = 'Memproses...';
+        $('finalize-label').textContent = 'Menyimpan...';
 
-        window.setTimeout(function () {
-          finalizing = false;
-          btn.disabled = false;
-          $('finalize-label').textContent = 'Konfirmasi Penyelesaian';
+        var body = new FormData();
+        if (file) body.append('proof', file);
 
-          p.status = 'selesai';
-          p.proofName = p.proofName || 'bukti-transfer.jpg';
-          $('modal-finalize').classList.add('hidden');
-          closeDrawer();
-          render();
-          toast('Pencairan ditandai selesai pada simulasi prototype ini.');
-        }, 700);
+        requestJson(url, { method: 'POST', body: body })
+          .then(function (payload) {
+            applyWithdrawal(p, payload);
+            $('modal-finalize').classList.add('hidden');
+            $('proof-input').value = '';
+            closeDrawer();
+            render();
+            toast((payload && payload.message) || 'Pencairan ditandai selesai.');
+          })
+          .catch(function (error) {
+            showError('finalize-error', error);
+          })
+          .finally(function () {
+            finalizing = false;
+            btn.disabled = false;
+            $('finalize-label').textContent = 'Konfirmasi Penyelesaian';
+          });
       });
 
       /* ---------- rejection ---------- */
       $('btn-reject').addEventListener('click', function () {
         var p = byId(selectedId);
-        if (!p || p.status !== 'proses') return;
+        if (!p || OPEN_STATUS.indexOf(p.status) === -1) return;
         paintRejectMeta([p.id, p.publisher, rupiah(p.amount)]);
         $('reject-reason').value = '';
-        $('reject-error').classList.add('hidden');
+        hideError('reject-error');
         $('modal-reject').classList.remove('hidden');
         $('reject-reason').focus();
       });
@@ -401,19 +568,47 @@ onReady(function () {
 
       $('btn-confirm-reject').addEventListener('click', function () {
         var reason = $('reject-reason').value.trim();
-        if (!reason) {
-          $('reject-error').classList.remove('hidden');
+
+        if (reason.length < 3) {
+          showError('reject-error', { message: 'Alasan penolakan wajib diisi (minimal 3 karakter).' });
           $('reject-reason').focus();
           return;
         }
-        $('reject-error').classList.add('hidden');
+
+        hideError('reject-error');
 
         var p = byId(selectedId);
-        if (p) { p.status = 'ditolak'; p.reason = reason; }
-        $('modal-reject').classList.add('hidden');
-        closeDrawer();
-        render();
-        toast('Pengajuan ditolak pada simulasi prototype ini.');
+        if (!p) return;
+
+        if (!serverBacked) {
+          p.status = 'ditolak';
+          p.reason = reason;
+          $('modal-reject').classList.add('hidden');
+          closeDrawer();
+          render();
+          toast('Pengajuan ditolak pada simulasi prototype ini.');
+          return;
+        }
+
+        var url = endpoint('reject', p);
+        if (!url) return;
+
+        var btn = $('btn-confirm-reject');
+        btn.disabled = true;
+
+        requestJson(url, { method: 'POST', body: { reason: reason } })
+          .then(function (payload) {
+            p.status = 'ditolak';
+            p.reason = reason;
+            $('modal-reject').classList.add('hidden');
+            closeDrawer();
+            render();
+            toast((payload && payload.message) || 'Pengajuan pencairan ditolak.');
+          })
+          .catch(function (error) {
+            showError('reject-error', error);
+          })
+          .finally(function () { btn.disabled = false; });
       });
 
       /* ---------- toolbar ---------- */
@@ -455,6 +650,10 @@ onReady(function () {
 
       /* ---------- demo scenarios ---------- */
       var demoToggle = $('demo-toggle'), demoMenu = $('demo-menu');
+      if (serverBacked) {
+        demoToggle.classList.add('hidden');
+        demoMenu.classList.add('hidden');
+      }
       function closeDemo() { demoMenu.classList.add('hidden'); demoToggle.setAttribute('aria-expanded', 'false'); }
       function syncDemoMenu() {
         document.querySelectorAll('.demo-item').forEach(function (b) {
@@ -467,12 +666,13 @@ onReady(function () {
       }
 
       function applyDemo(s) {
+        if (serverBacked) return;
         ui.demo = s;
         closeDrawer();
         $('modal-finalize').classList.add('hidden');
         $('modal-reject').classList.add('hidden');
         note('');
-        payouts = BASE_PAYOUTS.map(function (p) { return Object.assign({}, p); });
+        payouts = BASE_ROWS.map(function (p) { return Object.assign({}, p); });
         ui.query = ''; ui.bank = 'all'; ui.sort = 'newest'; ui.page = 1;
         $('payout-search').value = ''; $('sort-order').value = 'newest';
         paintBankOptions();
@@ -521,7 +721,8 @@ onReady(function () {
       });
 
       /* ---------- notifications / sidebar / keyboard ---------- */
-      var notifBtn = $('btn-notif'), notifPanel = $('notif-panel');
+      var notifBtn = $('btn-notif') || document.createElement('button');
+      var notifPanel = $('notif-panel') || document.createElement('div');
       notifBtn.addEventListener('click', function () {
         var open = notifPanel.classList.contains('hidden');
         notifPanel.classList.toggle('hidden', !open);
@@ -548,7 +749,9 @@ onReady(function () {
         closeSidebar();
       });
 
-      var sidebar = $('publisher-sidebar'), scrim = $('sidebar-scrim'), toggle = $('sidebar-toggle');
+      var sidebar = $('publisher-sidebar') || document.createElement('aside');
+      var scrim = $('sidebar-scrim') || document.createElement('div');
+      var toggle = $('sidebar-toggle') || document.createElement('button');
       function openSidebar() {
         sidebar.classList.add('is-open');
         scrim.classList.remove('hidden');

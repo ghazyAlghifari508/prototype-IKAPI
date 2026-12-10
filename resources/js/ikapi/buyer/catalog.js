@@ -11,7 +11,7 @@
 |      color-mix(in oklab, ...) (P04 finding P4-2)
 | Everything else - class strings, DOM structure, ordering and messages - is copied from the reference.
 */
-import { onReady, showToast, bumpCartBadge } from './shared.js';
+import { onReady, showToast, addToCart, setCartBadge } from './shared.js';
 
 onReady(function () {
     var dataEl = document.getElementById('catalog-data');
@@ -127,7 +127,7 @@ onReady(function () {
             <div class="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-border-subtle shrink-0">
               <span class="text-[17px] text-ink-body font-bold font-sans">${formatRupiah(book.price)}</span>
               <div class="flex items-center gap-2 mt-1">
-                <button class="btn-add-to-cart w-9 h-9 rounded-xl bg-surface-neutral hover:bg-surface-soft text-ink-muted hover:text-primary flex items-center justify-center transition-colors border border-border-subtle cursor-pointer" title="Tambah ke Keranjang" type="button" data-book-title="${escapeHtml(book.title)}">
+                <button class="btn-add-to-cart w-9 h-9 rounded-xl bg-surface-neutral hover:bg-surface-soft text-ink-muted hover:text-primary flex items-center justify-center transition-colors border border-border-subtle cursor-pointer" title="Tambah ke Keranjang" type="button" data-book-id="${escapeHtml(book.id)}" data-book-title="${escapeHtml(book.title)}">
                   <span class="material-symbols-outlined text-[18px]">shopping_bag</span>
                 </button>
                 <a href="${detailUrl(book)}" data-path="detail-buku" class="h-9 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white text-[13px] font-bold flex items-center transition-colors shadow-xs">
@@ -206,11 +206,31 @@ onReady(function () {
     /* ---------------- cart ---------------- */
     function wireCartButtons() {
         container.querySelectorAll('.btn-add-to-cart').forEach(function (btn) {
-            btn.addEventListener('click', function (event) {
+            btn.addEventListener('click', async function (event) {
                 event.preventDefault();
+
+                var bookId = btn.getAttribute('data-book-id');
                 var title = btn.getAttribute('data-book-title') || 'Buku';
-                bumpCartBadge();
-                showToast('"' + title + '" berhasil ditambahkan ke keranjang');
+
+                if (!bookId) return;
+
+                btn.disabled = true;
+                btn.classList.add('opacity-60', 'cursor-not-allowed');
+
+                try {
+                    var payload = await addToCart(bookId);
+                    if (!payload) return;
+
+                    setCartBadge(payload.data.count);
+                    showToast(payload.created
+                        ? '"' + title + '" berhasil ditambahkan ke keranjang'
+                        : '"' + title + '" sudah ada di keranjang');
+                } catch (error) {
+                    showToast((error && error.message) || 'Buku belum dapat ditambahkan ke keranjang');
+                } finally {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-60', 'cursor-not-allowed');
+                }
             });
         });
     }

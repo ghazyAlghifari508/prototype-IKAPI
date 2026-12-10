@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Checkout\CreateOrderRequest;
 use App\Http\Requests\Checkout\PreviewCheckoutRequest;
 use App\Models\User;
+use App\Services\Cart\CartService;
 use App\Services\Checkout\CheckoutQuoteService;
 use App\Services\Checkout\CreateOrderFromCart;
 use Carbon\CarbonImmutable;
@@ -42,7 +43,7 @@ class CheckoutController extends Controller
         ]);
     }
 
-    public function store(CreateOrderRequest $request, CreateOrderFromCart $creator): JsonResponse
+    public function store(CreateOrderRequest $request, CreateOrderFromCart $creator, CartService $cart): JsonResponse
     {
         /** @var User $buyer */
         $buyer = $request->user();
@@ -90,6 +91,8 @@ class CheckoutController extends Controller
                 'currency' => (string) $order->currency,
                 'payment_expires_at' => $expiresAtIso,
                 'existing_order_id' => $outcome['existing'] ? (int) $order->id : null,
+                // Cart state after consumption, so the header badge stays authoritative.
+                'cart' => $cart->summary($buyer),
             ],
         ]);
     }

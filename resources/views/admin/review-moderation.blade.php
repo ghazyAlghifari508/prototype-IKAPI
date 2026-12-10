@@ -119,7 +119,7 @@
 
   <div id="state-nodata" class="hidden rounded-2xl border border-border px-5 py-14 text-center">
     <p class="text-[15px] font-semibold text-ink">Belum Ada Data Ulasan</p>
-    <p class="mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-muted">Dataset ulasan belum tersedia pada prototype ini.</p>
+    <p class="mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-muted">Belum ada laporan ulasan yang menunggu peninjauan.</p>
   </div>
 @endsection
 
@@ -183,7 +183,7 @@
       <!-- E. Moderator decision -->
       <section class="border-t border-divider pt-4">
         <h3 class="text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Keputusan Moderator</h3>
-        <p class="mt-1.5 text-[13px] leading-relaxed text-muted">Keputusan mengubah status pada state prototype ini saja.</p>
+        <p class="mt-1.5 text-[13px] leading-relaxed text-muted">Keputusan ini langsung mengubah status ulasan di database.</p>
         <p id="drawer-decision" class="mt-2 hidden text-[13px] font-semibold text-ink">-</p>
       </section>
     </div>
@@ -220,5 +220,6 @@
 @push('head')
 <script>
   window.IKAPI_P9 = { page: 'review-moderation' };
+  window.IKAPI_P9_DATA = @json($portal);
 </script>
 @endpush

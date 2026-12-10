@@ -97,6 +97,36 @@
         ]
     },
     {
+        "method": "POST",
+        "uri": "admin/pengguna/{profile}/setujui",
+        "name": "admin.users.approve",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/pengguna/{profile}/tolak",
+        "name": "admin.users.reject",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/pengguna/{user}/nonaktifkan",
+        "name": "admin.users.deactivate",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
         "method": "GET|HEAD",
         "uri": "agenda",
         "name": "agenda",
@@ -152,8 +182,38 @@
     },
     {
         "method": "GET|HEAD",
+        "uri": "akun/perpustakaan/progress",
+        "name": "library.progress",
+        "middleware": [
+            "web",
+            "auth",
+            "active"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
         "uri": "akun/perpustakaan/{book}/baca",
         "name": "reader",
+        "middleware": [
+            "web",
+            "auth",
+            "active"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "akun/perpustakaan/{book}/progress",
+        "name": "reader.progress",
+        "middleware": [
+            "web",
+            "auth",
+            "active"
+        ]
+    },
+    {
+        "method": "PUT",
+        "uri": "akun/perpustakaan/{book}/progress",
+        "name": "reader.progress.update",
         "middleware": [
             "web",
             "auth",
@@ -348,6 +408,28 @@
         "method": "POST",
         "uri": "keranjang/checkout/preview",
         "name": "checkout.preview",
+        "middleware": [
+            "web",
+            "auth",
+            "active",
+            "role:buyer"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "keranjang/items",
+        "name": "cart.items.store",
+        "middleware": [
+            "web",
+            "auth",
+            "active",
+            "role:buyer"
+        ]
+    },
+    {
+        "method": "DELETE",
+        "uri": "keranjang/items/{book}",
+        "name": "cart.items.destroy",
         "middleware": [
             "web",
             "auth",
@@ -742,6 +824,246 @@
             "web",
             "auth",
             "active"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "penerbit/buku",
+        "name": "publisher.books.store",
+        "middleware": [
+            "web",
+            "auth",
+            "role:publisher",
+            "publisher.approved"
+        ]
+    },
+    {
+        "method": "PUT",
+        "uri": "penerbit/buku/{book}",
+        "name": "publisher.books.update",
+        "middleware": [
+            "web",
+            "auth",
+            "role:publisher",
+            "publisher.approved"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "penerbit/buku/{book}/terbitkan",
+        "name": "publisher.books.publish",
+        "middleware": [
+            "web",
+            "auth",
+            "role:publisher",
+            "publisher.approved"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "penerbit/buku/{book}/tarik",
+        "name": "publisher.books.unpublish",
+        "middleware": [
+            "web",
+            "auth",
+            "role:publisher",
+            "publisher.approved"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "penerbit/keuangan/pencairan",
+        "name": "publisher.payouts.store",
+        "middleware": [
+            "web",
+            "auth",
+            "role:publisher",
+            "publisher.approved"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "penerbit/keuangan/rekening",
+        "name": "publisher.bank-accounts.store",
+        "middleware": [
+            "web",
+            "auth",
+            "role:publisher",
+            "publisher.approved"
+        ]
+    },
+    {
+        "method": "PUT",
+        "uri": "penerbit/keuangan/rekening/{bankAccount}",
+        "name": "publisher.bank-accounts.update",
+        "middleware": [
+            "web",
+            "auth",
+            "role:publisher",
+            "publisher.approved"
+        ]
+    },
+    {
+        "method": "DELETE",
+        "uri": "penerbit/keuangan/rekening/{bankAccount}",
+        "name": "publisher.bank-accounts.destroy",
+        "middleware": [
+            "web",
+            "auth",
+            "role:publisher",
+            "publisher.approved"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "penerbit/ulasan/{review}/balas",
+        "name": "publisher.reviews.reply",
+        "middleware": [
+            "web",
+            "auth",
+            "role:publisher",
+            "publisher.approved"
+        ]
+    },
+    {
+        "method": "PUT",
+        "uri": "penerbit/pengaturan",
+        "name": "publisher.settings.update",
+        "middleware": [
+            "web",
+            "auth",
+            "role:publisher",
+            "publisher.approved"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "admin/monitoring/ekspor",
+        "name": "admin.monitoring.export",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/pencairan/{withdrawal}/proses",
+        "name": "admin.payouts.process",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/pencairan/{withdrawal}/setujui",
+        "name": "admin.payouts.approve",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/pencairan/{withdrawal}/tolak",
+        "name": "admin.payouts.reject",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/pencairan/{withdrawal}/selesaikan",
+        "name": "admin.payouts.complete",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "admin/log-audit",
+        "name": "admin.audit-log",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/laporan/{report}/abaikan",
+        "name": "admin.reports.dismiss",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/laporan/{report}/tindak",
+        "name": "admin.reports.action",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/buku/{book}/nonaktifkan",
+        "name": "admin.books.takedown",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/buku/{book}/aktifkan",
+        "name": "admin.books.restore",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/ulasan/{review}/sembunyikan",
+        "name": "admin.reviews.hide",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/ulasan/{review}/pulihkan",
+        "name": "admin.reviews.restore",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/ulasan/{review}/hapus",
+        "name": "admin.reviews.remove",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
         ]
     }
 ]

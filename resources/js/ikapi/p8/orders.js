@@ -12,8 +12,12 @@ onReady(function () {
       var $ = function (id) { return document.getElementById(id); };
       var rupiah = function (n) { return 'Rp ' + Number(n).toLocaleString('id-ID'); };
 
-      /* Orders dataset (existing demo data). Dates are ISO for real date filtering. */
-      var BASE_ORDERS = [
+      /* Server payload: the authenticated publisher's real orders. The demo dataset below is only
+         the fallback used when the page carries no server data. */
+      var SERVER = window.IKAPI_P8_DATA || null;
+
+      /* Orders dataset (fallback demo data). Dates are ISO for real date filtering. */
+      var BASE_ORDERS = SERVER && SERVER.orders ? SERVER.orders : [
         {
           id: 'ORD-2026-11082', date: '2026-11-14', qty: 5, net: 241200, status: 'lunas',
           book: 'Laskar Aksara Pasundan', author: 'Ayi R. Kurnia',
@@ -48,8 +52,8 @@ onReady(function () {
         }
       ];
 
-      /* Demo "today" anchor so relative filters stay stable. */
-      var TODAY = new Date('2026-11-16T00:00:00+07:00');
+      /* Relative filters follow the real business date; the demo anchor keeps prototype states stable. */
+      var TODAY = new Date((SERVER && SERVER.today ? SERVER.today : '2026-11-16') + 'T00:00:00+07:00');
 
       var orders = BASE_ORDERS.slice();
       var ui = { query: '', range: 'all', page: 1, pageSize: 5, demo: 'A' };
@@ -62,10 +66,23 @@ onReady(function () {
         return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(d);
       }
       function note(text) { var el = $('page-note'); el.textContent = text || ''; el.classList.toggle('hidden', !text); }
-      function statusChip() {
+
+      var STATUS_META = {
+        lunas: { label: 'Lunas', cls: 'text-[#0F7B4F]' },
+        paid: { label: 'Lunas', cls: 'text-[#0F7B4F]' },
+        awaiting_payment: { label: 'Menunggu Pembayaran', cls: 'text-[#B54708]' },
+        cancelled: { label: 'Dibatalkan', cls: 'text-[#B42318]' },
+        expired: { label: 'Kedaluwarsa', cls: 'text-[#B42318]' }
+      };
+      function statusMeta(order) {
+        var meta = STATUS_META[order.status] || STATUS_META.lunas;
+        return { label: order.statusLabel || meta.label, cls: meta.cls };
+      }
+      function statusChip(order) {
+        var meta = statusMeta(order);
         var s = document.createElement('span');
-        s.className = 'text-[12px] font-semibold text-[#0F7B4F]';
-        s.textContent = 'Lunas';
+        s.className = 'text-[12px] font-semibold ' + meta.cls;
+        s.textContent = meta.label;
         return s;
       }
 
@@ -81,7 +98,7 @@ onReady(function () {
 
       function matches(order) {
         var q = ui.query.trim().toLowerCase();
-        var hay = [order.id, order.book, order.author];
+        var hay = [order.id, order.book, order.author, order.buyer];
         if (order.items) order.items.forEach(function (it) { hay.push(it.title, it.author); });
         var okSearch = !q || hay.join(' ').toLowerCase().indexOf(q) !== -1;
         return okSearch && inRange(order);
@@ -110,7 +127,7 @@ onReady(function () {
           idEl.textContent = o.id;
           var dateEl = document.createElement('span');
           dateEl.className = 'mt-0.5 block text-[12px] text-muted';
-          dateEl.textContent = fmtDate(o.date);
+          dateEl.textContent = o.dateText || fmtDate(o.date);
           tdOrder.appendChild(idEl);
           tdOrder.appendChild(dateEl);
 
@@ -120,7 +137,7 @@ onReady(function () {
           bookWrap.className = 'flex items-start gap-3';
           var img = document.createElement('img');
           img.className = 'h-14 w-10 shrink-0 rounded border border-border object-cover';
-          img.src = o.cover;
+          img.src = o.cover || '/assets/ikapi/covers/B01.jpg';
           img.alt = 'Sampul ' + o.book;
           var bookBox = document.createElement('div');
           bookBox.className = 'min-w-0';
@@ -152,7 +169,7 @@ onReady(function () {
 
           var tdStatus = document.createElement('td');
           tdStatus.className = 'px-4 py-3.5';
-          tdStatus.appendChild(statusChip());
+          tdStatus.appendChild(statusChip(o));
 
           var tdActions = document.createElement('td');
           tdActions.className = 'px-4 py-3.5 pr-5 text-right lg:pr-6';
@@ -169,7 +186,7 @@ onReady(function () {
           var inv = document.createElement('a');
           inv.className = 'focus-ring rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-primary transition-colors hover:bg-soft';
           inv.textContent = 'Invoice';
-          inv.href = '/penerbit/invoice';
+          inv.href = o.invoice || '/penerbit/invoice';
           inv.target = '_blank';
           inv.rel = 'noopener';
           inv.setAttribute('data-invoice', o.id);
@@ -218,14 +235,43 @@ onReady(function () {
       }
 
       /* ---------- detail modal ---------- */
+      function ensureDetailMeta() {
+        var dl = $('detail-qty') ? $('detail-qty').closest('dl') : null;
+        if (!dl || $('detail-buyer')) return;
+        dl.insertAdjacentHTML('afterbegin',
+          '<div class="flex items-baseline justify-between gap-4"><dt class="text-muted">Pemesan</dt><dd class="font-semibold text-ink" id="detail-buyer">-</dd></div>');
+        var statusRow = $('detail-status') ? $('detail-status').closest('div') : null;
+        if (statusRow) {
+          statusRow.insertAdjacentHTML('beforebegin',
+            '<div class="flex items-baseline justify-between gap-4"><dt class="text-muted">Total pesanan</dt><dd class="num font-semibold text-ink" id="detail-total">-</dd></div>');
+        }
+      }
+
+      function paintDetailMeta(order) {
+        var buyerCell = $('detail-buyer');
+        if (buyerCell) {
+          buyerCell.textContent = order.buyer || '-';
+          var buyerRow = buyerCell.closest('div');
+          if (buyerRow) buyerRow.classList.toggle('hidden', !order.buyer);
+        }
+        var totalCell = $('detail-total');
+        if (totalCell) {
+          totalCell.textContent = rupiah(order.total || 0);
+          var totalRow = totalCell.closest('div');
+          if (totalRow) totalRow.classList.toggle('hidden', order.total == null);
+        }
+      }
+
       function openDetail(order, trigger) {
         lastTrigger = trigger || null;
+        ensureDetailMeta();
         $('detail-order').textContent = order.id;
-        $('detail-date').textContent = fmtDate(order.date);
+        $('detail-date').textContent = order.dateText || fmtDate(order.date);
         $('detail-qty').textContent = String(order.qty);
         $('detail-net').textContent = rupiah(order.net);
-        $('detail-status').textContent = 'Lunas';
-        $('detail-invoice').setAttribute('href', '/penerbit/invoice');
+        $('detail-status').textContent = statusMeta(order).label;
+        $('detail-invoice').setAttribute('href', order.invoice || '/penerbit/invoice');
+        paintDetailMeta(order);
 
         var list = $('detail-items');
         list.innerHTML = '';
@@ -244,7 +290,11 @@ onReady(function () {
             p1.textContent = it.title;
             var p2 = document.createElement('p');
             p2.className = 'text-[12px] text-muted';
-            p2.textContent = it.author;
+            var meta = [];
+            if (it.author) meta.push(it.author);
+            if (it.qty != null) meta.push(it.qty + ' eksemplar');
+            if (it.net != null) meta.push(rupiah(it.net));
+            p2.textContent = meta.join(' · ');
             box.appendChild(p1);
             box.appendChild(p2);
             li.appendChild(ic);
@@ -312,9 +362,15 @@ onReady(function () {
       $('page-prev').addEventListener('click', function () { if (ui.page > 1) { ui.page--; render(); } });
       $('page-next').addEventListener('click', function () { ui.page++; render(); });
 
-      /* ---------- demo states A–F ---------- */
+      /* ---------- demo states A–F (no-server fallback only) ---------- */
       var demoToggle = $('demo-toggle'), demoMenu = $('demo-menu');
       function closeDemo() { demoMenu.classList.add('hidden'); demoToggle.setAttribute('aria-expanded', 'false'); }
+
+      /* Server-backed page: real rows are rendered and the demo switcher is not offered. */
+      if (SERVER) {
+        if (demoToggle) demoToggle.classList.add('hidden');
+        if (demoMenu) demoMenu.classList.add('hidden');
+      }
       function syncDemoMenu() {
         document.querySelectorAll('.demo-item').forEach(function (b) {
           var on = b.getAttribute('data-demo') === ui.demo;
@@ -350,11 +406,13 @@ onReady(function () {
       }
 
       demoToggle.addEventListener('click', function () {
+        if (SERVER) return;
         var open = demoMenu.classList.contains('hidden');
         demoMenu.classList.toggle('hidden', !open);
         demoToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
       });
       demoMenu.addEventListener('click', function (e) {
+        if (SERVER) return;
         var btn = e.target.closest('.demo-item');
         if (!btn) return;
         closeDemo();
@@ -409,6 +467,9 @@ onReady(function () {
       scrim.addEventListener('click', closeSidebar);
       sidebar.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', closeSidebar); });
 
-      /* ---------- init (State A) ---------- */
+      /* ---------- init (real rows, else State A) ---------- */
       render();
+      if (SERVER && SERVER.capped) {
+        note('Menampilkan ' + (SERVER.limit || 200) + ' pesanan terbaru. Gunakan pencarian untuk mempersempit.');
+      }
     })();});

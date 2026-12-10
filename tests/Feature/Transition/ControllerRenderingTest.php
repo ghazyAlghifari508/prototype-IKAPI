@@ -2,6 +2,10 @@
 
 use App\Enums\PublisherStatus;
 use App\Enums\UserRole;
+use App\Models\Book;
+use App\Models\BookEntitlement;
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\PublisherProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -19,6 +23,16 @@ function activeTransitionUser(UserRole $role, string $email): User
 }
 
 it('renders the public pages with the existing views and contracts', function () {
+    $publisher = PublisherProfile::factory()->create();
+    Book::factory()->published()->create([
+        'publisher_profile_id' => $publisher->id,
+        'title' => 'Laskar Aksara Pasundan',
+        'slug' => 'laskar-aksara-pasundan',
+        'author_name' => 'Ayi R. Kurnia',
+        'price' => 45000,
+        'file_path' => 'demo/ebooks/laskar-aksara-pasundan.pdf',
+    ]);
+
     $this->get('/')->assertOk()->assertViewIs('buyer.home')->assertViewHas('home');
     $this->get('/katalog')->assertOk()->assertViewIs('buyer.catalog.index')->assertViewHas('catalog');
     $this->get('/buku/laskar-aksara-pasundan')->assertOk()->assertViewIs('buyer.books.show')->assertViewHas('book');
@@ -47,6 +61,21 @@ it('redirects guests away from protected buyer pages', function (string $path) {
 it('renders buyer pages for an authenticated active buyer', function () {
     $buyer = activeTransitionUser(UserRole::Buyer, 'buyer.transition@example.test');
 
+    $publisher = PublisherProfile::factory()->create();
+    $book = Book::factory()->published()->create([
+        'publisher_profile_id' => $publisher->id,
+        'title' => 'Laskar Aksara Pasundan',
+        'slug' => 'laskar-aksara-pasundan',
+        'author_name' => 'Ayi R. Kurnia',
+        'description' => 'Buku transisi untuk pengujian reader.',
+        'price' => 45000,
+        'file_path' => 'demo/ebooks/laskar-aksara-pasundan.pdf',
+    ]);
+    BookEntitlement::factory()->create([
+        'user_id' => $buyer->id,
+        'book_id' => $book->id,
+    ]);
+
     $this->actingAs($buyer);
 
     $this->get('/keranjang')->assertOk()->assertViewIs('buyer.checkout.cart');
@@ -63,7 +92,7 @@ it('renders buyer pages for an authenticated active buyer', function () {
 
 it('renders every publisher page for an approved publisher', function () {
     $user = activeTransitionUser(UserRole::Publisher, 'publisher.transition@example.test');
-    PublisherProfile::factory()->approved()->create([
+    $profile = PublisherProfile::factory()->approved()->create([
         'user_id' => $user->id,
         'publisher_name' => 'Penerbit Transition',
         'slug' => 'penerbit-transition',
@@ -83,10 +112,34 @@ it('renders every publisher page for an approved publisher', function () {
         $this->get($path)->assertOk()->assertViewIs($view);
     }
 
+    $book = Book::factory()->published()->create([
+        'publisher_profile_id' => $profile->id,
+        'title' => 'Invoice Transition',
+        'slug' => 'invoice-transition',
+        'price' => 80000,
+    ]);
+
+    $order = Order::factory()->paid()->create([
+        'reference' => 'IKP-20261116-081',
+        'subtotal' => 80000,
+        'total' => 80000,
+    ]);
+
+    OrderItem::factory()->create([
+        'order_id' => $order->id,
+        'book_id' => $book->id,
+        'publisher_profile_id' => $profile->id,
+        'unit_price' => 80000,
+        'quantity' => 1,
+        'subtotal' => 80000,
+    ]);
+
     $this->get('/penerbit/invoice/IKP-20261116-081')
         ->assertOk()
         ->assertViewIs('publisher.invoice')
         ->assertViewHas('orderId', 'IKP-20261116-081');
+
+    $this->get('/penerbit/invoice/IKP-TIDAK-DIKENAL')->assertNotFound();
 });
 
 it('renders every admin page for an administrator', function () {

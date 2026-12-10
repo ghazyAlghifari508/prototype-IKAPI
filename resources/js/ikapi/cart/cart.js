@@ -1,23 +1,18 @@
 /*
 | Cart page interactions - owner: Falih (UC-07/09/10, contract C-07/C-08).
 |
-| Split out of the former p6/checkout/cart.js (B9 Task H) so the cart and the checkout/payment
-| simulation are not one shared module. Every function below is the prototype behavior moved, not
-| rewritten: selectors, ids, classes, timing and toast copy are unchanged.
+| The cart itself lives in MySQL. This module only:
+|   - hands the selected book ids to the checkout layer;
+|   - calls the canonical add/remove endpoints;
+|   - repaints count/subtotal/total from the summary the server returns.
 |
-| This module owns ONLY presentation/interaction state:
-|   - the cart line list, remove and favorite interactions;
-|   - subtotal/total/count presentation recalculated from data-price attributes;
-|   - the checkout handoff (selected item identifiers + presentation titles/prices).
-|
-| It is NOT authoritative. Server-side cart persistence (C-07/C-08) is Falih's implementation; a
-| browser price is display only until the server recomputes it during checkout (C-09).
+| No price or count is computed from DOM attributes.
 |
 | Handoff: document event `ikapi:cart:checkout-requested`
-|   detail: { items: [{ id, title, price }] }   (presentation values, never a purchase amount)
-|   publisher: this module.  consumer: resources/js/ikapi/checkout/checkout.js
+|   detail: { items: [{ id, title }] }   (book ids only; the server recomputes amounts)
 */
 import { onReady } from '../shared.js';
+import { removeFromCart, setCartBadge } from '../buyer/shared.js';
 
 onReady(function () {
     if (!document.querySelector('#cart-filled-view')) return;
@@ -36,7 +31,7 @@ onReady(function () {
         toast.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
         toast.classList.add('translate-y-0', 'opacity-100');
 
-        if (toastTimer) clearTimeout(toastTimer);
+        clearTimeout(toastTimer);
         toastTimer = setTimeout(() => {
             toast.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none');
             toast.classList.remove('translate-y-0', 'opacity-100');
@@ -44,86 +39,66 @@ onReady(function () {
     }
 
     function formatRupiah(number) {
-        return 'Rp ' + number.toLocaleString('id-ID');
+        return 'Rp ' + Number(number || 0).toLocaleString('id-ID');
     }
 
     function items() {
         return Array.from(document.querySelectorAll(ITEM_SELECTOR)).map((item) => ({
-            id: item.getAttribute('data-id') || item.id,
-            title: item.getAttribute('data-title') || '',
-            price: parseInt(item.getAttribute('data-price') || '0', 10),
-        }));
+            id: parseInt(item.getAttribute('data-book-id') || '0', 10),
+            title: item.getAttribute('data-title') || (item.querySelector('h3') || {}).textContent || '',
+        })).filter((item) => Number.isInteger(item.id) && item.id > 0);
     }
 
-    function recalculateCart() {
-        const lines = document.querySelectorAll(ITEM_SELECTOR);
-        let total = 0;
-        lines.forEach((item) => {
-            total += parseInt(item.getAttribute('data-price') || '0', 10);
-        });
+    function showEmptyState() {
+        document.getElementById('cart-filled-view')?.classList.add('hidden');
+        document.getElementById('cart-empty-view')?.classList.remove('hidden');
+    }
 
-        const count = lines.length;
+    /* Single place that translates a server summary into the page. */
+    function applySummary(summary) {
+        if (!summary) return;
+
+        const count = Number(summary.count || 0);
+
         const countDisplay = document.getElementById('cart-item-count');
-        const badgeDisplay = document.getElementById('header-cart-badge');
         const subtotalDisplay = document.getElementById('summary-subtotal');
         const totalDisplay = document.getElementById('summary-total');
-        const snapTotal = document.getElementById('snap-total-display');
-        const orderDetailsTotal = document.getElementById('order-details-total');
-        const statusBerhasilTotal = document.getElementById('status-berhasil-total');
-        const statusMenungguTotal = document.getElementById('status-menunggu-total');
 
-        if (countDisplay) countDisplay.textContent = `${count} buku`;
-        if (badgeDisplay) badgeDisplay.textContent = count;
-        if (subtotalDisplay) subtotalDisplay.textContent = formatRupiah(total);
-        if (totalDisplay) totalDisplay.textContent = formatRupiah(total);
-        if (snapTotal) snapTotal.textContent = formatRupiah(total);
-        if (orderDetailsTotal) orderDetailsTotal.textContent = formatRupiah(total);
-        if (statusBerhasilTotal) statusBerhasilTotal.textContent = formatRupiah(total);
-        if (statusMenungguTotal) statusMenungguTotal.textContent = formatRupiah(total);
+        if (countDisplay) countDisplay.textContent = count + ' buku';
+        if (subtotalDisplay) subtotalDisplay.textContent = formatRupiah(summary.subtotal);
+        if (totalDisplay) totalDisplay.textContent = formatRupiah(summary.total);
 
-        if (count === 0) {
-            document.getElementById('cart-filled-view')?.classList.add('hidden');
-            document.getElementById('cart-empty-view')?.classList.remove('hidden');
+        setCartBadge(count);
+
+        if (count === 0) showEmptyState();
+    }
+
+    async function removeCartItem(bookId) {
+        const target = document.querySelector(ITEM_SELECTOR + '[data-book-id="' + bookId + '"]');
+
+        if (target) {
+            target.style.transition = 'all 0.25s ease';
+            target.style.opacity = '0';
+            target.style.transform = 'translateX(-20px)';
+        }
+
+        try {
+            const payload = await removeFromCart(bookId);
+            if (!payload) return;
+
+            if (target) target.remove();
+            applySummary(payload.data);
+            showToast(payload.message || 'Buku dihapus dari keranjang belanja', 'delete');
+        } catch (error) {
+            if (target) {
+                target.style.opacity = '1';
+                target.style.transform = '';
+            }
+            showToast((error && error.message) || 'Buku belum dapat dihapus', 'error');
         }
     }
 
-    function removeCartItem(id) {
-        const itemEl = document.getElementById('cart-item-' + id);
-        if (itemEl) {
-            itemEl.style.transition = 'all 0.25s ease';
-            itemEl.style.opacity = '0';
-            itemEl.style.transform = 'translateX(-20px)';
-            setTimeout(() => {
-                itemEl.remove();
-                recalculateCart();
-                showToast('Buku dihapus dari keranjang belanja', 'delete');
-            }, 250);
-        }
-    }
-
-    function toggleFavorite(id, btn) {
-        const icon = btn.querySelector('.material-symbols-outlined');
-        const itemEl = document.getElementById('cart-item-' + id);
-        const title = itemEl?.getAttribute('data-title') || 'Buku';
-
-        const isFav = btn.getAttribute('data-fav') === 'true';
-        if (!isFav) {
-            btn.setAttribute('data-fav', 'true');
-            btn.classList.remove('text-ink-muted');
-            btn.classList.add('text-red-600', 'bg-red-50');
-            if (icon) icon.textContent = 'favorite';
-            showToast(`"${title}" ditambahkan ke favorit`, 'favorite');
-        } else {
-            btn.setAttribute('data-fav', 'false');
-            btn.classList.remove('text-red-600', 'bg-red-50');
-            btn.classList.add('text-ink-muted');
-            if (icon) icon.textContent = 'favorite_border';
-            showToast(`"${title}" dihapus dari favorit`, 'favorite_border');
-        }
-    }
-
-    /* Publish the selected line identifiers. Never a purchase amount: checkout must re-read prices
-       from the server (C-08/C-09). */
+    /* Publish the selected book ids. Never a purchase amount: checkout re-reads prices server-side. */
     function requestCheckout() {
         const selected = items();
 
@@ -139,20 +114,36 @@ onReady(function () {
         return selected;
     }
 
-    document.addEventListener('ikapi:checkout:closed', recalculateCart);
+    Object.assign(window, {
+        removeCartItem,
+        toggleFavorite: function (id, btn) {
+            const icon = btn.querySelector('.material-symbols-outlined');
+            const card = btn.closest('article');
+            const title = card?.querySelector('h3')?.textContent?.trim() || 'Buku';
+            const isFav = btn.getAttribute('data-fav') === 'true';
 
-    // Prototype markup calls these from inline handlers; ES modules are scoped, so publish them.
-    Object.assign(window, { removeCartItem, toggleFavorite });
+            if (!isFav) {
+                btn.setAttribute('data-fav', 'true');
+                btn.classList.remove('text-ink-muted');
+                btn.classList.add('text-red-600', 'bg-red-50');
+                if (icon) icon.textContent = 'favorite';
+                showToast(`"${title}" ditambahkan ke favorit`, 'favorite');
+            } else {
+                btn.setAttribute('data-fav', 'false');
+                btn.classList.remove('text-red-600', 'bg-red-50');
+                btn.classList.add('text-ink-muted');
+                if (icon) icon.textContent = 'favorite_border';
+                showToast(`"${title}" dihapus dari favorit`, 'favorite_border');
+            }
+        },
+    });
 
     window.IkapiCart = {
         items,
-        recalculate: recalculateCart,
-        removeItem: removeCartItem,
-        toggleFavorite,
         requestCheckout,
-        formatRupiah,
+        removeItem: removeCartItem,
+        applySummary,
         showToast,
+        formatRupiah,
     };
-
-    recalculateCart();
 });

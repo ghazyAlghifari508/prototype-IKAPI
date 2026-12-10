@@ -51,7 +51,6 @@
 @section('title', 'Riwayat Pesanan — IKAPI Store Jawa Barat')
 @section('header_z', 'z-40')
 @section('account', 'member')
-@section('cart_count', '2')
 @section('search_placeholder', 'Cari judul buku, penulis, atau topik...')
 @section('identity_ids', '1')
 @section('main_pt', 'pt-28')
@@ -146,6 +145,12 @@
                       @elseif ($isSuccess && $order['all_reviewed'])
                         <a href="{{ $order['review_url'] }}" class="h-9 px-4 rounded-xl border border-border-subtle bg-white hover:bg-surface-neutral text-ink-body text-[13px] font-semibold flex items-center transition-colors">
                           Lihat Ulasan
+                        </a>
+                      @endif
+                      @if ($order['status'] === 'pending' && $order['can_continue_payment'] && $order['continue_url'])
+                        <a href="{{ $order['continue_url'] }}" class="h-9 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white text-[13px] font-bold flex items-center gap-1 transition-colors shadow-xs">
+                          <span>Lanjutkan Pembayaran</span>
+                          <span class="material-symbols-outlined text-[16px]">payments</span>
                         </a>
                       @endif
                       @if ($isSuccess)

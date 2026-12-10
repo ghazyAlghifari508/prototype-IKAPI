@@ -67,10 +67,10 @@
       <div>
         <p class="mb-1.5 text-[12px] font-semibold text-muted">Rentang waktu</p>
         <div role="group" aria-label="Preset rentang waktu" class="flex items-center gap-1 rounded-xl border border-border bg-neutral p-1">
-          <button type="button" data-preset="7" class="preset-btn focus-ring rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-muted hover:text-ink">7 Hari</button>
           <button type="button" data-preset="14" aria-pressed="true" class="preset-btn focus-ring rounded-lg bg-white px-3 py-1.5 text-[12.5px] font-bold text-primary shadow-sm">14 Hari</button>
           <button type="button" data-preset="30" class="preset-btn focus-ring rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-muted hover:text-ink">30 Hari</button>
-          <button type="button" data-preset="month" class="preset-btn focus-ring rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-muted hover:text-ink">Bulan Ini</button>
+          <button type="button" data-preset="90" class="preset-btn focus-ring rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-muted hover:text-ink">90 Hari</button>
+          <button type="button" data-preset="semua" class="preset-btn focus-ring rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-muted hover:text-ink">Semua</button>
         </div>
       </div>
       <div>
@@ -104,7 +104,7 @@
         <span class="material-symbols-outlined text-[18px]">refresh</span><span>Coba Lagi</span>
       </button>
     </div>
-    <p id="retry-note" class="mt-3 hidden text-[12px] leading-relaxed text-muted">Pemuatan ulang disimulasikan pada prototype ini.</p>
+    <p id="retry-note" class="mt-3 hidden text-[12px] leading-relaxed text-muted">Data dimuat ulang langsung dari server.</p>
   </div>
 
   <div id="view-data">
@@ -119,7 +119,7 @@
       <div class="rounded-2xl border border-border bg-white p-5">
         <p class="text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Transaksi</p>
         <p class="num mt-3 text-[28px] font-bold leading-none tracking-tight text-ink" id="kpi-count">0</p>
-        <p class="mt-3 text-[13px] text-muted">Baris transaksi demo terfilter</p>
+        <p class="mt-3 text-[13px] text-muted">Transaksi pada filter aktif</p>
       </div>
       <div class="rounded-2xl border border-border bg-white p-5">
         <p class="text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Buku Aktif</p>
@@ -153,7 +153,7 @@
           <span class="text-[13px] text-muted">Tidak ada data omzet pada filter ini.</span>
         </p>
       </div>
-      <p id="chart-desc" class="sr-only">Grafik garis omzet harian berdasarkan transaksi demo yang tersedia.</p>
+      <p id="chart-desc" class="sr-only">Grafik garis omzet harian berdasarkan transaksi pada periode dan penerbit terpilih.</p>
     </section>
 
     <!-- Table -->
@@ -211,5 +211,6 @@
 @push('head')
 <script>
   window.IKAPI_P9 = { page: 'monitoring' };
+  window.IKAPI_P9_DATA = @json($portal);
 </script>
 @endpush

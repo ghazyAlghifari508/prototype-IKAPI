@@ -296,5 +296,6 @@
 @push('head')
 <script>
   window.IKAPI_P9 = { page: 'catalog' };
+  window.IKAPI_P9_DATA = @json($portal);
 </script>
 @endpush

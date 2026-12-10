@@ -120,6 +120,7 @@ class Navigation
                 ['type' => 'heading', 'label' => 'Keuangan & Monitoring'],
                 ['type' => 'link', 'route' => 'admin.monitoring', 'label' => 'Monitoring Global', 'icon' => 'monitoring'],
                 ['type' => 'link', 'route' => 'admin.payouts', 'label' => 'Kelola Pencairan Dana', 'icon' => 'payments'],
+                ['type' => 'link', 'route' => 'admin.audit-log', 'label' => 'Log Audit', 'icon' => 'history'],
             ],
             default => [],
         };

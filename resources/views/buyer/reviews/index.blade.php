@@ -68,7 +68,6 @@
 
 @section('account', 'member')
 
-@section('cart_count', '2')
 
 @section('search_placeholder', 'Cari judul buku, penulis, atau topik...')
 
@@ -308,6 +307,6 @@
 
 @push('head')
 <script>
-window.IKAPI_P6_DATA = @json(['initialUserReviews' => $reviews]);
+window.IKAPI_P6_DATA = @json(['initialUserReviews' => $reviews, 'serverBacked' => true]);
 </script>
 @endpush

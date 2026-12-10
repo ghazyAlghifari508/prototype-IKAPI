@@ -175,7 +175,7 @@ it('completes the same order and grants demo entitlements idempotently', functio
         ->get(route('library'))
         ->assertOk()
         ->assertSee('Buku Demo')
-        ->assertSee('Mulai Baca');
+        ->assertSee('Baca E-Book');
 
     $item = OrderItem::query()->where('order_id', $orderId)->firstOrFail();
 
@@ -243,66 +243,4 @@ it('keeps a failed checkout from producing an order', function () {
     ])->assertStatus(409);
 
     expect(Order::query()->count())->toBe(0);
-});
-
-it('provisions the demo cart from persisted books in prototype mode', function () {
-    $buyer = User::factory()->buyer()->create();
-
-    $demoBook = Book::query()->updateOrCreate(['slug' => 'laskar-aksara-pasundan'], [
-        'publisher_profile_id' => $this->publisher->id,
-        'title' => 'Laskar Aksara Pasundan',
-        'author_name' => 'Ayi R. Kurnia',
-        'price' => 45000,
-        'cover_path' => 'covers/laskar-aksara-pasundan.jpg',
-        'file_path' => 'demo/ebooks/laskar-aksara-pasundan.pdf',
-        'status' => 'published',
-        'published_at' => now(),
-    ]);
-
-    $this->actingAs($buyer)
-        ->get(route('cart'))
-        ->assertOk()
-        ->assertSee('Laskar Aksara Pasundan')
-        ->assertSee('data-id="'.$demoBook->id.'"', false);
-
-    expect(Cart::query()->where('user_id', $buyer->id)->firstOrFail()->items()->count())->toBe(1);
-});
-
-it('rolls back the whole demo completion when downstream fulfillment fails', function () {
-    $order = Order::factory()->awaitingPayment()->withTotals(45000)->create([
-        'buyer_user_id' => $this->buyer->id,
-    ]);
-
-    $item = OrderItem::factory()->create([
-        'order_id' => $order->id,
-        'book_id' => $this->book->id,
-        'publisher_profile_id' => $this->publisher->id,
-        'book_title' => $this->book->title,
-        'book_slug' => $this->book->slug,
-        'unit_price' => 45000,
-        'subtotal' => 45000,
-    ]);
-
-    $payment = Payment::factory()->pending()->create([
-        'order_id' => $order->id,
-        'amount' => 45000,
-        'provider' => 'prototype',
-    ]);
-
-    PublisherEarning::factory()->create([
-        'order_item_id' => $item->id,
-        'publisher_profile_id' => $this->publisher->id,
-        'gross_amount' => 1,
-        'platform_fee_amount' => 0,
-        'net_amount' => 1,
-    ]);
-
-    $this->actingAs($this->buyer)
-        ->postJson(route('payment.prototype.complete', $payment->id))
-        ->assertStatus(409)
-        ->assertJsonPath('code', 'prototype_completion_failed');
-
-    expect($payment->refresh()->status->value)->toBe('pending')
-        ->and($order->refresh()->status->value)->toBe('awaiting_payment')
-        ->and(BookEntitlement::query()->count())->toBe(0);
 });

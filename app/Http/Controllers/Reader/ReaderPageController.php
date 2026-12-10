@@ -3,25 +3,62 @@
 namespace App\Http\Controllers\Reader;
 
 use App\Http\Controllers\Controller;
+use App\Models\Book;
+use App\Models\User;
+use App\Services\Reader\BookReaderContent;
+use App\Services\Reader\ReadingProgressService;
 use App\Support\Fixtures;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 /**
- * Web reader. The prototype ships a reader for the reference book only; an unknown slug is a 404
- * rather than a silently reused page. Entitlement enforcement and protected files belong to
- * Falih/Devina (B3 C-14); B9 preserves the current rendering contract.
+ * Web reader. Resolves the real database book, enforces the `readBook` entitlement gate and
+ * renders that book's own content with its own page list; the saved position is loaded from
+ * `reading_progress` (never from localStorage).
  */
 class ReaderPageController extends Controller
 {
-    public function show(string $book): View
-    {
-        $row = Fixtures::book($book);
+    /** Only this prototype reference book ships demo bookmarks. */
+    private const BOOKMARK_REFERENCE_SLUG = 'laskar-aksara-pasundan';
 
-        abort_if($row === null, 404);
+    public function show(
+        Request $request,
+        string $book,
+        BookReaderContent $content,
+        ReadingProgressService $progress,
+    ): View {
+        $model = Book::query()
+            ->published()
+            ->where('slug', $book)
+            ->with('publisherProfile')
+            ->first();
+
+        abort_if($model === null, 404);
+
+        Gate::authorize('readBook', $model);
+
+        /** @var User $buyer */
+        $buyer = $request->user();
+
+        $pages = $content->pages($model);
+        $total = count($pages);
+        $payload = $progress->payload($progress->find($buyer, $model), $model, $total);
 
         return view('buyer.reader.show', [
-            'book' => $row,
-            'reader' => Fixtures::get('reader'),
+            'book' => [
+                'id' => (int) $model->id,
+                'slug' => (string) $model->slug,
+                'title' => (string) $model->title,
+                'author' => (string) $model->author_name,
+                'publisher' => (string) ($model->publisherProfile->publisher_name ?? ''),
+                'cover' => (string) ($model->cover_path ?? ''),
+            ],
+            'pages' => $pages,
+            'progress' => $payload,
+            'bookmarks' => $model->slug === self::BOOKMARK_REFERENCE_SLUG
+                ? (array) Fixtures::get('reader')['bookmarks']
+                : [],
         ]);
     }
 }

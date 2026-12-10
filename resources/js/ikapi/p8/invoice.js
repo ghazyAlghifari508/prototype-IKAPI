@@ -1,5 +1,7 @@
 // invoice - Portal Penerbit
 // Ported verbatim from docs/design/prototype-copy/penerbit/invoice_penjualan_pdf_portal_penerbit.html (inline <script>).
+// Server-backed: the sheet renders the invoice payload injected by publisher/invoice.blade.php; the demo
+// transaction below is only the fallback for a page where window.IKAPI_P8_DATA is absent.
 import { onReady } from '../shared.js';
 
 onReady(function () {
@@ -7,6 +9,9 @@ onReady(function () {
 
     (function () {
       'use strict';
+
+      var SERVER = window.IKAPI_P8_DATA || null;
+      var FALLBACK_ILLUSTRATION = '/assets/ikapi/ilustration/notfoundil.png';
 
       /* Single source of truth for this document (demo transaction data from the project). */
       var INVOICE = {
@@ -47,27 +52,71 @@ onReady(function () {
         if (el) el.textContent = value;
       }
 
-      function render() {
-        setText('doc-number', INVOICE.number);
-        setText('meta-order', INVOICE.order);
-        setText('meta-paid', formatPaidAt(INVOICE.paidAt));
-        setText('meta-method', INVOICE.method);
-        setText('meta-status', INVOICE.status);
-        setText('meta-items', INVOICE.items.length + ' e-book');
-        setText('pub-name', INVOICE.publisher.name);
-        setText('pub-member', INVOICE.publisher.memberNo);
-        setText('pub-address', INVOICE.publisher.address);
-        setText('pub-email', INVOICE.publisher.email);
+      /* Empty server values must never fall back to the demo placeholders. */
+      function put(id, value) {
+        setText(id, value === null || value === undefined || value === '' ? '\u2014' : value);
+      }
 
-        setText('doc-status', INVOICE.status);
+      function demoModel() {
+        var gross = INVOICE.items.reduce(function (sum, item) { return sum + item.qty * item.unitPrice; }, 0);
+        var fee = gross * INVOICE.feeRate;
+
+        return {
+          number: INVOICE.number,
+          order: INVOICE.order,
+          paidAt: INVOICE.paidAt,
+          method: INVOICE.method,
+          status: INVOICE.status,
+          gross: gross,
+          fee: fee,
+          net: gross - fee,
+          publisher: INVOICE.publisher,
+          items: INVOICE.items
+        };
+      }
+
+      function serverModel(payload) {
+        return {
+          number: payload.number,
+          order: payload.order,
+          paidAt: payload.paidAt,
+          method: payload.method,
+          status: payload.status,
+          gross: Number(payload.gross) || 0,
+          fee: Number(payload.fee) || 0,
+          net: Number(payload.net) || 0,
+          publisher: payload.publisher || {},
+          items: (payload.items || []).map(function (item) {
+            return {
+              title: item.title,
+              author: item.author,
+              qty: Number(item.qty) || 0,
+              unitPrice: Number(item.unitPrice) || 0,
+              subtotal: item.subtotal === null || item.subtotal === undefined ? null : Number(item.subtotal)
+            };
+          })
+        };
+      }
+
+      function render(data) {
+        put('doc-number', data.number);
+        put('meta-order', data.order);
+        put('meta-paid', data.paidAt ? formatPaidAt(data.paidAt) : null);
+        put('meta-method', data.method);
+        put('meta-status', data.status);
+        put('meta-items', data.items.length + ' e-book');
+        put('pub-name', data.publisher.name);
+        put('pub-member', data.publisher.memberNo);
+        put('pub-address', data.publisher.address);
+        put('pub-email', data.publisher.email);
+
+        put('doc-status', data.status);
 
         var tbody = document.getElementById('item-rows');
         tbody.innerHTML = '';
 
-        var gross = 0;
-        INVOICE.items.forEach(function (item) {
-          var lineTotal = item.qty * item.unitPrice;
-          gross += lineTotal;
+        data.items.forEach(function (item) {
+          var lineTotal = item.subtotal === null || item.subtotal === undefined ? item.qty * item.unitPrice : item.subtotal;
 
           var tr = document.createElement('tr');
           tr.className = 'border-b border-border align-top';
@@ -79,7 +128,7 @@ onReady(function () {
           title.textContent = item.title;
           var sub = document.createElement('span');
           sub.className = 'block text-[12px] text-muted';
-          sub.textContent = item.author + ', E-Book';
+          sub.textContent = (item.author ? item.author + ', ' : '') + 'E-Book';
           tdBook.appendChild(title);
           tdBook.appendChild(sub);
 
@@ -102,16 +151,60 @@ onReady(function () {
           tbody.appendChild(tr);
         });
 
-        var fee = gross * INVOICE.feeRate;
-        setText('sum-gross', rupiah(gross));
-        setText('sum-fee', '− ' + rupiah(fee));
-        setText('sum-net', rupiah(gross - fee));
+        put('sum-gross', rupiah(data.gross));
+        put('sum-fee', '\u2212 ' + rupiah(data.fee));
+        put('sum-net', rupiah(data.net));
+      }
+
+      /* The publisher sold nothing yet: an explicit empty state instead of the demo sheet. */
+      function renderEmpty() {
+        var sheet = document.getElementById('invoice-sheet');
+        if (sheet) sheet.classList.add('hidden');
+
+        var print = document.getElementById('btn-print');
+        if (print) {
+          print.disabled = true;
+          print.classList.add('hidden');
+        }
+
+        var main = document.querySelector('main');
+        if (!main || document.getElementById('invoice-empty')) return;
+
+        var box = document.createElement('div');
+        box.id = 'invoice-empty';
+        box.className = 'w-full max-w-[420px] px-6 py-20 text-center';
+
+        var img = document.createElement('img');
+        img.src = (SERVER && SERVER.emptyIllustration) || FALLBACK_ILLUSTRATION;
+        img.alt = '';
+        img.className = 'mx-auto h-28 w-auto';
+
+        var title = document.createElement('p');
+        title.className = 'text-[15px] font-semibold text-ink';
+        title.textContent = 'Belum Ada Invoice';
+
+        var desc = document.createElement('p');
+        desc.className = 'mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-muted';
+        desc.textContent = 'Invoice muncul setelah ada pesanan yang dibayar untuk buku penerbit Anda.';
+
+        box.appendChild(img);
+        box.appendChild(title);
+        box.appendChild(desc);
+        main.appendChild(box);
       }
 
       document.getElementById('btn-print').addEventListener('click', function () {
         window.print();
       });
 
-      render();
+      if (SERVER) {
+        if (SERVER.invoice) {
+          render(serverModel(SERVER.invoice));
+        } else {
+          renderEmpty();
+        }
+      } else {
+        render(demoModel());
+      }
     })();
 });

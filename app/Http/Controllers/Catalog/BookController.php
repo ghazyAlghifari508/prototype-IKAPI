@@ -6,64 +6,74 @@ use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Book;
 use App\Models\Review;
+use App\Services\Catalog\BookDetailQuery;
 use App\Support\Fixtures;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
- * Public book detail and preview. Same URLs, route names (`books.show`, `books.preview`) and 404
- * behavior as the former closures: an unknown slug never falls back to another row.
- * Owner: Vayola.
+ * Public book detail and preview. Both resolve the book from MySQL by slug; an unknown or
+ * unpublished slug is a 404 (never a fallback to another row).
  */
 class BookController extends Controller
 {
-    public function show(string $book): View
+    public function show(string $book, BookDetailQuery $details): View
     {
-        $row = Fixtures::book($book);
+        $model = $details->findBySlug($book);
 
-        abort_if($row === null, 404);
-
-        $dbBook = Book::query()->where('slug', $book)->first();
-
-        $reviews = collect();
-        $ratingSummary = ['average' => null, 'count' => 0];
-
-        if ($dbBook instanceof Book) {
-            $visible = Review::query()->visible()->where('book_id', $dbBook->id);
-
-            $ratingSummary = [
-                'average' => $visible->clone()->avg('rating'),
-                'count' => $visible->clone()->count(),
-            ];
-
-            $reviews = $visible
-                ->with([
-                    'user:id,name',
-                    'reply:id,review_id,body',
-                    'orderItem:id,order_id',
-                    'orderItem.order:id,status',
-                ])
-                ->orderByDesc('published_at')
-                ->orderByDesc('id')
-                ->get();
-        }
+        abort_if($model === null, 404);
 
         return view('buyer.books.show', [
-            'book' => $row,
-            'reviews' => $reviews,
-            'ratingSummary' => $ratingSummary,
+            'book' => $details->payload($model),
+            'relatedBooks' => $details->related($model),
+            'reviews' => $this->reviews($model),
+            'ratingSummary' => $this->ratingSummary($model),
             'verifiedOrderStatus' => OrderStatus::Paid->value,
         ]);
     }
 
-    public function preview(string $book): View
+    public function preview(string $book, BookDetailQuery $details): View
     {
-        $row = Fixtures::book($book);
+        $model = $details->findBySlug($book);
 
-        abort_if($row === null, 404);
+        abort_if($model === null, 404);
 
         return view('buyer.books.preview', [
-            'book' => $row,
+            'book' => $details->payload($model),
             'preview' => Fixtures::preview(),
         ]);
+    }
+
+    /**
+     * @return Collection<int, Review>
+     */
+    private function reviews(Book $book)
+    {
+        return Review::query()
+            ->visible()
+            ->where('book_id', $book->id)
+            ->with([
+                'user:id,name',
+                'reply:id,review_id,body',
+                'orderItem:id,order_id',
+                'orderItem.order:id,status',
+            ])
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->get();
+    }
+
+    /**
+     * @return array{average: float|null, count: int}
+     */
+    private function ratingSummary(Book $book): array
+    {
+        $visible = Review::query()->visible()->where('book_id', $book->id);
+        $average = $visible->clone()->avg('rating');
+
+        return [
+            'average' => $average === null ? null : (float) $average,
+            'count' => (int) $visible->clone()->count(),
+        ];
     }
 }

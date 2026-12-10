@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\BookEntitlement;
 use App\Models\ReadingProgress;
 use App\Models\User;
+use App\Services\Reader\BookReaderContent;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
@@ -15,7 +17,7 @@ use Illuminate\Http\Request;
  */
 class LibraryPageController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, BookReaderContent $content): View
     {
         /** @var User $buyer */
         $buyer = $request->user();
@@ -34,8 +36,9 @@ class LibraryPageController extends Controller
             ->keyBy('book_id')
             ->all();
 
+        /** @var array<int, array<string, mixed>> $books */
         $books = $entitlements
-            ->map(function (BookEntitlement $entitlement) use ($progress): ?array {
+            ->map(function (BookEntitlement $entitlement) use ($progress, $content): ?array {
                 $book = $entitlement->book;
 
                 if ($book === null) {
@@ -43,11 +46,14 @@ class LibraryPageController extends Controller
                 }
 
                 $row = $progress[(int) $book->id] ?? null;
+                $total = $content->totalPages($book);
                 $percent = $row === null ? 0 : (int) $row->progress_percent;
 
                 if ($row !== null && $row->completed_at !== null) {
                     $percent = 100;
                 }
+
+                $position = $row?->position === null ? 0 : (int) $row->position;
 
                 return [
                     'id' => (int) $book->id,
@@ -56,7 +62,15 @@ class LibraryPageController extends Controller
                     'author' => (string) $book->author_name,
                     'publisher' => (string) ($book->publisherProfile->publisher_name ?? ''),
                     'cover' => (string) ($book->cover_path ?? ''),
-                    'page_count' => (int) ($book->page_count ?? 0),
+                    // Total pages come from the same reader content the reader itself renders.
+                    'page_count' => $total,
+                    'position' => $position,
+                    'last_read_at' => $row?->last_read_at === null
+                        ? null
+                        : CarbonImmutable::parse((string) $row->last_read_at)->toIso8601String(),
+                    'completed_at' => $row?->completed_at === null
+                        ? null
+                        : CarbonImmutable::parse((string) $row->completed_at)->toIso8601String(),
                     'progress' => $percent,
                     'status' => $percent >= 100 ? 'completed' : ($percent > 0 ? 'reading' : 'unread'),
                 ];

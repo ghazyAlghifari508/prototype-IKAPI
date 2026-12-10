@@ -52,6 +52,14 @@
             <div id="order-details-items-list" class="space-y-1.5">
               <!-- Dynamically populated from active cart -->
             </div>
+            <div class="flex justify-between text-ink-muted">
+              <span>Subtotal Buku</span>
+              <span id="order-details-subtotal" class="text-ink-body font-medium">Rp 103.000</span>
+            </div>
+            <div class="flex justify-between text-ink-muted">
+              <span>Biaya Layanan &amp; Transaksi</span>
+              <span id="order-details-service-fee" class="text-emerald-700 font-medium">Gratis</span>
+            </div>
             <div class="pt-2 border-t border-border-subtle flex justify-between font-bold text-ink-body">
               <span>Total Tagihan</span>
               <span id="order-details-total" class="text-primary font-sans">Rp 103.000</span>

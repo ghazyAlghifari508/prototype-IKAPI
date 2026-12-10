@@ -2,6 +2,7 @@
 // Ported verbatim from docs/design/prototype-copy/admin/moderasi_ulasan_dan_komentar_desktop.html (inline <script>, 478 lines).
 // Only this wrapper is new: module scope and the app route names.
 import { onReady } from '../shared.js';
+import { requestJson } from '../shared/http.js';
 
 onReady(function () {
     if (!document.querySelector('#mod-search')) return;
@@ -11,10 +12,15 @@ onReady(function () {
 
       var $ = function (id) { return document.getElementById(id); };
 
-      /* Moderation dataset carried over from the existing page.
+      /* Server payload injected by admin.review-moderation; null on a standalone page. */
+      var SERVER = window.IKAPI_P9_DATA || null;
+      var serverBacked = SERVER !== null && SERVER.serverBacked === true;
+      var endpoints = (SERVER && SERVER.endpoints) || {};
+
+      /* Demo fallback dataset, used only when the page is rendered without server data.
          No book cover asset exists in the repository for these titles, so a neutral
          placeholder is rendered instead of borrowing another book's cover. */
-      var BASE_RECORDS = [
+      var DEMO_RECORDS = [
         {
           key: 'rian', id: 'MOD-2026-089', user: 'Rian Pratama', handle: '@rian_pratama',
           book: 'Laskar Aksara Pasundan', author: 'Ayi R. Kurnia', publisher: 'PT Kiblat Buku Utama', rating: 1,
@@ -45,11 +51,14 @@ onReady(function () {
         }
       ];
 
+      var BASE_RECORDS = serverBacked ? (SERVER.records || []) : DEMO_RECORDS;
+
       var records = BASE_RECORDS.map(function (r) { return Object.assign({}, r); });
       var ui = { tab: 'reported', query: '', category: 'all', sort: 'newest', demo: 'A' };
       var selectedKey = null;
       var lastTrigger = null;
       var deleting = false;
+      var deciding = false;
 
       function note(t) { var el = $('page-note'); el.textContent = t || ''; el.classList.toggle('hidden', !t); }
       function toast(t) {
@@ -59,6 +68,43 @@ onReady(function () {
         toast.t = window.setTimeout(function () { $('toast').classList.add('hidden'); }, 2800);
       }
       function byKey(k) { return records.filter(function (r) { return r.key === k; })[0]; }
+
+      /* ---------- server helpers ---------- */
+      function endpointFor(template, id) {
+        return String(template || '').replace('__ID__', id);
+      }
+
+      function serverMessage(payload, fallback) {
+        return (payload && typeof payload.message === 'string' && payload.message !== '') ? payload.message : fallback;
+      }
+
+      function errorText(error) {
+        var message = (error && error.message) ? error.message : 'Permintaan tidak dapat diproses.';
+        var errors = error && error.errors;
+        if (errors && typeof errors === 'object') {
+          var parts = [];
+          Object.keys(errors).forEach(function (key) {
+            var list = errors[key];
+            if (!list) return;
+            [].concat(list).forEach(function (m) { if (m) parts.push(String(m)); });
+          });
+          if (parts.length) message = message + ' ' + parts.join(' ');
+        }
+        return message;
+      }
+
+      /* Sequential mutations: resolves after the last report, rejects on the first failure. */
+      function runSequence(ids, call) {
+        return (ids || []).reduce(function (chain, id) {
+          return chain.then(function () { return call(id); });
+        }, Promise.resolve(null));
+      }
+
+      function paintServerFailure(error) {
+        var message = errorText(error);
+        note(message);
+        toast(message);
+      }
       function pending() { return records.filter(function (r) { return r.decision === 'new'; }); }
 
       /* ---------- filtering ---------- */
@@ -205,9 +251,13 @@ onReady(function () {
           queue.appendChild(card);
         });
 
-        var noData = records.length === 0;
-        var queueEmpty = !noData && ui.tab === 'reported' && pending().length === 0 && !ui.query && ui.category === 'all';
-        var noResults = !noData && list.length === 0 && !queueEmpty;
+        /* A server-backed page with no reports is the queue's own empty state, never the demo
+           "dataset unavailable" state. */
+        var datasetEmpty = records.length === 0;
+        var noData = datasetEmpty && !serverBacked;
+        var idle = !ui.query && ui.category === 'all';
+        var queueEmpty = idle && (datasetEmpty ? serverBacked : (ui.tab === 'reported' && pending().length === 0));
+        var noResults = !noData && !queueEmpty && list.length === 0;
 
         $('state-nodata').classList.toggle('hidden', !noData);
         $('state-queue-empty').classList.toggle('hidden', !queueEmpty);
@@ -222,6 +272,18 @@ onReady(function () {
       }
 
       /* ---------- drawer ---------- */
+      function paintDecisionButtons() {
+        var r = byKey(selectedKey);
+        var locked = deciding || !r || r.decision !== 'new';
+        $('btn-keep').disabled = locked;
+        $('btn-delete').disabled = locked;
+      }
+
+      function refreshSelectedAndList(r) {
+        render();
+        if (filtered().some(function (x) { return x.key === r.key; })) openDrawer(r, null); else closeDrawer();
+      }
+
       function openDrawer(r, trigger) {
         selectedKey = r.key;
         lastTrigger = trigger || null;
@@ -256,11 +318,10 @@ onReady(function () {
         $('drawer-decision').classList.toggle('hidden', !decided);
         if (decided) {
           $('drawer-decision').textContent = r.decision === 'kept'
-            ? 'Komentar dipertahankan. Laporan ditandai selesai pada prototype ini.'
-            : 'Komentar ditandai dihapus pada state prototype ini.';
+            ? 'Laporan ditandai selesai. Komentar dipertahankan.'
+            : 'Komentar dihapus dan tidak lagi ditampilkan kepada pembaca.';
         }
-        $('btn-keep').disabled = decided;
-        $('btn-delete').disabled = decided;
+        paintDecisionButtons();
 
         $('drawer-scrim').classList.remove('hidden');
         $('mod-drawer').classList.add('is-open');
@@ -291,11 +352,33 @@ onReady(function () {
       /* ---------- decisions ---------- */
       $('btn-keep').addEventListener('click', function () {
         var r = byKey(selectedKey);
-        if (!r || r.decision !== 'new') return;
-        r.decision = 'kept';
-        render();
-        if (inTab(r)) openDrawer(r, null); else closeDrawer();
-        toast('Laporan ditandai selesai. Komentar dipertahankan (state prototype).');
+        if (!r || r.decision !== 'new' || deciding) return;
+
+        if (!serverBacked) {
+          r.decision = 'kept';
+          render();
+          if (inTab(r)) openDrawer(r, null); else closeDrawer();
+          toast('Laporan ditandai selesai. Komentar dipertahankan (state prototype).');
+          return;
+        }
+
+        deciding = true;
+        note('');
+        paintDecisionButtons();
+
+        runSequence(r.reportIds, function (id) {
+          return requestJson(endpointFor(endpoints.dismiss, id), { method: 'POST' });
+        })
+          .then(function (payload) {
+            r.decision = 'kept';
+            refreshSelectedAndList(r);
+            toast(serverMessage(payload, 'Laporan diabaikan. Komentar dipertahankan.'));
+          })
+          .catch(paintServerFailure)
+          .finally(function () {
+            deciding = false;
+            paintDecisionButtons();
+          });
       });
 
       $('btn-delete').addEventListener('click', function () {
@@ -315,21 +398,52 @@ onReady(function () {
         var r = byKey(selectedKey);
         if (!r) { $('modal-delete').classList.add('hidden'); return; }
 
+        if (!serverBacked) {
+          deleting = true;
+          var demoBtn = $('btn-confirm-delete');
+          demoBtn.disabled = true;
+          $('delete-label').textContent = 'Menghapus...';
+
+          window.setTimeout(function () {
+            deleting = false;
+            demoBtn.disabled = false;
+            $('delete-label').textContent = 'Hapus Komentar';
+            r.decision = 'removed';
+            $('modal-delete').classList.add('hidden');
+            render();
+            if (inTab(r)) openDrawer(r, null); else closeDrawer();
+            toast('Komentar ditandai dihapus pada state prototype ini.');
+          }, 600);
+          return;
+        }
+
         deleting = true;
+        note('');
         var btn = $('btn-confirm-delete');
         btn.disabled = true;
         $('delete-label').textContent = 'Menghapus...';
 
-        window.setTimeout(function () {
-          deleting = false;
-          btn.disabled = false;
-          $('delete-label').textContent = 'Hapus Komentar';
-          r.decision = 'removed';
-          $('modal-delete').classList.add('hidden');
-          render();
-          if (inTab(r)) openDrawer(r, null); else closeDrawer();
-          toast('Komentar ditandai dihapus pada state prototype ini.');
-        }, 600);
+        var body = (r.notes && String(r.notes).trim() !== '') ? { note: r.notes } : {};
+
+        runSequence(r.reportIds, function (id) {
+          return requestJson(endpointFor(endpoints.action, id), { method: 'POST', body: body });
+        })
+          .then(function (payload) {
+            r.decision = 'removed';
+            $('modal-delete').classList.add('hidden');
+            refreshSelectedAndList(r);
+            toast(serverMessage(payload, 'Laporan ditindaklanjuti. Komentar dihapus.'));
+          })
+          .catch(function (error) {
+            $('modal-delete').classList.add('hidden');
+            paintServerFailure(error);
+          })
+          .finally(function () {
+            deleting = false;
+            btn.disabled = false;
+            $('delete-label').textContent = 'Hapus Komentar';
+            paintDecisionButtons();
+          });
       });
 
       /* ---------- toolbar ---------- */
@@ -362,10 +476,17 @@ onReady(function () {
         render();
       });
 
-      /* ---------- demo scenarios ---------- */
+      /* ---------- demo scenarios (fallback dataset only) ---------- */
       var demoToggle = $('demo-toggle'), demoMenu = $('demo-menu');
-      function closeDemo() { demoMenu.classList.add('hidden'); demoToggle.setAttribute('aria-expanded', 'false'); }
+
+      /* Real rows are never swapped for demo variants: the scenario menu is hidden entirely. */
+      function closeDemo() {
+        if (!demoMenu || !demoToggle) return;
+        demoMenu.classList.add('hidden');
+        demoToggle.setAttribute('aria-expanded', 'false');
+      }
       function syncDemoMenu() {
+        if (!demoMenu) return;
         document.querySelectorAll('.demo-item').forEach(function (b) {
           var on = b.getAttribute('data-demo') === ui.demo;
           b.setAttribute('aria-checked', on ? 'true' : 'false');
@@ -387,6 +508,7 @@ onReady(function () {
       }
 
       function applyDemo(s) {
+        if (serverBacked) return;
         ui.demo = s;
         resetAll();
 
@@ -418,20 +540,26 @@ onReady(function () {
         }
       }
 
-      demoToggle.addEventListener('click', function () {
-        var open = demoMenu.classList.contains('hidden');
-        demoMenu.classList.toggle('hidden', !open);
-        demoToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      });
-      demoMenu.addEventListener('click', function (e) {
-        var btn = e.target.closest('.demo-item');
-        if (!btn) return;
-        closeDemo();
-        applyDemo(btn.getAttribute('data-demo'));
-      });
+      if (serverBacked) {
+        if (demoToggle) demoToggle.classList.add('hidden');
+        if (demoMenu) demoMenu.classList.add('hidden');
+      } else if (demoToggle && demoMenu) {
+        demoToggle.addEventListener('click', function () {
+          var open = demoMenu.classList.contains('hidden');
+          demoMenu.classList.toggle('hidden', !open);
+          demoToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        demoMenu.addEventListener('click', function (e) {
+          var btn = e.target.closest('.demo-item');
+          if (!btn) return;
+          closeDemo();
+          applyDemo(btn.getAttribute('data-demo'));
+        });
+      }
 
       /* ---------- notifications / sidebar / keyboard ---------- */
-      var notifBtn = $('btn-notif'), notifPanel = $('notif-panel');
+      var notifBtn = $('btn-notif') || document.createElement('button');
+      var notifPanel = $('notif-panel') || document.createElement('div');
       notifBtn.addEventListener('click', function () {
         var open = notifPanel.classList.contains('hidden');
         notifPanel.classList.toggle('hidden', !open);
@@ -439,7 +567,7 @@ onReady(function () {
       });
 
       document.addEventListener('click', function (e) {
-        if (!demoMenu.contains(e.target) && !demoToggle.contains(e.target)) closeDemo();
+        if (demoMenu && demoToggle && !demoMenu.contains(e.target) && !demoToggle.contains(e.target)) closeDemo();
         if (!notifPanel.contains(e.target) && !notifBtn.contains(e.target)) {
           notifPanel.classList.add('hidden');
           notifBtn.setAttribute('aria-expanded', 'false');
@@ -456,7 +584,9 @@ onReady(function () {
         closeSidebar();
       });
 
-      var sidebar = $('publisher-sidebar'), scrim = $('sidebar-scrim'), toggle = $('sidebar-toggle');
+      var sidebar = $('publisher-sidebar') || document.createElement('aside');
+      var scrim = $('sidebar-scrim') || document.createElement('div');
+      var toggle = $('sidebar-toggle') || document.createElement('button');
       function openSidebar() {
         sidebar.classList.add('is-open');
         scrim.classList.remove('hidden');

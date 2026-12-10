@@ -163,5 +163,6 @@
 @push('head')
 <script>
   window.IKAPI_P9 = { page: 'dashboard' };
+  window.IKAPI_ADMIN_DATA = @json($dashboard);
 </script>
 @endpush

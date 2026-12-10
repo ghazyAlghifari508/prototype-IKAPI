@@ -2,6 +2,7 @@
 // Ported verbatim from docs/design/prototype-copy/user/perpustakaan_saya_desktop.html (inline <script>, 451 lines).
 // Only this wrapper is new: the module runs once the DOM is ready and only on its own page.
 import { onReady } from '../../shared.js';
+import { requestJson } from '../../shared/http.js';
 
 onReady(function () {
     if (!document.querySelector('#librarySearch')) return;
@@ -151,17 +152,37 @@ onReady(function () {
           }
         }
 
-        function markAsFinished(bookTitle) {
-          const card = document.querySelector('.book-card[data-book-id="1"]');
+        /* Real completion: persists the final position through the backend, then repaints. */
+        async function markAsFinished(bookId) {
+          const card = document.querySelector(`.book-card[data-book-id="${bookId}"]`);
+          const total = card ? parseInt(card.dataset.totalPage || '0', 10) : 0;
+          const slug = card ? card.dataset.bookSlug : '';
+          const title = card ? card.dataset.title : 'Buku';
+
+          if (!slug || total < 1) {
+            showToast('Buku tidak dapat ditandai selesai.', 'error');
+            return;
+          }
+
+          try {
+            await requestJson('/akun/perpustakaan/' + encodeURIComponent(slug) + '/progress', {
+              method: 'PUT',
+              body: { position: total },
+            });
+          } catch (error) {
+            showToast((error && error.message) || 'Progress belum dapat disimpan.', 'error');
+            return;
+          }
+
           if (card) {
             card.dataset.status = 'completed';
             card.dataset.progress = '100';
-            card.dataset.currentPage = '268';
+            card.dataset.currentPage = String(total);
 
             const bar = card.querySelector('.card-progress-bar');
             const text = card.querySelector('.card-progress-text');
             if (bar) bar.style.width = '100%';
-            if (text) text.textContent = 'Halaman 268 / 268 • 100% Selesai';
+            if (text) text.textContent = `Halaman ${total} / ${total} • 100% Selesai`;
           }
 
           const continueSec = document.getElementById('continue-reading-section');
@@ -175,8 +196,32 @@ onReady(function () {
 
           updateTabCounts();
           renderBooks();
-          showToast(`"${bookTitle}" ditandai selesai dibaca!`, 'task_alt');
+          showToast(`"${title}" ditandai selesai dibaca!`, 'task_alt');
         }
+
+        /* The reader may have saved progress in another tab: re-read it when this tab is active. */
+        function refreshProgressFromServer() {
+          const meta = window.IKAPI_LIBRARY_DATA || {};
+          if (!meta.progressUrl) return;
+
+          requestJson(meta.progressUrl)
+            .then((payload) => {
+              const items = (payload && payload.data && payload.data.items) || [];
+              const changed = items.some((item) => {
+                const card = document.querySelector(`.book-card[data-book-id="${item.book_id}"]`);
+                if (!card) return false;
+
+                return parseInt(card.dataset.progress || '0', 10) !== Number(item.progress_percent || 0);
+              });
+
+              if (changed) window.location.reload();
+            })
+            .catch(() => {});
+        }
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') refreshProgressFromServer();
+        });
 
         function renderBooks() {
           const grid = document.getElementById('booksGrid');

@@ -6,6 +6,7 @@
 */
 import { onReady } from '../shared.js';
 import { requestJson } from '../shared/http.js';
+import { setCartBadge } from '../buyer/shared.js';
 
 onReady(function () {
     if (!document.querySelector('#cart-filled-view')) return;
@@ -46,6 +47,24 @@ onReady(function () {
         });
     }
 
+    /* Amounts always come from the persisted order payload, never from the DOM. */
+    function renderOrderAmounts(order) {
+        if (!order) return;
+
+        const subtotal = document.getElementById('order-details-subtotal');
+        const serviceFee = document.getElementById('order-details-service-fee');
+        const total = document.getElementById('order-details-total');
+
+        if (subtotal) subtotal.textContent = formatRupiah(order.subtotal ?? order.total ?? 0);
+        if (total) total.textContent = formatRupiah(order.total ?? 0);
+
+        if (serviceFee) {
+            serviceFee.textContent = Number(order.service_fee || 0) > 0
+                ? formatRupiah(order.service_fee)
+                : 'Gratis';
+        }
+    }
+
     function syncOrderIdLabels(reference) {
         if (!reference) return;
 
@@ -68,6 +87,26 @@ onReady(function () {
         return 'checkout-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
     }
 
+    /* Server reasons -> buyer-readable copy (never a raw exception). */
+    function checkoutErrorMessage(error) {
+        const code = error && error.code;
+
+        if (code === 'cart_empty') return 'Keranjang belanja masih kosong.';
+        if (code === 'invalid_items') return 'Buku sudah tidak tersedia dalam katalog.';
+        if (code === 'price_changed') return 'Harga buku berubah. Silakan periksa kembali pesanan.';
+        if (code === 'checkout_conflict') return (error && error.message) || 'Sesi checkout sudah tidak berlaku. Silakan muat ulang keranjang.';
+
+        const errors = error && error.errors;
+        if (errors) {
+            const first = Object.keys(errors)[0];
+            if (first && Array.isArray(errors[first]) && errors[first].length > 0) {
+                return errors[first][0];
+            }
+        }
+
+        return (error && error.message) || 'Pesanan belum dapat dibuat. Silakan coba lagi.';
+    }
+
     function setCheckoutButtonBusy(busy) {
         const button = document.getElementById('btn-checkout');
         if (!button) return;
@@ -84,6 +123,7 @@ onReady(function () {
         if (realOrder) {
             currentSessionOrderId = realOrder.reference || '';
             renderOrderDetails(realOrderItems(realOrder));
+            renderOrderAmounts(realOrder);
             syncOrderIdLabels(currentSessionOrderId);
             window.IkapiCheckoutPayment?.setOrderContext?.(realOrder);
             window.IkapiCheckoutPayment?.open?.(currentSessionOrderId);
@@ -129,10 +169,16 @@ onReady(function () {
             });
 
             setOrderContext(order.data);
-            window.IkapiCart?.recalculate();
+
+            const cartSummary = order.data && order.data.cart;
+            if (cartSummary) {
+                setCartBadge(cartSummary.count || 0);
+                window.IkapiCart?.applySummary?.(cartSummary);
+            }
+
+            toast('Pesanan berhasil dibuat. Lanjutkan pembayaran.', 'check_circle');
         } catch (error) {
-            const message = (error && error.message) || 'Pesanan belum dapat dibuat. Silakan coba lagi.';
-            toast(message, 'error');
+            toast(checkoutErrorMessage(error), 'error');
         } finally {
             creating = false;
             setCheckoutButtonBusy(false);
@@ -146,6 +192,7 @@ onReady(function () {
         window.IkapiCheckoutOrder = order;
         currentSessionOrderId = order.reference || '';
         renderOrderDetails(realOrderItems(order));
+        renderOrderAmounts(order);
         syncOrderIdLabels(currentSessionOrderId);
         window.IkapiCheckoutPayment?.setOrderContext?.(order);
         window.IkapiCheckoutPayment?.open?.(currentSessionOrderId);
@@ -156,6 +203,23 @@ onReady(function () {
     document.addEventListener('ikapi:cart:checkout-requested', (event) => {
         void beginCheckout(event.detail);
     });
+
+    /* Resume an existing pending order without creating a second one (?order=<id>). */
+    async function resumeExistingOrder(orderId) {
+        try {
+            const payload = await requestJson('/akun/pesanan/' + Number(orderId));
+            if (!setOrderContext(payload.data)) {
+                toast('Pesanan tidak dapat dimuat.', 'error');
+            }
+        } catch (error) {
+            toast(checkoutErrorMessage(error), 'error');
+        }
+    }
+
+    const resumeOrderId = new URLSearchParams(window.location.search).get('order');
+    if (resumeOrderId) {
+        void resumeExistingOrder(resumeOrderId);
+    }
 
     Object.assign(window, {
         triggerDirectPaymentModal: () => {

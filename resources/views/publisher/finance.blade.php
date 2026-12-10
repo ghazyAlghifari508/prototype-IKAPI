@@ -101,7 +101,7 @@
         <span class="material-symbols-outlined text-[18px]">refresh</span><span>Coba Lagi</span>
       </button>
     </div>
-    <p id="retry-note" class="mt-3 hidden text-[12px] leading-relaxed text-muted">Pemuatan ulang disimulasikan pada prototype ini.</p>
+    <p id="retry-note" class="mt-3 hidden text-[12px] leading-relaxed text-muted">Muat ulang halaman untuk mengambil data terbaru.</p>
   </div>
 
   <!-- MAIN DATA VIEW -->
@@ -192,7 +192,7 @@
           <ul class="mt-2 space-y-1.5 text-[12.5px] leading-relaxed text-muted">
             <li>Minimum pencairan Rp 100.000.</li>
             <li>Pengajuan di atas Rp 5.000.000 memerlukan verifikasi tambahan.</li>
-            <li>Ketentuan pada prototype ini adalah data simulasi.</li>
+            <li>Pencairan ditransfer ke rekening penerima setelah diverifikasi tim keuangan.</li>
           </ul>
         </div>
       </section>
@@ -272,7 +272,7 @@
         <div class="flex items-baseline justify-between gap-4"><dt class="text-muted">Rekening tujuan</dt><dd class="text-ink" id="confirm-bank">-</dd></div>
         <div class="flex items-baseline justify-between gap-4"><dt class="text-muted">Penerima</dt><dd class="text-ink">PT Kiblat Buku Utama</dd></div>
       </dl>
-      <p class="mt-4 text-[12px] leading-relaxed text-muted">Pengajuan pada prototype ini tidak dikirim ke sistem perbankan.</p>
+      <p class="mt-4 text-[12px] leading-relaxed text-muted">Pengajuan dicatat dan menunggu verifikasi tim keuangan sebelum ditransfer ke rekening tujuan.</p>
       <div class="mt-5 flex items-center justify-end gap-2 border-t border-divider pt-4">
         <button type="button" data-close-confirm="" class="focus-ring inline-flex h-10 items-center rounded-xl border border-border px-4 text-[14px] font-semibold text-ink hover:bg-neutral">Kembali</button>
         <button type="button" id="btn-submit" class="focus-ring inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-[14px] font-semibold text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60">
@@ -286,7 +286,7 @@
     <div class="absolute inset-0 bg-[#222225]/45" data-close-success=""></div>
     <div class="relative mx-auto mt-24 max-h-[calc(100vh-4rem)] w-[calc(100%-2rem)] max-w-[420px] overflow-y-auto rounded-2xl border border-border bg-white p-5 shadow-[0_24px_60px_rgba(34,34,37,0.18)] sm:p-6" role="dialog" aria-modal="true" aria-labelledby="success-title">
       <h2 id="success-title" class="text-[18px] font-bold tracking-tight text-ink">Pengajuan Diterima</h2>
-      <p class="mt-1 text-[13px] leading-relaxed text-muted">Pengajuan pencairan telah tercatat pada prototype ini dan menunggu proses berikutnya.</p>
+      <p class="mt-1 text-[13px] leading-relaxed text-muted">Pengajuan pencairan telah tercatat dan menunggu proses verifikasi tim keuangan.</p>
       <dl class="mt-4 space-y-2.5 text-[13px]">
         <div class="flex items-baseline justify-between gap-4"><dt class="text-muted">No. pengajuan</dt><dd class="num font-semibold text-ink" id="success-number">-</dd></div>
         <div class="flex items-baseline justify-between gap-4"><dt class="text-muted">Nominal</dt><dd class="num font-semibold text-ink" id="success-amount">-</dd></div>
@@ -316,7 +316,7 @@
       </dl>
       <div class="mt-4 rounded-xl border border-border p-3.5">
         <p class="text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Bukti transfer</p>
-        <p class="mt-1 text-[13px] leading-relaxed text-ink" id="detail-proof">Belum tersedia dalam prototype ini.</p>
+        <p class="mt-1 text-[13px] leading-relaxed text-ink" id="detail-proof">Belum tersedia.</p>
       </div>
       <div class="mt-5 flex items-center justify-end gap-2 border-t border-divider pt-4">
         <button type="button" data-close-detail="" class="focus-ring inline-flex h-10 items-center rounded-xl border border-border px-4 text-[14px] font-semibold text-ink hover:bg-neutral">Tutup</button>
@@ -328,5 +328,6 @@
 @push('head')
 <script>
   window.IKAPI_P8 = { page: 'finance' };
+  window.IKAPI_P8_DATA = @json($portal);
 </script>
 @endpush

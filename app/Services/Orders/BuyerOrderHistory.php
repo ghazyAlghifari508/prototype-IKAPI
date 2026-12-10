@@ -78,6 +78,19 @@ final class BuyerOrderHistory
             && $order->paid_at !== null
             && $order->payments->where('status', PaymentStatus::Paid)->count() === 1;
 
+        $pendingPayment = $order->payments
+            ->filter(static fn (Payment $payment): bool => $payment->status === PaymentStatus::Pending)
+            ->sortByDesc('id')
+            ->first();
+
+        $deadlineOpen = $order->payment_expires_at === null
+            || ! CarbonImmutable::parse((string) $order->payment_expires_at)->isPast();
+
+        $resumable = $order->status === OrderStatus::AwaitingPayment
+            && $pendingPayment instanceof Payment
+            && $deadlineOpen
+            && ! in_array((string) $pendingPayment->gateway_status, ['settlement', 'capture'], true);
+
         return [
             'id' => (string) $order->reference,
             'order_id' => (int) $order->id,
@@ -103,6 +116,13 @@ final class BuyerOrderHistory
             'review_progress' => $this->reviewProgress($reviewed, $totalItems),
             'can_review' => $paid && $reviewed < $totalItems,
             'all_reviewed' => $totalItems > 0 && $reviewed === $totalItems,
+            'can_resume_payment' => $resumable,
+            'can_continue_payment' => $resumable || ($order->status === OrderStatus::AwaitingPayment && $deadlineOpen),
+            'continue_url' => $resumable
+                ? route('cart').'?payment='.(int) $pendingPayment->id
+                : ($order->status === OrderStatus::AwaitingPayment && $deadlineOpen
+                    ? route('cart').'?order='.(int) $order->id
+                    : null),
             'detail_url' => route('orders.show', $order->id),
             'review_url' => route('orders.show', $order->id).'#ulasan-pembelian',
             'first_book_slug' => (string) ($firstItem?->book->slug ?? ''),

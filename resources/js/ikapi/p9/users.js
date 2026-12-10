@@ -2,6 +2,7 @@
 // Ported verbatim from docs/design/prototype-copy/admin/kelola_pengguna_desktop.html (inline <script>, 488 lines).
 // Only this wrapper is new: module scope and the app route names.
 import { onReady } from '../shared.js';
+import { requestJson } from '../shared/http.js';
 
 onReady(function () {
     if (!document.querySelector('#user-search')) return;
@@ -12,7 +13,11 @@ onReady(function () {
       var $ = function (id) { return document.getElementById(id); };
 
       /* Demo dataset carried over from the existing page. No buyer accounts exist in the repo. */
-      var BASE_USERS = [
+      var SERVER = window.IKAPI_P9_DATA || {};
+      var serverBacked = SERVER.serverBacked === true;
+      var endpoints = SERVER.endpoints || {};
+
+      var DEMO_USERS = [
         {
           key: 'mizan', reg: 'REG-2026-088', name: 'PT Mizan Pustaka Utama', role: 'penerbit',
           pj: 'Ahmad Fuadi, M.Hum', email: 'ahmad.fuadi@mizan.co.id', phone: '+62 22 7834 1120',
@@ -42,6 +47,8 @@ onReady(function () {
           registration: 'rejected', account: 'inactive', reason: 'Nomor anggota IKAPI belum sesuai dengan data keanggotaan.'
         }
       ];
+
+      var BASE_USERS = serverBacked ? (SERVER.users || []) : DEMO_USERS;
 
       var users = BASE_USERS.map(function (u) { return Object.assign({}, u); });
       var ui = { tab: 'pending', query: '', role: 'all', status: 'all', page: 1, pageSize: 10, demo: 'A' };
@@ -292,11 +299,32 @@ onReady(function () {
       $('btn-confirm-approve').addEventListener('click', function () {
         var u = byKey(selectedKey);
         if (!u) return;
-        u.registration = 'approved';
-        u.account = 'active';
-        $('modal-approve').classList.add('hidden');
-        refreshSelectedAndList(u);
-        toast('Pendaftaran disetujui pada state prototype ini.');
+
+        if (!serverBacked) {
+          u.registration = 'approved';
+          u.account = 'active';
+          $('modal-approve').classList.add('hidden');
+          refreshSelectedAndList(u);
+          toast('Pendaftaran disetujui pada state prototype ini.');
+          return;
+        }
+
+        var button = $('btn-confirm-approve');
+        button.disabled = true;
+
+        requestJson(endpoints.approve.replace('__ID__', u.id), { method: 'POST' })
+          .then(function (payload) {
+            u.registration = 'approved';
+            u.account = 'active';
+            $('modal-approve').classList.add('hidden');
+            refreshSelectedAndList(u);
+            toast((payload && payload.message) || 'Pendaftaran penerbit disetujui.');
+          })
+          .catch(function (error) {
+            $('modal-approve').classList.add('hidden');
+            toast((error && error.message) || 'Pendaftaran belum dapat disetujui.', 'error');
+          })
+          .finally(function () { button.disabled = false; });
       });
 
       $('btn-confirm-reject').addEventListener('click', function () {
@@ -309,21 +337,61 @@ onReady(function () {
         $('reject-error').classList.add('hidden');
         var u = byKey(selectedKey);
         if (!u) return;
-        u.registration = 'rejected';
-        u.account = 'inactive';
-        u.reason = reason;
-        $('modal-reject').classList.add('hidden');
-        refreshSelectedAndList(u);
-        toast('Pendaftaran ditolak pada state prototype ini.');
+
+        if (!serverBacked) {
+          u.registration = 'rejected';
+          u.reason = reason;
+          $('modal-reject').classList.add('hidden');
+          refreshSelectedAndList(u);
+          toast('Pendaftaran ditolak pada state prototype ini.');
+          return;
+        }
+
+        var button = $('btn-confirm-reject');
+        button.disabled = true;
+
+        requestJson(endpoints.reject.replace('__ID__', u.id), { method: 'POST', body: { reason: reason } })
+          .then(function (payload) {
+            u.registration = 'rejected';
+            u.reason = reason;
+            $('modal-reject').classList.add('hidden');
+            refreshSelectedAndList(u);
+            toast((payload && payload.message) || 'Pendaftaran penerbit ditolak.');
+          })
+          .catch(function (error) {
+            $('modal-reject').classList.add('hidden');
+            toast((error && error.message) || 'Pendaftaran belum dapat ditolak.', 'error');
+          })
+          .finally(function () { button.disabled = false; });
       });
 
       $('btn-confirm-deactivate').addEventListener('click', function () {
         var u = byKey(selectedKey);
         if (!u) return;
-        u.account = 'inactive';
-        $('modal-deactivate').classList.add('hidden');
-        refreshSelectedAndList(u);
-        toast('Akun dinonaktifkan pada state prototype ini.');
+
+        if (!serverBacked) {
+          u.account = 'inactive';
+          $('modal-deactivate').classList.add('hidden');
+          refreshSelectedAndList(u);
+          toast('Akun dinonaktifkan pada state prototype ini.');
+          return;
+        }
+
+        var button = $('btn-confirm-deactivate');
+        button.disabled = true;
+
+        requestJson(endpoints.deactivate.replace('__ID__', u.user_id), { method: 'POST' })
+          .then(function (payload) {
+            u.account = 'inactive';
+            $('modal-deactivate').classList.add('hidden');
+            refreshSelectedAndList(u);
+            toast((payload && payload.message) || 'Akun berhasil dinonaktifkan.');
+          })
+          .catch(function (error) {
+            $('modal-deactivate').classList.add('hidden');
+            toast((error && error.message) || 'Akun belum dapat dinonaktifkan.', 'error');
+          })
+          .finally(function () { button.disabled = false; });
       });
 
       function refreshSelectedAndList(u) {
@@ -374,6 +442,13 @@ onReady(function () {
 
       /* ---------- demo scenarios ---------- */
       var demoToggle = $('demo-toggle'), demoMenu = $('demo-menu');
+
+      if (serverBacked) {
+        /* Real rows are authoritative: the demo scenarios are not offered. */
+        if (demoToggle) demoToggle.classList.add('hidden');
+        if (demoMenu) demoMenu.classList.add('hidden');
+      }
+
       function closeDemo() { demoMenu.classList.add('hidden'); demoToggle.setAttribute('aria-expanded', 'false'); }
       function syncDemoMenu() {
         document.querySelectorAll('.demo-item').forEach(function (b) {
@@ -440,7 +515,8 @@ onReady(function () {
       });
 
       /* ---------- notifications / sidebar / keyboard ---------- */
-      var notifBtn = $('btn-notif'), notifPanel = $('notif-panel');
+      var notifBtn = $('btn-notif') || document.createElement('button');
+      var notifPanel = $('notif-panel') || document.createElement('div');
       notifBtn.addEventListener('click', function () {
         var open = notifPanel.classList.contains('hidden');
         notifPanel.classList.toggle('hidden', !open);
@@ -467,7 +543,9 @@ onReady(function () {
         closeSidebar();
       });
 
-      var sidebar = $('publisher-sidebar'), scrim = $('sidebar-scrim'), toggle = $('sidebar-toggle');
+      var sidebar = $('publisher-sidebar') || document.createElement('aside');
+      var scrim = $('sidebar-scrim') || document.createElement('div');
+      var toggle = $('sidebar-toggle') || document.createElement('button');
       function openSidebar() {
         sidebar.classList.add('is-open');
         scrim.classList.remove('hidden');

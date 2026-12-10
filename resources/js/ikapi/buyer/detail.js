@@ -12,7 +12,7 @@
 |   - injected content is escaped (the prototype builds it with raw template strings)
 |   - inline onclick handlers were replaced by data hooks
 */
-import { onReady, showToast, bumpCartBadge } from './shared.js';
+import { onReady, showToast, addToCart, setCartBadge } from './shared.js';
 
 onReady(function () {
     var section = document.getElementById('book-detail');
@@ -72,31 +72,48 @@ onReady(function () {
     }
 
     /* ------------------------------------------------------------------ cart + wishlist */
-    function handleAddToCart(title) {
-        bumpCartBadge();
+    async function handleAddToCart(bookId, title) {
+        if (!bookId) return;
+
         var btn = $('btnAddToCart');
         var label = $('btnAddToCartText');
-        if (btn && label) {
-            var original = label.textContent;
-            label.textContent = 'Ditambahkan';
-            btn.classList.add('bg-primary-hover');
-            window.setTimeout(function () {
-                label.textContent = original;
-                btn.classList.remove('bg-primary-hover');
-            }, 1500);
+        var name = title || bookName();
+
+        try {
+            var payload = await addToCart(bookId);
+            if (!payload) return;
+
+            setCartBadge(payload.data.count);
+
+            if (btn && label) {
+                var original = label.textContent;
+                label.textContent = payload.created ? 'Ditambahkan' : 'Sudah di Keranjang';
+                btn.classList.add('bg-primary-hover');
+                window.setTimeout(function () {
+                    label.textContent = original;
+                    btn.classList.remove('bg-primary-hover');
+                }, 1500);
+            }
+
+            showToast(payload.created
+                ? '"' + name + '" berhasil ditambahkan ke keranjang'
+                : '"' + name + '" sudah ada di keranjang');
+        } catch (error) {
+            showToast((error && error.message) || 'Buku belum dapat ditambahkan ke keranjang');
         }
-        showToast('"' + (title || bookName()) + '" berhasil ditambahkan ke keranjang');
     }
 
     var addBtn = $('btnAddToCart');
-    if (addBtn) addBtn.addEventListener('click', function () { handleAddToCart(addBtn.getAttribute('data-book-title') || bookName()); });
+    if (addBtn) addBtn.addEventListener('click', function () {
+        handleAddToCart(addBtn.getAttribute('data-book-id'), addBtn.getAttribute('data-book-title') || bookName());
+    });
 
     document.querySelectorAll('.btn-add-to-cart').forEach(function (btn) {
         btn.addEventListener('click', function (event) {
             event.preventDefault();
             var card = btn.closest('article');
             var title = btn.getAttribute('data-book-title') || (card ? (card.querySelector('h3') || {}).textContent : '') || 'Buku';
-            handleAddToCart(title.trim());
+            handleAddToCart(btn.getAttribute('data-book-id'), title.trim());
         });
     });
 

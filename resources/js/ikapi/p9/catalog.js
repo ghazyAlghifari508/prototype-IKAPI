@@ -2,6 +2,7 @@
 // Ported verbatim from docs/design/prototype-copy/admin/pengawasan_katalog_buku_global_desktop.html (inline <script>, 618 lines).
 // Only this wrapper is new: module scope and the app route names.
 import { onReady } from '../shared.js';
+import { requestJson } from '../shared/http.js';
 
 onReady(function () {
     if (!document.querySelector('#cat-search')) return;
@@ -12,9 +13,15 @@ onReady(function () {
       var $ = function (id) { return document.getElementById(id); };
       var rupiah = function (n) { return 'Rp ' + Number(n).toLocaleString('id-ID'); };
 
+      /* Server payload injected by admin/catalog.blade.php. Without it the module keeps the
+         prototype dataset below (demo scenarios only). */
+      var SERVER = window.IKAPI_P9_DATA || null;
+      var serverBacked = SERVER !== null;
+      var endpoints = (SERVER && SERVER.endpoints) || {};
+
       /* Demo dataset carried over from the existing page. Titles are not present in the
          local asset folder, so covers render as a neutral placeholder. */
-      var BASE_REPORTS = [
+      var DEMO_REPORTS = [
         {
           id: 'LPR-2026-041', book: 'Sang Pemimpi', author: 'Andrea Hirata', isbn: '978-602-291-001-5',
           publisher: 'PT Mizan Pustaka Utama', publisherMeta: 'Anggota IKAPI Jawa Barat',
@@ -32,10 +39,13 @@ onReady(function () {
         }
       ];
 
-      var BASE_CATALOG = [
+      var DEMO_CATALOG = [
         { id: 'BK-101', book: 'Pulang', author: 'Leila S. Chudori', publisher: 'Kepustakaan Populer Gramedia', format: 'EPUB - 5.1 MB', price: 89000, sold: 842, status: 'terbit' },
         { id: 'BK-102', book: 'Cantik Itu Luka', author: 'Eka Kurniawan', publisher: 'Gramedia Pustaka Utama', format: 'PDF - 18.4 MB', price: 105000, sold: 1412, status: 'terbit' }
       ];
+
+      var BASE_REPORTS = serverBacked ? (SERVER.reports || []) : DEMO_REPORTS;
+      var BASE_CATALOG = serverBacked ? (SERVER.catalog || []) : DEMO_CATALOG;
 
       var reports = BASE_REPORTS.map(function (r) { return Object.assign({}, r); });
       var catalog = BASE_CATALOG.map(function (c) { return Object.assign({}, c); });
@@ -53,6 +63,33 @@ onReady(function () {
       }
       function openReports() { return reports.filter(function (r) { return r.reportStatus === 'baru'; }); }
       function byId(id) { return reports.filter(function (r) { return r.id === id; })[0]; }
+      function byCatalogId(id) { return catalog.filter(function (c) { return String(c.id) === String(id); })[0]; }
+
+      /* A server failure is never rendered as a success: HttpError.message wins, then the first
+         field error, and the text lands in the page note plus the caller's own error slot. */
+      function failMessage(error, fallback) {
+        var message = (error && error.message) || fallback;
+        var errors = error && error.errors;
+
+        for (var field in errors) {
+          if (Object.prototype.hasOwnProperty.call(errors, field) && errors[field] && errors[field][0]) {
+            message = errors[field][0];
+            break;
+          }
+        }
+
+        return message;
+      }
+      function showFail(error, targetId, fallback) {
+        var message = failMessage(error, fallback);
+        if (targetId && $(targetId)) {
+          var el = $(targetId);
+          el.textContent = message;
+          el.classList.remove('hidden');
+        }
+        note(message);
+        return message;
+      }
 
       /* ---------- filtering ---------- */
       function filterReports() {
@@ -269,6 +306,18 @@ onReady(function () {
           btn.setAttribute('data-open-catalog', c.id);
           tdAction.appendChild(btn);
 
+          if (serverBacked) {
+            var statusBtn = document.createElement('button');
+            statusBtn.type = 'button';
+            statusBtn.className = c.status === 'terbit'
+              ? 'focus-ring ml-1 rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-[#B42318] transition-colors hover:bg-soft'
+              : 'focus-ring ml-1 rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-primary transition-colors hover:bg-soft';
+            statusBtn.textContent = c.status === 'terbit' ? 'Nonaktifkan' : 'Aktifkan';
+            statusBtn.setAttribute('data-book-action', c.status === 'terbit' ? 'takedown' : 'restore');
+            statusBtn.setAttribute('data-book-id', c.id);
+            tdAction.appendChild(statusBtn);
+          }
+
           tr.appendChild(tdBook); tr.appendChild(tdPub); tr.appendChild(tdFormat);
           tr.appendChild(tdPrice); tr.appendChild(tdStatus); tr.appendChild(tdAction);
           tbody.appendChild(tr);
@@ -377,61 +426,146 @@ onReady(function () {
         }
         var cat = e.target.closest('[data-open-catalog]');
         if (cat) {
-          var id = cat.getAttribute('data-open-catalog');
-          var c = catalog.filter(function (x) { return x.id === id; })[0];
+          var c = byCatalogId(cat.getAttribute('data-open-catalog'));
           if (c) openCatalogDrawer(c, cat);
+          return;
+        }
+        var bookAction = e.target.closest('[data-book-action]');
+        if (bookAction) {
+          var entry = byCatalogId(bookAction.getAttribute('data-book-id'));
+          if (!entry) return;
+          if (bookAction.getAttribute('data-book-action') === 'takedown') {
+            openTakedownModal({ kind: 'catalog', id: entry.id, bookId: entry.id, book: entry.book, publisher: entry.publisher });
+            return;
+          }
+          restoreBook(entry, bookAction);
         }
       });
 
+      /* ---------- catalog book status ---------- */
+      function restoreBook(entry, button) {
+        if (!serverBacked) return;
+
+        button.disabled = true;
+        note('');
+
+        requestJson(endpoints.restore.replace('__ID__', entry.id), { method: 'POST' })
+          .then(function (payload) {
+            var book = (payload && payload.data && payload.data.book) || {};
+            entry.status = book.status === 'published' ? 'terbit' : entry.status;
+            render();
+            toast((payload && payload.message) || 'Buku diterbitkan kembali.');
+          })
+          .catch(function (error) {
+            showFail(error, null, 'Buku belum dapat diaktifkan kembali.');
+          })
+          .finally(function () { button.disabled = false; });
+      }
+
       /* ---------- takedown ---------- */
-      $('btn-takedown').addEventListener('click', function () {
-        var r = byId(selectedId);
-        var c = catalog.filter(function (x) { return x.id === selectedId; })[0];
-        var book = r ? r.book : (c ? c.book : null);
-        var pub = r ? r.publisher : (c ? c.publisher : '');
-        if (!book) return;
-        $('takedown-book').textContent = book;
-        $('takedown-publisher').textContent = pub;
+      var pendingTakedown = null;
+
+      /* One confirmation modal serves both entries into a takedown: a pending book report (the
+         report is actioned, which takes its book down) and a catalog row. */
+      function openTakedownModal(entry) {
+        pendingTakedown = entry;
+        $('takedown-book').textContent = entry.book;
+        $('takedown-publisher').textContent = entry.publisher;
         $('takedown-reason').value = '';
+        $('takedown-error').textContent = 'Alasan penonaktifan wajib diisi.';
         $('takedown-error').classList.add('hidden');
         $('modal-takedown').classList.remove('hidden');
         $('takedown-reason').focus();
+      }
+
+      function closeTakedownModal() {
+        pendingTakedown = null;
+        $('modal-takedown').classList.add('hidden');
+      }
+
+      $('btn-takedown').addEventListener('click', function () {
+        var r = byId(selectedId);
+        if (r) {
+          openTakedownModal({ kind: 'report', id: r.reportId, bookId: r.bookId, book: r.book, publisher: r.publisher });
+          return;
+        }
+        var c = byCatalogId(selectedId);
+        if (c) openTakedownModal({ kind: 'catalog', id: c.id, bookId: c.id, book: c.book, publisher: c.publisher });
       });
 
       document.querySelectorAll('[data-close-takedown]').forEach(function (el) {
-        el.addEventListener('click', function () { $('modal-takedown').classList.add('hidden'); });
+        el.addEventListener('click', closeTakedownModal);
       });
 
       $('btn-confirm-takedown').addEventListener('click', function () {
-        if (takedownBusy) return;
+        if (takedownBusy || !pendingTakedown) return;
+
         var reason = $('takedown-reason').value.trim();
         if (!reason) {
+          $('takedown-error').textContent = 'Alasan penonaktifan wajib diisi.';
           $('takedown-error').classList.remove('hidden');
           $('takedown-reason').focus();
           return;
         }
         $('takedown-error').classList.add('hidden');
 
+        var entry = pendingTakedown;
+
+        if (!serverBacked) {
+          var local = entry.kind === 'report' ? byId(selectedId) : byCatalogId(entry.id);
+          if (local) {
+            if (entry.kind === 'report') { local.pubStatus = 'nonaktif'; local.reportStatus = 'ditutup'; local.decision = 'Buku dinonaktifkan. Alasan: ' + reason; }
+            else local.status = 'nonaktif';
+          }
+          closeTakedownModal();
+          render();
+          closeDrawer();
+          toast('Status publikasi buku diperbarui pada state prototype ini.');
+          return;
+        }
+
         takedownBusy = true;
         var btn = $('btn-confirm-takedown');
         btn.disabled = true;
         $('takedown-label').textContent = 'Memproses...';
 
-        window.setTimeout(function () {
-          takedownBusy = false;
-          btn.disabled = false;
-          $('takedown-label').textContent = 'Nonaktifkan Buku';
+        var url = entry.kind === 'report'
+          ? endpoints.action.replace('__ID__', entry.id)
+          : endpoints.takedown.replace('__ID__', entry.id);
+        var body = entry.kind === 'report' ? { note: reason } : { reason: reason };
 
-          var r = byId(selectedId);
-          if (r) { r.pubStatus = 'nonaktif'; r.reportStatus = 'ditutup'; r.decision = 'Buku dinonaktifkan. Alasan: ' + reason; }
-          var c = catalog.filter(function (x) { return x.id === selectedId; })[0];
-          if (c) c.status = 'nonaktif';
+        requestJson(url, { method: 'POST', body: body })
+          .then(function (payload) {
+            var data = (payload && payload.data) || {};
+            note('');
 
-          $('modal-takedown').classList.add('hidden');
-          render();
-          closeDrawer();
-          toast('Status publikasi buku diperbarui pada state prototype ini.');
-        }, 600);
+            if (entry.kind === 'report') {
+              var r = byId(selectedId);
+              if (r) {
+                r.pubStatus = data.target_status === 'published' ? 'terbit' : 'nonaktif';
+                r.reportStatus = 'ditutup';
+                r.decision = 'Buku dinonaktifkan. Alasan: ' + reason;
+              }
+              var c = byCatalogId(entry.bookId);
+              if (c) c.status = 'nonaktif';
+            } else {
+              var book = byCatalogId(entry.id);
+              if (book) book.status = data.book && data.book.status === 'published' ? 'terbit' : 'nonaktif';
+            }
+
+            closeTakedownModal();
+            render();
+            closeDrawer();
+            toast((payload && payload.message) || 'Buku dinonaktifkan dari katalog.');
+          })
+          .catch(function (error) {
+            showFail(error, 'takedown-error', 'Buku belum dapat dinonaktifkan.');
+          })
+          .finally(function () {
+            takedownBusy = false;
+            btn.disabled = false;
+            $('takedown-label').textContent = 'Nonaktifkan Buku';
+          });
       });
 
       /* ---------- close report ---------- */
@@ -450,12 +584,35 @@ onReady(function () {
       $('btn-confirm-close-report').addEventListener('click', function () {
         var r = byId(selectedId);
         if (!r) { $('modal-close-report').classList.add('hidden'); return; }
-        r.reportStatus = 'ditutup';
-        r.decision = 'Laporan ditutup tanpa perubahan status publikasi.';
-        $('modal-close-report').classList.add('hidden');
-        render();
-        closeDrawer();
-        toast('Laporan ditandai selesai pada state prototype ini.');
+
+        if (!serverBacked) {
+          r.reportStatus = 'ditutup';
+          r.decision = 'Laporan ditutup tanpa perubahan status publikasi.';
+          $('modal-close-report').classList.add('hidden');
+          render();
+          closeDrawer();
+          toast('Laporan ditandai selesai pada state prototype ini.');
+          return;
+        }
+
+        var button = $('btn-confirm-close-report');
+        button.disabled = true;
+        note('');
+
+        requestJson(endpoints.dismiss.replace('__ID__', r.reportId), { method: 'POST' })
+          .then(function (payload) {
+            r.reportStatus = 'ditutup';
+            r.decision = 'Laporan ditutup tanpa perubahan status publikasi.';
+            $('modal-close-report').classList.add('hidden');
+            render();
+            closeDrawer();
+            toast((payload && payload.message) || 'Laporan diabaikan. Tidak ada tindakan pada konten.');
+          })
+          .catch(function (error) {
+            $('modal-close-report').classList.add('hidden');
+            showFail(error, null, 'Laporan belum dapat ditutup.');
+          })
+          .finally(function () { button.disabled = false; });
       });
 
       /* ---------- toolbar ---------- */
@@ -496,6 +653,11 @@ onReady(function () {
 
       /* ---------- demo scenarios ---------- */
       var demoToggle = $('demo-toggle'), demoMenu = $('demo-menu');
+
+      if (serverBacked) {
+        demoToggle.classList.add('hidden');
+        demoMenu.classList.add('hidden');
+      }
       function closeDemo() { demoMenu.classList.add('hidden'); demoToggle.setAttribute('aria-expanded', 'false'); }
       function syncDemoMenu() {
         document.querySelectorAll('.demo-item').forEach(function (b) {
@@ -527,6 +689,8 @@ onReady(function () {
       }
 
       function applyDemo(s) {
+        if (serverBacked) return;
+
         ui.demo = s;
         resetAll();
 
@@ -570,7 +734,8 @@ onReady(function () {
       });
 
       /* ---------- notifications / sidebar / keyboard ---------- */
-      var notifBtn = $('btn-notif'), notifPanel = $('notif-panel');
+      var notifBtn = $('btn-notif') || document.createElement('button');
+      var notifPanel = $('notif-panel') || document.createElement('div');
       notifBtn.addEventListener('click', function () {
         var open = notifPanel.classList.contains('hidden');
         notifPanel.classList.toggle('hidden', !open);
@@ -596,7 +761,9 @@ onReady(function () {
         closeSidebar();
       });
 
-      var sidebar = $('publisher-sidebar'), scrim = $('sidebar-scrim'), toggle = $('sidebar-toggle');
+      var sidebar = $('publisher-sidebar') || document.createElement('aside');
+      var scrim = $('sidebar-scrim') || document.createElement('div');
+      var toggle = $('sidebar-toggle') || document.createElement('button');
       function openSidebar() {
         sidebar.classList.add('is-open');
         scrim.classList.remove('hidden');

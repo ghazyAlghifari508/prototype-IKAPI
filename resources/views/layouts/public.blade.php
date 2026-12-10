@@ -26,7 +26,16 @@
 
   @hasSection('no_header')
   @else
-  @php($viewer = \App\Support\Presentation\ViewerIdentity::current())
+  @php
+      $viewer = \App\Support\Presentation\ViewerIdentity::current();
+      $buyerForCart = auth()->user();
+      if ($viewer['authenticated'] && $buyerForCart instanceof \App\Models\User && $viewer['portal'] === 'buyer') {
+          $cartCount = app(\App\Services\Cart\CartService::class)->count($buyerForCart);
+      } else {
+          $sectionCount = trim($__env->yieldContent('cart_count'));
+          $cartCount = $sectionCount === '' ? null : (int) $sectionCount;
+      }
+  @endphp
   @include('partials.public.header', [
       'z' => trim($__env->yieldContent('header_z', 'z-50')),
       'container' => trim($__env->yieldContent('header_container', 'wide')),
@@ -36,7 +45,9 @@
       'accountInitials' => $viewer['initials'] !== '' ? $viewer['initials'] : null,
       'accountEmail' => $viewer['email'] !== '' ? $viewer['email'] : null,
       'accountAvatar' => $viewer['avatar_url'],
-      'cartCount' => $__env->yieldContent('cart_count') === '' ? null : (int) trim($__env->yieldContent('cart_count')),
+      // Authoritative cart count: the persisted cart of the signed-in buyer. The page section is
+      // only a fallback for demo/guest screens that have no session.
+      'cartCount' => $cartCount,
       'cartActive' => trim($__env->yieldContent('cart_active')) === '1',
       'currentRoute' => trim($__env->yieldContent('current_route')) ?: null,
       'searchPlaceholder' => trim($__env->yieldContent('search_placeholder', 'Cari judul, penulis, atau topik buku...')),

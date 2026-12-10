@@ -60,7 +60,6 @@
 
 @section('account', 'member')
 
-@section('cart_count', '2')
 
 @section('search_placeholder', 'Cari judul, penulis, atau topik buku...')
 
@@ -241,7 +240,7 @@
                   <span>Lanjutkan Membaca</span>
                   <span class="material-symbols-outlined text-[17px]">arrow_forward</span>
                 </a>
-                <button type="button" class="h-9 px-4 rounded-xl text-ink-muted hover:text-ink-body hover:bg-surface-neutral text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-transparent hover:border-border-subtle" onclick="markAsFinished('{{ $continueReading['title'] }}')">
+                <button type="button" class="h-9 px-4 rounded-xl text-ink-muted hover:text-ink-body hover:bg-surface-neutral text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-transparent hover:border-border-subtle" onclick="markAsFinished({{ $continueReading['id'] }})">
                   <span class="material-symbols-outlined text-[17px]">check_circle</span>
                   <span>Tandai Selesai</span>
                 </button>
@@ -303,7 +302,7 @@
                     $status = $ownedBook['status'];
                     $cover = $ownedBook['cover'] !== '' ? asset('assets/ikapi/'.$ownedBook['cover']) : asset('assets/ikapi/covers/B01.jpg');
                 @endphp
-                <article class="book-card group flex flex-col bg-white rounded-3xl p-4 sm:p-5 border border-border-subtle shadow-xs hover:border-[#673de666] transition-all" data-book-id="{{ $ownedBook['id'] }}" data-title="{{ $ownedBook['title'] }}" data-author="{{ $ownedBook['author'] }}" data-purchased="true" data-status="{{ $status }}" data-current-page="{{ (int) round($ownedBook['page_count'] * $progress / 100) }}" data-total-page="{{ $ownedBook['page_count'] }}" data-progress="{{ $progress }}" data-favorite="false">
+                <article class="book-card group flex flex-col bg-white rounded-3xl p-4 sm:p-5 border border-border-subtle shadow-xs hover:border-[#673de666] transition-all" data-book-id="{{ $ownedBook['id'] }}" data-book-slug="{{ $ownedBook['slug'] }}" data-title="{{ $ownedBook['title'] }}" data-author="{{ $ownedBook['author'] }}" data-purchased="true" data-status="{{ $status }}" data-current-page="{{ (int) round($ownedBook['page_count'] * $progress / 100) }}" data-total-page="{{ $ownedBook['page_count'] }}" data-progress="{{ $progress }}" data-favorite="false">
                   <div class="book-cover-container relative w-full aspect-[2/3] rounded-2xl overflow-hidden bg-surface-neutral mb-3 flex items-center justify-center border border-border-subtle shadow-xs">
                     <img src="{{ $cover }}" alt="Sampul {{ $ownedBook['title'] }}" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105">
                     <button type="button" aria-label="Favorit" class="btn-fav-card absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-[#ffffffe6] backdrop-blur-xs flex items-center justify-center text-ink-muted hover:text-red-600 hover:scale-110 transition-all shadow-xs cursor-pointer" onclick="toggleFavorite({{ $ownedBook['id'] }}, event)">
@@ -333,13 +332,18 @@
                       @endif
                     </div>
                     <div class="mt-3.5 pt-2.5 border-t border-border-subtle">
+                      @php($actionLabel = match ($status) {
+                          'reading' => 'Lanjutkan Membaca',
+                          'completed' => 'Baca Kembali',
+                          default => 'Baca E-Book',
+                      })
                       <a href="{{ $links('reader', ['book' => $ownedBook['slug']]) }}" data-path="reader" class="w-full h-9 rounded-xl {{ $status === 'reading' ? 'bg-primary hover:bg-primary-hover text-white font-bold shadow-xs' : 'border border-border-subtle bg-white hover:bg-surface-neutral text-ink-body font-semibold' }} text-[13px] flex items-center justify-center gap-1.5 transition-colors">
                         @if ($status === 'reading')
-                          <span>Lanjutkan Membaca</span>
+                          <span>{{ $actionLabel }}</span>
                           <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
                         @else
                           <span class="material-symbols-outlined text-[15px] text-primary">menu_book</span>
-                          <span>Mulai Baca</span>
+                          <span>{{ $actionLabel }}</span>
                         @endif
                       </a>
                     </div>
@@ -423,6 +427,12 @@
     </div>
   </div>
 @endsection
+
+@push('head')
+<script>
+  window.IKAPI_LIBRARY_DATA = @json(['progressUrl' => route('library.progress'), 'serverBacked' => true]);
+</script>
+@endpush
 
 @push('overlays')
   <div id="toastNotification" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-ink-body text-white shadow-xl text-[14px] font-medium border border-[#ffffff1a]">

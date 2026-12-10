@@ -40,9 +40,12 @@
         @endphp
         <article class="review-item py-4 first:pt-0 last:pb-0 flex flex-col gap-2" data-comment-id="review-{{ $review->id }}">
           <div class="flex items-start justify-between gap-3">
-            <div class="flex min-w-0 flex-col gap-0.5">
+            <div class="flex items-start gap-3 min-w-0">
+              @php($reviewerName = $review->user?->name ?? 'Pembeli')
+              <span class="w-9 h-9 rounded-full bg-primary text-white font-bold text-[13px] flex items-center justify-center shrink-0" aria-hidden="true">{{ \App\Support\Presentation\ViewerIdentity::initials($reviewerName) }}</span>
+              <div class="flex min-w-0 flex-col gap-0.5">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="review-author text-[14px] font-bold text-ink-body">{{ $review->user?->name ?? 'Pembeli' }}</span>
+                <span class="review-author text-[14px] font-bold text-ink-body">{{ $reviewerName }}</span>
                 @if ($verified)
                   <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">Pembelian Terverifikasi</span>
                 @endif
@@ -50,6 +53,7 @@
               <time class="text-[12px] text-ink-muted" datetime="{{ $date?->toDateString() }}">
                 {{ $date?->timezone('Asia/Jakarta')->locale('id')->translatedFormat('d F Y') }}
               </time>
+              </div>
             </div>
             <div class="flex items-center gap-2">
               <span class="flex items-center gap-0.5" aria-label="{{ $review->rating }} dari 5 bintang">

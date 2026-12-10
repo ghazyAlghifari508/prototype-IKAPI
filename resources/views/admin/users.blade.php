@@ -207,7 +207,7 @@
         <div class="flex justify-between gap-3"><dt class="text-muted">Penerbit</dt><dd class="text-right font-semibold text-ink" id="approve-name">-</dd></div>
         <div class="flex justify-between gap-3"><dt class="text-muted">No. pendaftaran</dt><dd class="num text-ink" id="approve-reg">-</dd></div>
       </dl>
-      <p class="mt-3 text-[12px] leading-relaxed text-muted">Status diperbarui pada state prototype ini saja, tanpa pengiriman email atau aktivasi akun nyata.</p>
+      <p class="mt-3 text-[12px] leading-relaxed text-muted">Persetujuan langsung mengaktifkan portal penerbit untuk akun ini dan tercatat pada log audit.</p>
       <div class="mt-5 flex items-center justify-end gap-2 border-t border-divider pt-4">
         <button type="button" data-close-approve="" class="focus-ring inline-flex h-10 items-center rounded-xl border border-border px-4 text-[14px] font-semibold text-ink hover:bg-neutral">Batal</button>
         <button type="button" id="btn-confirm-approve" class="focus-ring inline-flex h-10 items-center rounded-xl bg-primary px-4 text-[14px] font-semibold text-white hover:bg-primary-hover">Setujui</button>
@@ -252,5 +252,14 @@
 @push('head')
 <script>
   window.IKAPI_P9 = { page: 'users' };
+  window.IKAPI_P9_DATA = {
+    serverBacked: true,
+    users: @json($publisherApplications),
+    endpoints: {
+      approve: @json(route('admin.users.approve', ['profile' => '__ID__'])),
+      reject: @json(route('admin.users.reject', ['profile' => '__ID__'])),
+      deactivate: @json(route('admin.users.deactivate', ['user' => '__ID__']))
+    }
+  };
 </script>
 @endpush

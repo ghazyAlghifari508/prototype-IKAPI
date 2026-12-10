@@ -356,7 +356,7 @@
       <div class="mb-4 flex items-start justify-between gap-4">
         <div>
           <h2 id="modal-book-title" class="text-[18px] font-bold tracking-tight text-ink">Tambah Buku Baru</h2>
-          <p class="mt-0.5 text-[13px] text-muted">Metadata katalog. Unggah berkas e-book tidak termasuk pada prototype ini.</p>
+          <p class="mt-0.5 text-[13px] text-muted">Metadata katalog. Judul, penulis, dan harga wajib diisi.</p>
         </div>
         <button type="button" data-close-book="" aria-label="Tutup" class="focus-ring grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-neutral hover:text-ink">
           <span class="material-symbols-outlined text-[18px]">close</span>
@@ -420,5 +420,6 @@
 @push('head')
 <script>
   window.IKAPI_P8 = { page: 'books' };
+  window.IKAPI_P8_DATA = @json($portal);
 </script>
 @endpush

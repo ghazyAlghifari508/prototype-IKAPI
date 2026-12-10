@@ -7,12 +7,8 @@
 @php
     /** Links to screens of later phases resolve to '#' until their route exists: no dead route errors, no fake pages. */
     $links = fn (string $name, array $params = []) => \Illuminate\Support\Facades\Route::has($name) ? route($name, $params) : '#';
-    $cartBooks = $cartBooks ?? null;
-    $cartEmpty = is_array($cartBooks) && count($cartBooks) === 0;
-    $cartCount = is_array($cartBooks) ? count($cartBooks) : 2;
-    $cartTotal = is_array($cartBooks)
-        ? array_sum(array_map(static fn ($book): int => (int) $book->price, $cartBooks))
-        : 103000;
+    $cartEmpty = ((int) ($cart['count'] ?? 0)) === 0;
+    $cartCount = (int) ($cart['count'] ?? 0);
 @endphp
 
 @extends('layouts.public')
@@ -65,8 +61,6 @@
 @section('header_z', 'z-40')
 
 @section('current_route', 'cart')
-
-@section('cart_count', '2')
 
 @section('search_placeholder', 'Cari judul, penulis, atau topik buku...')
 

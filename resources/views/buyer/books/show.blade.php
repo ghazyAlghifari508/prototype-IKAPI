@@ -9,7 +9,6 @@
   invented copy (see docs/migration/p5-buyer-core.md).
 --}}
 @section('title', $book['title'].' — Detail Buku IKAPI Store Jawa Barat')
-@section('cart_count', '2')
 
 @section('content')
   @include('partials.buyer.books.hero', ['book' => $book])

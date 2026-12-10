@@ -177,3 +177,10 @@ html, body { margin: 0; padding: 0; }
   </article>
 </main>
 @endsection
+
+@push('head')
+<script>
+  window.IKAPI_P8 = { page: 'invoice' };
+  window.IKAPI_P8_DATA = @json($portal);
+</script>
+@endpush

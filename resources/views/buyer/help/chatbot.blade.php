@@ -74,7 +74,6 @@
 
 @section('header_container', 'narrow')
 
-@section('cart_count', '2')
 
 @section('search_placeholder', 'Cari judul, penulis, atau topik buku...')
 

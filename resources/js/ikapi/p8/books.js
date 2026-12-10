@@ -1,13 +1,21 @@
 // books - Portal Penerbit
 // Ported verbatim from docs/design/prototype-copy/penerbit/kelola_buku_desktop.html (inline <script>, 496 lines).
 // Only this wrapper is new: module scope, the demo fixture injection and the app route names.
+// Server-backed: rows, filters and mutations use window.IKAPI_P8_DATA from publisher/books.blade.php;
+// the demo rows in the table markup are only the fallback for a page without that payload.
 import { onReady } from '../shared.js';
+import { requestJson } from '../shared/http.js';
 
 onReady(function () {
     if (!document.querySelector('#book-form')) return;
 
     (function () {
       'use strict';
+
+      /* Server payload from publisher/books.blade.php; the demo rows in the table stay the fallback. */
+      var SERVER = window.IKAPI_P8_DATA || null;
+      var serverBacked = !!(SERVER && SERVER.serverBacked);
+      var endpoints = (SERVER && SERVER.endpoints) || {};
 
       var state = { query: '', filter: 'all', page: 1, pageSize: 5, demo: 'filled' };
       var demoQuery = '';
@@ -22,8 +30,11 @@ onReady(function () {
 
       var CHIP = {
         published: 'text-[12px] font-semibold text-[#0F7B4F]',
-        draft: 'text-[12px] font-semibold text-muted'
+        draft: 'text-[12px] font-semibold text-muted',
+        taken_down: 'text-[12px] font-semibold text-[#B42318]',
+        archived: 'text-[12px] font-semibold text-muted'
       };
+      var STATUS_LABEL = { published: 'Terbit', draft: 'Draft', taken_down: 'Ditarik', archived: 'Arsip' };
       var BTN_ICON = 'focus-ring grid h-8 w-8 place-items-center rounded-lg text-muted transition-colors hover:bg-neutral hover:text-ink';
 
       function data(tr) {
@@ -53,7 +64,7 @@ onReady(function () {
         statusCell.innerHTML = '';
         var chip = document.createElement('span');
         chip.className = CHIP[d.status] || CHIP.draft;
-        chip.textContent = d.status === 'published' ? 'Terbit' : 'Draft';
+        chip.textContent = STATUS_LABEL[d.status] || 'Draft';
         statusCell.appendChild(chip);
 
         var wrap = cell(tr, 'actions').firstElementChild;
@@ -100,6 +111,64 @@ onReady(function () {
           '</td>';
         paintRow(tr);
         return tr;
+      }
+
+      /* Re-paint an existing row from a server book payload (data-id stays the real book id). */
+      function writeRow(tr, d) {
+        tr.setAttribute('data-id', d.id);
+        tr.setAttribute('data-title', d.title);
+        tr.setAttribute('data-author', d.author);
+        tr.setAttribute('data-price', d.price);
+        tr.setAttribute('data-discount', d.discount);
+        tr.setAttribute('data-sold', d.sold);
+        tr.setAttribute('data-status', d.status);
+        tr.setAttribute('data-cover', d.cover);
+        var img = tr.querySelector('img');
+        if (img) { img.src = d.cover; img.alt = 'Sampul ' + d.title; }
+        paintRow(tr);
+      }
+
+      function applyBook(d) {
+        if (!d) return;
+        var tr = findRow(String(d.id));
+        if (tr) { writeRow(tr, d); } else { $('book-rows').appendChild(buildRow(d)); }
+      }
+
+      /* Refresh the table from the server payload once; the demo rows are only the fallback. */
+      function seedFromServer() {
+        var rows = $('book-rows');
+        if (!rows) return;
+        rows.innerHTML = '';
+        ((SERVER && SERVER.books) || []).forEach(function (b) { rows.appendChild(buildRow(b)); });
+      }
+
+      /* Mutations always go through the server; a failure is reported instead of faked. */
+      function postBookStatus(url, id) {
+        if (!url || !id) return;
+
+        requestJson(String(url).replace('__ID__', id), { method: 'POST' })
+          .then(function (payload) {
+            applyBook(payload && payload.data && payload.data.book);
+            render();
+            note((payload && payload.message) || 'Status buku diperbarui.');
+          })
+          .catch(function (error) {
+            note((error && error.message) || 'Status buku belum dapat diubah.');
+          });
+      }
+
+      function showFormError(error) {
+        var errors = (error && error.errors) || null;
+        var fieldMap = { title: 'title', author_name: 'author', price: 'price' };
+
+        if (errors) {
+          Object.keys(errors).forEach(function (field) {
+            var target = form.querySelector('[data-error="' + (fieldMap[field] || field) + '"]');
+            if (target) target.classList.remove('hidden');
+          });
+        }
+
+        note((error && error.message) || 'Buku belum dapat disimpan.');
       }
 
       function syncDemoMenu() {
@@ -232,9 +301,9 @@ onReady(function () {
           rowMenu.style.top = (r.bottom + menuH + 16 > window.innerHeight ? r.top - menuH - 8 : r.bottom + 6) + 'px';
           more.setAttribute('aria-expanded', 'true');
           var row = findRow(id);
-          var draft = row && row.getAttribute('data-status') === 'draft';
-          $('menu-publish').classList.toggle('hidden', !draft);
-          $('menu-unpublish').classList.toggle('hidden', !!draft);
+          var published = !!row && row.getAttribute('data-status') === 'published';
+          $('menu-publish').classList.toggle('hidden', published);
+          $('menu-unpublish').classList.toggle('hidden', !published);
           return;
         }
 
@@ -261,11 +330,18 @@ onReady(function () {
 
       $('menu-publish').addEventListener('click', function () {
         var tr = currentMenuRow();
+        var id = menuBookId;
         closeRowMenu();
         if (!tr) return;
-        tr.setAttribute('data-status', 'published');
-        note('\u201c' + data(tr).title + '\u201d sekarang berstatus Terbit.');
-        render();
+
+        if (!serverBacked) {
+          tr.setAttribute('data-status', 'published');
+          note('\u201c' + data(tr).title + '\u201d sekarang berstatus Terbit.');
+          render();
+          return;
+        }
+
+        postBookStatus(endpoints.publish, id);
       });
 
       $('menu-unpublish').addEventListener('click', function () {
@@ -331,14 +407,21 @@ onReady(function () {
       });
 
       $('btn-confirm-unpublish').addEventListener('click', function () {
-        var tr = findRow(pendingUnpublishId);
-        if (tr) {
-          tr.setAttribute('data-status', 'draft');
-          note('\u201c' + data(tr).title + '\u201d dihentikan dari publikasi dan sekarang berstatus Draft.');
-        }
+        var id = pendingUnpublishId;
+        var tr = findRow(id);
         pendingUnpublishId = null;
         closeModal('modal-unpublish');
-        render();
+
+        if (!tr) return;
+
+        if (!serverBacked) {
+          tr.setAttribute('data-status', 'draft');
+          note('\u201c' + data(tr).title + '\u201d dihentikan dari publikasi dan sekarang berstatus Draft.');
+          render();
+          return;
+        }
+
+        postBookStatus(endpoints.unpublish, id);
       });
 
       var form = $('book-form');
@@ -365,6 +448,43 @@ onReady(function () {
 
       $('btn-add').addEventListener('click', function () { openBookModal(null); });
 
+      /* Create/update through the API: FormData keeps the multipart upload possible. */
+      function postBookForm(title, author, price, discount, published) {
+        var button = form.querySelector('button[type="submit"]');
+        var body = new FormData();
+        body.append('title', title);
+        body.append('author_name', author);
+        body.append('price', String(Math.round(price)));
+        body.append('discount_percent', String(discount));
+
+        form.querySelectorAll('input[type="file"][name]').forEach(function (input) {
+          if (input.files && input.files.length) body.append(input.getAttribute('name'), input.files[0]);
+        });
+
+        var url = endpoints.store;
+        if (editingId) {
+          url = String(endpoints.update).replace('__ID__', editingId);
+          body.append('_method', 'PUT');
+        }
+
+        if (button) button.disabled = true;
+
+        requestJson(url, { method: 'POST', body: body })
+          .then(function (payload) {
+            var book = payload && payload.data && payload.data.book;
+            applyBook(book);
+            closeModal('modal-book');
+            render();
+            note((payload && payload.message) || 'Buku disimpan.');
+
+            if (published && book && endpoints.publish && book.status !== 'published') {
+              postBookStatus(endpoints.publish, book.id);
+            }
+          })
+          .catch(function (error) { showFormError(error); })
+          .finally(function () { if (button) button.disabled = false; });
+      }
+
       form.addEventListener('submit', function (e) {
         e.preventDefault();
         var title = $('f-title').value.trim();
@@ -379,6 +499,11 @@ onReady(function () {
         if (!author) { form.querySelector('[data-error="author"]').classList.remove('hidden'); ok = false; }
         if (!price || price < 1000) { form.querySelector('[data-error="price"]').classList.remove('hidden'); ok = false; }
         if (!ok) return;
+
+        if (serverBacked) {
+          postBookForm(title, author, price, discount, published);
+          return;
+        }
 
         if (editingId) {
           var tr = findRow(editingId);
@@ -498,6 +623,14 @@ onReady(function () {
       });
       scrim.addEventListener('click', closeSidebar);
       sidebar.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', closeSidebar); });
+
+      /* Server-backed page: the table is rendered from MySQL and the demo switcher is not offered. */
+      if (serverBacked) {
+        seedFromServer();
+        if (demoToggle) demoToggle.classList.add('hidden');
+        if (demoMenu) demoMenu.classList.add('hidden');
+        state.demo = 'filled';
+      }
 
       render();
     })();});

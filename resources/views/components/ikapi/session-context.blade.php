@@ -13,6 +13,8 @@
         'qaTools' => (bool) config('frontend-transition.qa_tools'),
         'routes' => [
             'logout' => \Illuminate\Support\Facades\Route::has('logout') ? route('logout') : null,
+            'login' => \Illuminate\Support\Facades\Route::has('login') ? route('login') : null,
+            'cart' => \Illuminate\Support\Facades\Route::has('cart') ? route('cart') : null,
         ],
     ];
 @endphp
