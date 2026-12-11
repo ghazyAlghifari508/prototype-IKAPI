@@ -1,6 +1,6 @@
 // finance - Portal Penerbit
 // Ported verbatim from docs/design/prototype-copy/penerbit/pendapatan_dan_pencairan_desktop.html (inline <script>, 493 lines).
-// Only this wrapper is new: module scope, the demo fixture injection and the app route names.
+// Only this wrapper is new: module scope and the app route names.
 import { onReady } from '../shared.js';
 import { requestJson } from '../shared/http.js';
 
@@ -15,48 +15,27 @@ onReady(function () {
       var MIN_WITHDRAWAL = 100000;
       var VERIFY_THRESHOLD = 5000000;
 
-      /* Real payload injected by publisher.finance; absent => the page stays a prototype demo. */
-      var SERVER = window.IKAPI_P8_DATA || null;
-      var serverBacked = !!(SERVER && SERVER.serverBacked === true);
-      var endpoints = (SERVER && SERVER.endpoints) || {};
-      if (serverBacked) {
-        if (Number.isFinite(Number(SERVER.minWithdrawal))) MIN_WITHDRAWAL = Number(SERVER.minWithdrawal);
-        if (Number.isFinite(Number(SERVER.verifyThreshold))) VERIFY_THRESHOLD = Number(SERVER.verifyThreshold);
-      }
-
-      /* Baseline demo data, kept only as the fallback when no server payload is present. */
-      var BASE = {
-        net: 1485000,
-        available: 840000,
-        pending: 645000,
-        bank: 'BCA',
-        bankName: 'Bank Central Asia (BCA)',
-        holder: 'PT Kiblat Buku Utama',
-        masked: '•••• 4892',
-        withdrawals: [
-          { id: 'WDR-2026-0042', date: '2026-11-12', amount: 645000, status: 'proses' },
-          { id: 'WDR-2026-0038', date: '2026-10-28', amount: 1250000, status: 'selesai' },
-          { id: 'WDR-2026-0029', date: '2026-10-14', amount: 850000, status: 'selesai' }
-        ]
-      };
+      /* Real payload injected by publisher.finance. */
+      var SERVER = window.IKAPI_P8_DATA || {};
+      var endpoints = SERVER.endpoints || {};
+      if (Number.isFinite(Number(SERVER.minWithdrawal))) MIN_WITHDRAWAL = Number(SERVER.minWithdrawal);
+      if (Number.isFinite(Number(SERVER.verifyThreshold))) VERIFY_THRESHOLD = Number(SERVER.verifyThreshold);
 
       var state = {
-        net: BASE.net,
-        available: BASE.available,
-        pending: BASE.pending,
+        net: 0,
+        available: 0,
+        pending: 0,
         reserved: 0,
         withdrawn: 0,
-        hasBank: true,
-        bankName: BASE.bankName,
-        holder: BASE.holder,
-        masked: BASE.masked,
+        hasBank: false,
+        bankName: '',
+        holder: '',
+        masked: '',
         accountId: null
       };
-      var withdrawals = BASE.withdrawals.map(function (w) { return Object.assign({}, w); });
-      var ui = { query: '', filter: 'all', page: 1, pageSize: 5, demo: 'A' };
+      var withdrawals = [];
+      var ui = { query: '', filter: 'all', page: 1, pageSize: 5 };
       var submitting = false;
-      var requestId = 0;
-      var counter = 43;
 
       /* ---------- server payload mapping ---------- */
       function statusCode(status) {
@@ -85,7 +64,7 @@ onReady(function () {
         };
       }
 
-      /* Initial (and only) paint of real server data: demo variants are never layered on top. */
+      /* Initial (and only) paint of real server data. */
       function applyServer() {
         var balances = SERVER.balances || {};
         var accounts = SERVER.bankAccounts || [];
@@ -345,39 +324,7 @@ onReady(function () {
           return;
         }
 
-        if (!serverBacked) {
-          submitting = true;
-          var myRequest = ++requestId;
-          var btn = $('btn-submit');
-          btn.disabled = true;
-          $('submit-label').textContent = 'Memproses...';
-
-          window.setTimeout(function () {
-            if (myRequest !== requestId) return;   /* demo state changed meanwhile */
-            submitting = false;
-            btn.disabled = false;
-            $('submit-label').textContent = 'Ajukan Pencairan';
-
-            var id = 'WDR-2026-00' + (counter++);
-            withdrawals.unshift({ id: id, date: '2026-11-16', amount: amount, status: 'proses' });
-            state.available -= amount;
-            state.pending += amount;
-            ui.page = 1;
-
-            closeModal('modal-confirm');
-            $('success-number').textContent = id;
-            $('success-amount').textContent = rupiah(amount);
-            openModal('modal-success', $('btn-review'));
-
-            $('input-nominal').value = '';
-            $('confirm-check').checked = false;
-            paintSummary();
-            renderHistory();
-          }, 900);
-          return;
-        }
-
-        /* Server-backed: the backend is authoritative, nothing is claimed before it answers. */
+        /* The backend is authoritative, nothing is claimed before it answers. */
         submitting = true;
         var submitBtn = $('btn-submit');
         submitBtn.disabled = true;
@@ -484,143 +431,6 @@ onReady(function () {
         note('Rekap CSV dibuat dari data pada halaman ini.');
       });
 
-      /* ---------- demo states A–I ---------- */
-      var demoToggle = $('demo-toggle'), demoMenu = $('demo-menu');
-      function closeDemo() {
-        if (!demoToggle || !demoMenu) return;
-        demoMenu.classList.add('hidden');
-        demoToggle.setAttribute('aria-expanded', 'false');
-      }
-
-      function syncDemoMenu() {
-        document.querySelectorAll('.demo-item').forEach(function (b) {
-          var on = b.getAttribute('data-demo') === ui.demo;
-          b.setAttribute('aria-checked', on ? 'true' : 'false');
-          b.classList.toggle('bg-soft', on);
-          var check = b.querySelector('.demo-check');
-          if (check) check.classList.toggle('hidden', !on);
-        });
-      }
-
-      function applyDemo(s) {
-        ui.demo = s;
-        /* Invalidate any in-flight submission so no stale timer can fire. */
-        requestId++;
-        submitting = false;
-        $('btn-submit').disabled = false;
-        $('submit-label').textContent = 'Ajukan Pencairan';
-
-        closeModal('modal-confirm'); closeModal('modal-success'); closeModal('modal-detail');
-        $('view-error').classList.add('hidden');
-        $('view-loading').classList.add('hidden');
-        $('view-main').classList.remove('hidden');
-        note('');
-
-        withdrawals = BASE.withdrawals.map(function (w) { return Object.assign({}, w); });
-        state.net = BASE.net;
-        state.pending = BASE.pending;
-        state.available = BASE.available;
-        state.reserved = 0;
-        state.withdrawn = 0;
-        state.hasBank = true;
-        state.bankName = BASE.bankName;
-        state.holder = BASE.holder;
-        state.masked = BASE.masked;
-        state.accountId = null;
-        $('input-nominal').value = '';
-        $('confirm-check').checked = false;
-        showNominalError('');
-        $('confirm-error').classList.add('hidden');
-
-        if (s === 'B') {
-          state.available = 0;
-        } else if (s === 'C') {
-          state.hasBank = false;
-        } else if (s === 'D') {
-          $('input-nominal').value = formatInput(String(BASE.available + 250000));
-          showNominalError('Nominal melebihi saldo tersedia.');
-        } else if (s === 'E') {
-          $('input-nominal').value = '500.000';
-          $('confirm-check').checked = true;
-          paintConfirm(500000);
-          submitting = true;
-          $('btn-submit').disabled = true;
-          $('submit-label').textContent = 'Memproses...';
-          openModal('modal-confirm', $('btn-review'));
-          submitting = false;
-        } else if (s === 'F') {
-          $('success-number').textContent = 'WDR-2026-00' + counter;
-          $('success-amount').textContent = rupiah(500000);
-          openModal('modal-success', $('btn-review'));
-        } else if (s === 'G' || s === 'H') {
-          var target = withdrawals.filter(function (w) {
-            return w.status === (s === 'G' ? 'selesai' : 'proses');
-          })[0];
-          if (target) {
-            $('detail-number').textContent = target.id;
-            $('detail-status').textContent = statusLabel(target.status);
-            $('detail-date').textContent = fmtDate(target.date);
-            $('detail-amount').textContent = rupiah(target.amount);
-            $('detail-bank').textContent = BASE.bankName + ' ' + BASE.masked;
-            $('detail-proof').textContent = proofText(target);
-            openModal('modal-detail', $('demo-toggle'));
-          }
-        } else if (s === 'I') {
-          $('view-main').classList.add('hidden');
-          $('view-error').classList.remove('hidden');
-          $('retry-note').classList.add('hidden');
-        }
-
-        paintSummary();
-        renderHistory();
-        syncDemoMenu();
-      }
-
-      demoToggle.addEventListener('click', function () {
-        var open = demoMenu.classList.contains('hidden');
-        demoMenu.classList.toggle('hidden', !open);
-        demoToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      });
-      demoMenu.addEventListener('click', function (e) {
-        var btn = e.target.closest('.demo-item');
-        if (!btn) return;
-        closeDemo();
-        applyDemo(btn.getAttribute('data-demo'));
-      });
-
-      /* Server-backed page: the demo scenario menu has nothing to simulate. */
-      if (serverBacked && demoToggle && demoMenu) {
-        demoToggle.classList.add('hidden');
-        demoToggle.setAttribute('aria-expanded', 'false');
-        demoMenu.classList.add('hidden');
-      }
-
-      $('btn-retry').addEventListener('click', function () {
-        var btn = $('btn-retry');
-
-        if (serverBacked) {
-          $('retry-note').classList.remove('hidden');
-          btn.disabled = true;
-          window.location.reload();
-          return;
-        }
-
-        btn.disabled = true;
-        $('view-error').classList.add('hidden');
-        $('view-loading').classList.remove('hidden');
-        window.setTimeout(function () {
-          btn.disabled = false;
-          $('view-loading').classList.add('hidden');
-          $('view-main').classList.remove('hidden');
-          $('retry-note').classList.add('hidden');
-          note('Data ditampilkan kembali menggunakan data demo prototype.');
-          ui.demo = 'A';
-          paintSummary();
-          renderHistory();
-          syncDemoMenu();
-        }, 900);
-      });
-
       /* ---------- notifications / sidebar / keyboard ---------- */
       var notifBtn = $('btn-notif'), notifPanel = $('notif-panel');
       notifBtn.addEventListener('click', function () {
@@ -630,7 +440,6 @@ onReady(function () {
       });
 
       document.addEventListener('click', function (e) {
-        if (demoToggle && demoMenu && !demoMenu.contains(e.target) && !demoToggle.contains(e.target)) closeDemo();
         if (!notifPanel.contains(e.target) && !notifBtn.contains(e.target)) {
           notifPanel.classList.add('hidden');
           notifBtn.setAttribute('aria-expanded', 'false');
@@ -642,7 +451,6 @@ onReady(function () {
         if (!$('modal-confirm').classList.contains('hidden')) { closeModal('modal-confirm'); return; }
         if (!$('modal-success').classList.contains('hidden')) { closeModal('modal-success'); return; }
         if (!$('modal-detail').classList.contains('hidden')) { closeModal('modal-detail'); return; }
-        closeDemo();
         notifPanel.classList.add('hidden');
         notifBtn.setAttribute('aria-expanded', 'false');
         closeSidebar();
@@ -672,8 +480,7 @@ onReady(function () {
       sidebar.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', closeSidebar); });
 
       /* ---------- init ---------- */
-      if (serverBacked) applyServer();
+      applyServer();
       paintSummary();
       renderHistory();
-      syncDemoMenu();
     })();});

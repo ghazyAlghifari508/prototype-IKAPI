@@ -1,5 +1,5 @@
 {{--
-  Ulasan pembeli: daftar ulasan, filter rating, balasan penerbit simulasi.
+  Ulasan pembeli: daftar ulasan, filter rating, balasan penerbit.
   Source: docs/design/prototype-copy/penerbit/ulasan_pembeli_desktop.html (workspace markup verbatim; shell from layouts.publisher).
   Routing/handlers: resources/js/ikapi/p8/reviews.js
 --}}
@@ -44,29 +44,10 @@
       <h1 class="text-[26px] font-bold leading-tight tracking-tight text-ink lg:text-[30px]">Ulasan Pembeli</h1>
       <p class="mt-1 text-[14px] text-muted">Kelola ulasan buku dan tanggapi masukan pembaca.</p>
     </div>
-    <div class="relative">
-      <button type="button" id="demo-toggle" aria-expanded="false" aria-haspopup="true" class="focus-ring inline-flex h-10 items-center gap-1.5 rounded-xl border border-dashed border-border px-3 text-[13px] font-semibold text-muted transition-colors hover:bg-neutral hover:text-ink">
-        <span class="material-symbols-outlined text-[17px]">tune</span>
-        <span>Mode Demo</span>
-        <span class="material-symbols-outlined text-[17px]">expand_more</span>
-      </button>
-      <div id="demo-menu" class="absolute right-0 top-12 z-30 hidden w-64 rounded-2xl border border-border bg-white p-1.5 shadow-[0_16px_40px_rgba(34,34,37,0.12)]" role="menu" aria-label="Pilih skenario demo">
-        <button type="button" data-demo="A" role="menuitemradio" aria-checked="true" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl bg-soft px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Berisi (Default)</span><span class="material-symbols-outlined demo-check text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="B" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Buka Balasan</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="C" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Validasi Error</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="D" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Sedang Mengirim</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="E" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Balasan Tersimpan</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="F" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Ulasan Kosong</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="G" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Pencarian Nihil</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <p class="px-3 pb-1.5 pt-2 text-[11px] leading-relaxed text-muted">Peralihan status hanya simulasi prototype.</p>
-      </div>
-    </div>
   </div>
 
   <!-- Operational summary -->
-  <p class="num mb-4 text-[13px] text-muted" id="review-summary">4 ulasan, 2 belum dibalas, 50% respons</p>
-
-  <p id="page-note" role="status" class="mb-3 hidden text-[12.5px] text-muted"></p>
+  <p class="num mb-4 text-[13px] text-muted" id="review-summary">0 ulasan, 0 belum dibalas, belum ada data</p>
 
   <!-- Toolbar -->
   <div class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -81,13 +62,13 @@
 
     <div role="group" aria-label="Filter status ulasan" class="flex w-fit items-center gap-1 rounded-xl border border-border bg-neutral p-1">
       <button type="button" data-filter="all" aria-pressed="true" class="filter-btn focus-ring rounded-lg bg-white px-3 py-1.5 text-[12.5px] font-bold text-primary shadow-sm">
-        Semua <span class="filter-count num ml-0.5 font-semibold text-muted">(4)</span>
+        Semua <span class="filter-count num ml-0.5 font-semibold text-muted">(0)</span>
       </button>
       <button type="button" data-filter="unreplied" aria-pressed="false" class="filter-btn focus-ring rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-muted hover:text-ink">
-        Belum Dibalas <span class="filter-count num ml-0.5 font-semibold">(2)</span>
+        Belum Dibalas <span class="filter-count num ml-0.5 font-semibold">(0)</span>
       </button>
       <button type="button" data-filter="replied" aria-pressed="false" class="filter-btn focus-ring rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-muted hover:text-ink">
-        Sudah Dibalas <span class="filter-count num ml-0.5 font-semibold">(2)</span>
+        Sudah Dibalas <span class="filter-count num ml-0.5 font-semibold">(0)</span>
       </button>
     </div>
   </div>

@@ -18,7 +18,7 @@ use Illuminate\Support\Collection;
 class ReviewModerationPageController extends Controller
 {
     /**
-     * Buyer report reason (resources/js/ikapi/buyer/detail.js) mapped to the queue category.
+     * Buyer report reason mapped to the queue category.
      */
     private const CATEGORY_LABELS = [
         'spam' => 'Spam & Promosi Eksternal',

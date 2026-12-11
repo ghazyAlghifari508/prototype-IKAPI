@@ -2,22 +2,17 @@
 | Payment presentation + real Sandbox initiation - owner: Ghazy (UC-11..16).
 |
 | Real path: POST /keranjang/pembayaran -> Midtrans Snap.js with the server token.
-| Demo path: only when the server-controlled demo preview is enabled AND no real order context
-| exists. Snap callbacks never mark an order paid; onSuccess shows "verification needed".
+| Snap callbacks never mark an order paid; onSuccess shows "verification needed".
 |
 | Authority boundary: the server owns amounts, order state and payment state.
 */
 import { onReady } from '../shared.js';
-import { demoPreviewEnabled, paymentPrototypeEnabled, qaToolsEnabled } from '../shared/session-context.js';
 import { notifyInfo } from '../shared/notifications.js';
 import { requestJson } from '../shared/http.js';
 
 onReady(function () {
     if (!document.querySelector('#cart-filled-view')) return;
 
-    const previewEnabled = demoPreviewEnabled();
-    const prototypeMode = paymentPrototypeEnabled();
-    const qaTools = qaToolsEnabled();
     let selectedPaymentMethodName = 'GoPay / QRIS';
     let realOrder = null;
     let realPayment = null;
@@ -27,10 +22,6 @@ onReady(function () {
     function notify(message, icon = 'info') {
         if (window.IkapiCart && window.IkapiCart.showToast) return window.IkapiCart.showToast(message, icon);
         return notifyInfo(message);
-    }
-
-    function unavailable() {
-        notify('Pembayaran belum tersedia pada versi ini.', 'info');
     }
 
     function formatRupiah(number) {
@@ -323,18 +314,6 @@ onReady(function () {
         if (method) method.textContent = methodLabel(data?.method ?? realPayment?.method);
     }
 
-    function setChecking(active) {
-        const button = document.getElementById('btn-check-payment');
-        const label = document.getElementById('check-payment-label');
-        const icon = document.getElementById('check-payment-icon');
-        if (button) button.disabled = active;
-        if (label) label.textContent = active ? 'Memeriksa Transaksi...' : 'Cek Status Transaksi';
-        if (icon) {
-            icon.textContent = active ? 'progress_activity' : 'sync';
-            icon.classList.toggle('animate-spin', active);
-        }
-    }
-
     /* Real order available -> backend initiation. No frontend-only payment success. */
     function selectPaymentMethod(code, name) {
         if (realOrder) {
@@ -342,86 +321,36 @@ onReady(function () {
             return;
         }
 
-        if (qaTools && previewEnabled) {
-            selectedPaymentMethodName = name;
-            const methodLabelEl = document.getElementById('status-pending-method');
-            if (methodLabelEl) methodLabelEl.textContent = name;
-            setDemoPaymentStatus('menunggu');
-            return;
-        }
-
         notify('Pilih metode setelah pesanan berhasil dibuat.', 'info');
-    }
-
-    /* Developer-only QA state switch. */
-    function setDemoPaymentStatus(status) {
-        if (!qaTools || !previewEnabled) {
-            unavailable();
-            return;
-        }
-
-        hideAllSnapSubviews();
-        if (status === 'berhasil') {
-            document.getElementById('status-berhasil')?.classList.remove('hidden');
-            notify('Pembayaran berhasil dikonfirmasi!', 'check_circle');
-        } else if (status === 'menunggu') {
-            document.getElementById('status-menunggu')?.classList.remove('hidden');
-        } else if (status === 'gagal') {
-            document.getElementById('status-gagal')?.classList.remove('hidden');
-        } else if (status === 'kedaluwarsa') {
-            document.getElementById('status-kedaluwarsa')?.classList.remove('hidden');
-        }
     }
 
     async function checkPaymentStatus() {
         if (!realPayment) {
-            notify('Belum ada transaksi demo untuk diperiksa.', 'info');
+            notify('Belum ada transaksi untuk diperiksa.', 'info');
             return;
         }
-
-        if (!prototypeMode) {
-            try {
-                const payload = await requestJson(`/keranjang/pembayaran/${realPayment.payment_id}/refresh`, { method: 'POST' });
-                realPayment = payload.data || realPayment;
-
-                if (realPayment.payment_status === 'paid' && realPayment.order_status === 'paid') {
-                    showSuccess(realPayment);
-                    notify('Pembayaran berhasil. E-book Anda sudah tersedia di perpustakaan.', 'check_circle');
-                } else if (realPayment.payment_status === 'pending') {
-                    showPending(realPayment);
-                    notify('Status tersimpan: menunggu pembayaran.', 'sync');
-                } else if (realPayment.payment_status === 'failed') {
-                    hideAllSnapSubviews();
-                    document.getElementById('status-gagal')?.classList.remove('hidden');
-                    notify('Pembayaran sebelumnya gagal.', 'error');
-                } else {
-                    hideAllSnapSubviews();
-                    document.getElementById('status-kedaluwarsa')?.classList.remove('hidden');
-                    notify('Sesi pembayaran sudah tidak aktif.', 'info');
-                }
-            } catch (error) {
-                notify((error && error.message) || 'Status pembayaran belum dapat dimuat.', 'error');
-            }
-
-            return;
-        }
-
-        setChecking(true);
-        const startedAt = Date.now();
 
         try {
-            const payload = await requestJson(`/keranjang/pembayaran/${realPayment.payment_id}/simulasi-selesai`, { method: 'POST' });
-            const remaining = Math.max(0, 1200 - (Date.now() - startedAt));
-            if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
+            const payload = await requestJson(`/keranjang/pembayaran/${realPayment.payment_id}/refresh`, { method: 'POST' });
+            realPayment = payload.data || realPayment;
 
-            realPayment = Object.assign({}, realPayment, payload.data || {});
-            showSuccess(payload.data || {});
-            notify('Pembayaran demo berhasil diselesaikan.', 'check_circle');
+            if (realPayment.payment_status === 'paid' && realPayment.order_status === 'paid') {
+                showSuccess(realPayment);
+                notify('Pembayaran berhasil. E-book Anda sudah tersedia di perpustakaan.', 'check_circle');
+            } else if (realPayment.payment_status === 'pending') {
+                showPending(realPayment);
+                notify('Status tersimpan: menunggu pembayaran.', 'sync');
+            } else if (realPayment.payment_status === 'failed') {
+                hideAllSnapSubviews();
+                document.getElementById('status-gagal')?.classList.remove('hidden');
+                notify('Pembayaran sebelumnya gagal.', 'error');
+            } else {
+                hideAllSnapSubviews();
+                document.getElementById('status-kedaluwarsa')?.classList.remove('hidden');
+                notify('Sesi pembayaran sudah tidak aktif.', 'info');
+            }
         } catch (error) {
-            showPending(realPayment);
-            notify((error && error.message) || 'Transaksi demo belum dapat diselesaikan.', 'error');
-        } finally {
-            setChecking(false);
+            notify((error && error.message) || 'Status pembayaran belum dapat dimuat.', 'error');
         }
     }
 
@@ -465,17 +394,11 @@ onReady(function () {
         if (e.target.id === 'snap-overlay') closeSnapOverlay();
     });
 
-    if (!qaTools) {
-        const qaPanel = document.querySelector('#snap-selection-view details');
-        if (qaPanel) qaPanel.classList.add('hidden');
-    }
-
     Object.assign(window, {
         backToSnapSelector,
         checkPaymentStatus,
         closeSnapOverlay,
         selectPaymentMethod,
-        setDemoPaymentStatus,
         toggleOrderDetailsDrawer,
         toggleVaAccordion,
     });
@@ -488,7 +411,6 @@ onReady(function () {
         setPaymentContext: (payment) => { realPayment = payment || null; },
         resume: resumePayment,
         initiate: initiateRealPayment,
-        previewEnabled,
     };
 
     window.IkapiCheckoutOrder = null;

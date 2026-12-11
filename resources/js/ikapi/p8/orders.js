@@ -1,6 +1,6 @@
 // orders - Portal Penerbit
 // Ported verbatim from docs/design/prototype-copy/penerbit/pesanan_masuk_desktop.html (inline <script>, 407 lines).
-// Only this wrapper is new: module scope, the demo fixture injection and the app route names.
+// Only this wrapper is new: module scope and the app route names.
 import { onReady } from '../shared.js';
 
 onReady(function () {
@@ -12,53 +12,18 @@ onReady(function () {
       var $ = function (id) { return document.getElementById(id); };
       var rupiah = function (n) { return 'Rp ' + Number(n).toLocaleString('id-ID'); };
 
-      /* Server payload: the authenticated publisher's real orders. The demo dataset below is only
-         the fallback used when the page carries no server data. */
-      var SERVER = window.IKAPI_P8_DATA || null;
+      /* Server payload: the authenticated publisher's real orders. */
+      var SERVER = window.IKAPI_P8_DATA || {};
 
-      /* Orders dataset (fallback demo data). Dates are ISO for real date filtering. */
-      var BASE_ORDERS = SERVER && SERVER.orders ? SERVER.orders : [
-        {
-          id: 'ORD-2026-11082', date: '2026-11-14', qty: 5, net: 241200, status: 'lunas',
-          book: 'Laskar Aksara Pasundan', author: 'Ayi R. Kurnia',
-          cover: '/assets/ikapi/covers/laskar-aksara-pasundan.jpg',
-          items: [
-            { title: 'Laskar Aksara Pasundan', author: 'Ayi R. Kurnia' },
-            { title: 'Pendidikan Karakter Sunda', author: 'Dr. Cecep Hidayat' },
-            { title: 'Bumi Parahyangan: Jejak Purba', author: 'T. Bachtiar' },
-            { title: 'Flora Priangan: Arsip Hayati', author: 'Dr. Encep Kosasih' },
-            { title: 'Tata Bahasa & Morfologi Sunda Modern', author: 'Prof. Dr. Iskandar' }
-          ]
-        },
-        {
-          id: 'ORD-2026-11045', date: '2026-11-13', qty: 1, net: 52000, status: 'lunas',
-          book: 'Pendidikan Karakter Sunda', author: 'Dr. Cecep Hidayat',
-          cover: '/assets/ikapi/covers/B02.jpg', items: null
-        },
-        {
-          id: 'ORD-2026-10991', date: '2026-11-11', qty: 1, net: 58500, status: 'lunas',
-          book: 'Bumi Parahyangan: Jejak Purba', author: 'T. Bachtiar',
-          cover: '/assets/ikapi/covers/B03.jpg', items: null
-        },
-        {
-          id: 'ORD-2026-10820', date: '2026-11-09', qty: 1, net: 48000, status: 'lunas',
-          book: 'Flora Priangan: Arsip Hayati', author: 'Dr. Encep Kosasih',
-          cover: '/assets/ikapi/covers/B05.jpg', items: null
-        },
-        {
-          id: 'ORD-2026-10764', date: '2026-11-07', qty: 1, net: 40500, status: 'lunas',
-          book: 'Laskar Aksara Pasundan', author: 'Ayi R. Kurnia',
-          cover: '/assets/ikapi/covers/laskar-aksara-pasundan.jpg', items: null
-        }
-      ];
+      /* Orders dataset (server rows). Dates are ISO for real date filtering. */
+      var BASE_ORDERS = SERVER.orders || [];
 
-      /* Relative filters follow the real business date; the demo anchor keeps prototype states stable. */
-      var TODAY = new Date((SERVER && SERVER.today ? SERVER.today : '2026-11-16') + 'T00:00:00+07:00');
+      /* Relative filters follow the real business date. */
+      var TODAY = new Date((SERVER.today || new Date().toISOString().slice(0, 10)) + 'T00:00:00+07:00');
 
       var orders = BASE_ORDERS.slice();
-      var ui = { query: '', range: 'all', page: 1, pageSize: 5, demo: 'A' };
+      var ui = { query: '', range: 'all', page: 1, pageSize: 5 };
       var lastTrigger = null;
-      var invoiceBusyFor = null;
 
       /* ---------- helpers ---------- */
       function fmtDate(iso) {
@@ -190,11 +155,6 @@ onReady(function () {
           inv.target = '_blank';
           inv.rel = 'noopener';
           inv.setAttribute('data-invoice', o.id);
-          if (invoiceBusyFor === o.id) {
-            inv.textContent = 'Menyiapkan...';
-            inv.setAttribute('aria-disabled', 'true');
-            inv.className = 'pointer-events-none rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-muted opacity-60';
-          }
           wrap.appendChild(inv);
 
           tdActions.appendChild(wrap);
@@ -211,8 +171,6 @@ onReady(function () {
         var datasetEmpty = orders.length === 0;
         var filteredEmpty = !datasetEmpty && list.length === 0;
 
-        $('view-table').classList.toggle('hidden', ui.demo === 'F');
-        $('view-loading').classList.toggle('hidden', ui.demo !== 'F');
         tbody.closest('table').classList.toggle('hidden', datasetEmpty || filteredEmpty);
         $('state-empty').classList.toggle('hidden', !datasetEmpty);
         $('state-noresults').classList.toggle('hidden', !filteredEmpty);
@@ -225,13 +183,6 @@ onReady(function () {
 
         $('btn-clear-search').classList.toggle('hidden', !ui.query);
         $('btn-clear-search').classList.toggle('grid', !!ui.query);
-
-        /* State E: invoice error preview for the first visible order */
-        if (ui.demo === 'E' && visible.length) {
-          note('Invoice Belum Dapat Dibuka untuk ' + visible[0].id + '. Terjadi kendala saat menyiapkan invoice. Coba lagi.');
-        }
-
-        syncDemoMenu();
       }
 
       /* ---------- detail modal ---------- */
@@ -362,63 +313,6 @@ onReady(function () {
       $('page-prev').addEventListener('click', function () { if (ui.page > 1) { ui.page--; render(); } });
       $('page-next').addEventListener('click', function () { ui.page++; render(); });
 
-      /* ---------- demo states A–F (no-server fallback only) ---------- */
-      var demoToggle = $('demo-toggle'), demoMenu = $('demo-menu');
-      function closeDemo() { demoMenu.classList.add('hidden'); demoToggle.setAttribute('aria-expanded', 'false'); }
-
-      /* Server-backed page: real rows are rendered and the demo switcher is not offered. */
-      if (SERVER) {
-        if (demoToggle) demoToggle.classList.add('hidden');
-        if (demoMenu) demoMenu.classList.add('hidden');
-      }
-      function syncDemoMenu() {
-        document.querySelectorAll('.demo-item').forEach(function (b) {
-          var on = b.getAttribute('data-demo') === ui.demo;
-          b.setAttribute('aria-checked', on ? 'true' : 'false');
-          b.classList.toggle('bg-soft', on);
-          var c = b.querySelector('.demo-check');
-          if (c) c.classList.toggle('hidden', !on);
-        });
-      }
-
-      function applyDemo(s) {
-        ui.demo = s;
-        invoiceBusyFor = null;
-        note('');
-        ui.query = '';
-        ui.range = 'all';
-        ui.page = 1;
-        $('order-search').value = '';
-        $('date-filter').value = 'all';
-        orders = BASE_ORDERS.slice();
-
-        if (s === 'B') {
-          orders = [];
-        } else if (s === 'C') {
-          ui.query = 'ZZ-0000';
-          $('order-search').value = ui.query;
-        } else if (s === 'D') {
-          invoiceBusyFor = orders[0] ? orders[0].id : null;
-          note('Menyiapkan invoice untuk ' + (orders[0] ? orders[0].id : '-') + ' (simulasi prototype).');
-        }
-
-        render();
-      }
-
-      demoToggle.addEventListener('click', function () {
-        if (SERVER) return;
-        var open = demoMenu.classList.contains('hidden');
-        demoMenu.classList.toggle('hidden', !open);
-        demoToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      });
-      demoMenu.addEventListener('click', function (e) {
-        if (SERVER) return;
-        var btn = e.target.closest('.demo-item');
-        if (!btn) return;
-        closeDemo();
-        applyDemo(btn.getAttribute('data-demo'));
-      });
-
       /* ---------- notifications / sidebar / keyboard ---------- */
       var notifBtn = $('btn-notif'), notifPanel = $('notif-panel');
       notifBtn.addEventListener('click', function () {
@@ -428,7 +322,6 @@ onReady(function () {
       });
 
       document.addEventListener('click', function (e) {
-        if (!demoMenu.contains(e.target) && !demoToggle.contains(e.target)) closeDemo();
         if (!notifPanel.contains(e.target) && !notifBtn.contains(e.target)) {
           notifPanel.classList.add('hidden');
           notifBtn.setAttribute('aria-expanded', 'false');
@@ -438,7 +331,6 @@ onReady(function () {
       document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
         if (!$('modal-detail').classList.contains('hidden')) { closeDetail(); return; }
-        closeDemo();
         notifPanel.classList.add('hidden');
         notifBtn.setAttribute('aria-expanded', 'false');
         closeSidebar();
@@ -467,9 +359,9 @@ onReady(function () {
       scrim.addEventListener('click', closeSidebar);
       sidebar.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', closeSidebar); });
 
-      /* ---------- init (real rows, else State A) ---------- */
+      /* ---------- init ---------- */
       render();
-      if (SERVER && SERVER.capped) {
+      if (SERVER.capped) {
         note('Menampilkan ' + (SERVER.limit || 200) + ' pesanan terbaru. Gunakan pencarian untuk mempersempit.');
       }
     })();});

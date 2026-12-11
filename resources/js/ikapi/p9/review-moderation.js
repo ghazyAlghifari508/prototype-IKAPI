@@ -12,49 +12,13 @@ onReady(function () {
 
       var $ = function (id) { return document.getElementById(id); };
 
-      /* Server payload injected by admin.review-moderation; null on a standalone page. */
+      /* Server payload injected by admin.review-moderation. */
       var SERVER = window.IKAPI_P9_DATA || null;
-      var serverBacked = SERVER !== null && SERVER.serverBacked === true;
       var endpoints = (SERVER && SERVER.endpoints) || {};
 
-      /* Demo fallback dataset, used only when the page is rendered without server data.
-         No book cover asset exists in the repository for these titles, so a neutral
-         placeholder is rendered instead of borrowing another book's cover. */
-      var DEMO_RECORDS = [
-        {
-          key: 'rian', id: 'MOD-2026-089', user: 'Rian Pratama', handle: '@rian_pratama',
-          book: 'Laskar Aksara Pasundan', author: 'Ayi R. Kurnia', publisher: 'PT Kiblat Buku Utama', rating: 1,
-          cover: '/assets/ikapi/covers/laskar-aksara-pasundan.jpg',
-          category: 'Kata Kasar & Provokasi', reporters: 3,
-          reportedAt: '2026-11-16T08:00:00+07:00', timeText: '2 jam lalu',
-          comment: 'E-book ini mengecewakan! Penerbit dan penulisnya tolol, susunan babnya berantakan dan web reader sering gagal dimuat di tengah bacaan. Buang-buang uang beli sampah begini!',
-          reply: { publisher: 'PT Kiblat Buku Utama', text: 'Halo Kak Rian, mohon maaf atas ketidaknyamanannya. Kendala pemuatan Web Reader dan tata letak bab sudah kami perbaiki pada berkas e-book terbaru. Silakan muat ulang perpustakaan Anda.' },
-          notes: '', decision: 'new'
-        },
-        {
-          key: 'promo', id: 'MOD-2026-088', user: 'PromoBookOnline99', handle: '@bot_diskon',
-          book: 'Pendidikan Karakter Sunda', author: 'Dr. Cecep Hidayat', publisher: 'UPI Press', rating: 5,
-          cover: '/assets/ikapi/covers/B02.jpg',
-          category: 'Spam & Promosi Eksternal', reporters: 1,
-          reportedAt: '2026-11-16T06:00:00+07:00', timeText: '4 jam lalu',
-          comment: 'PROMO GILA! Klaim e-book gratis dan saldo jutaan rupiah tiap hari, klik bit.ly/uang-gratis-ikapi sekarang juga! Terbukti membayar 100% no hoax!!',
-          reply: null, notes: '', decision: 'new'
-        },
-        {
-          key: 'dewi', id: 'MOD-2026-087', user: 'Dewi Sartika', handle: '@dewi.sartika',
-          book: 'Bumi Parahyangan: Jejak Purba', author: 'T. Bachtiar', publisher: 'ITB Press', rating: 1,
-          cover: '/assets/ikapi/covers/B03.jpg',
-          category: 'Ujaran Kebencian', reporters: 5,
-          reportedAt: '2026-11-15T20:00:00+07:00', timeText: 'kemarin',
-          comment: 'Isi e-book ini menyebarkan kebencian terhadap suku tertentu dan sengaja merusak moral generasi muda. Penerbit seperti ini tidak layak ada di katalog dan harus diblokir permanen!',
-          reply: null, notes: '', decision: 'new'
-        }
-      ];
-
-      var BASE_RECORDS = serverBacked ? (SERVER.records || []) : DEMO_RECORDS;
-
-      var records = BASE_RECORDS.map(function (r) { return Object.assign({}, r); });
-      var ui = { tab: 'reported', query: '', category: 'all', sort: 'newest', demo: 'A' };
+      /* Local working copy of the server rows; every mutation is applied from the server response. */
+      var records = ((SERVER && SERVER.records) || []).map(function (r) { return Object.assign({}, r); });
+      var ui = { tab: 'reported', query: '', category: 'all', sort: 'newest' };
       var selectedKey = null;
       var lastTrigger = null;
       var deleting = false;
@@ -251,15 +215,12 @@ onReady(function () {
           queue.appendChild(card);
         });
 
-        /* A server-backed page with no reports is the queue's own empty state, never the demo
-           "dataset unavailable" state. */
+        /* An empty queue (no reports at all, or none pending) is the queue's own empty state. */
         var datasetEmpty = records.length === 0;
-        var noData = datasetEmpty && !serverBacked;
         var idle = !ui.query && ui.category === 'all';
-        var queueEmpty = idle && (datasetEmpty ? serverBacked : (ui.tab === 'reported' && pending().length === 0));
-        var noResults = !noData && !queueEmpty && list.length === 0;
+        var queueEmpty = idle && (datasetEmpty || (ui.tab === 'reported' && pending().length === 0));
+        var noResults = !queueEmpty && list.length === 0;
 
-        $('state-nodata').classList.toggle('hidden', !noData);
         $('state-queue-empty').classList.toggle('hidden', !queueEmpty);
         $('state-noresults').classList.toggle('hidden', !noResults);
         queue.classList.toggle('hidden', list.length === 0);
@@ -268,7 +229,6 @@ onReady(function () {
         $('btn-clear-search').classList.toggle('grid', !!ui.query);
 
         paintTabs();
-        syncDemoMenu();
       }
 
       /* ---------- drawer ---------- */
@@ -354,14 +314,6 @@ onReady(function () {
         var r = byKey(selectedKey);
         if (!r || r.decision !== 'new' || deciding) return;
 
-        if (!serverBacked) {
-          r.decision = 'kept';
-          render();
-          if (inTab(r)) openDrawer(r, null); else closeDrawer();
-          toast('Laporan ditandai selesai. Komentar dipertahankan (state prototype).');
-          return;
-        }
-
         deciding = true;
         note('');
         paintDecisionButtons();
@@ -397,25 +349,6 @@ onReady(function () {
         if (deleting) return;
         var r = byKey(selectedKey);
         if (!r) { $('modal-delete').classList.add('hidden'); return; }
-
-        if (!serverBacked) {
-          deleting = true;
-          var demoBtn = $('btn-confirm-delete');
-          demoBtn.disabled = true;
-          $('delete-label').textContent = 'Menghapus...';
-
-          window.setTimeout(function () {
-            deleting = false;
-            demoBtn.disabled = false;
-            $('delete-label').textContent = 'Hapus Komentar';
-            r.decision = 'removed';
-            $('modal-delete').classList.add('hidden');
-            render();
-            if (inTab(r)) openDrawer(r, null); else closeDrawer();
-            toast('Komentar ditandai dihapus pada state prototype ini.');
-          }, 600);
-          return;
-        }
 
         deleting = true;
         note('');
@@ -476,87 +409,6 @@ onReady(function () {
         render();
       });
 
-      /* ---------- demo scenarios (fallback dataset only) ---------- */
-      var demoToggle = $('demo-toggle'), demoMenu = $('demo-menu');
-
-      /* Real rows are never swapped for demo variants: the scenario menu is hidden entirely. */
-      function closeDemo() {
-        if (!demoMenu || !demoToggle) return;
-        demoMenu.classList.add('hidden');
-        demoToggle.setAttribute('aria-expanded', 'false');
-      }
-      function syncDemoMenu() {
-        if (!demoMenu) return;
-        document.querySelectorAll('.demo-item').forEach(function (b) {
-          var on = b.getAttribute('data-demo') === ui.demo;
-          b.setAttribute('aria-checked', on ? 'true' : 'false');
-          b.classList.toggle('bg-soft', on);
-          var c = b.querySelector('.demo-check');
-          if (c) c.classList.toggle('hidden', !on);
-        });
-      }
-
-      function resetAll() {
-        closeDrawer();
-        $('modal-delete').classList.add('hidden');
-        $('toast').classList.add('hidden');
-        note('');
-        records = BASE_RECORDS.map(function (r) { return Object.assign({}, r); });
-        ui.query = ''; ui.category = 'all'; ui.sort = 'newest';
-        $('mod-search').value = ''; $('sort-order').value = 'newest';
-        paintCategories();
-      }
-
-      function applyDemo(s) {
-        if (serverBacked) return;
-        ui.demo = s;
-        resetAll();
-
-        if (s === 'A') { ui.tab = 'reported'; render(); }
-        else if (s === 'B') { ui.tab = 'all'; render(); }
-        else if (s === 'C') { ui.tab = 'reported'; render(); openDrawer(byKey('rian'), $('demo-toggle')); }
-        else if (s === 'D') {
-          ui.tab = 'reported'; render();
-          openDrawer(byKey('rian'), $('demo-toggle'));
-          $('delete-user').textContent = 'Rian Pratama';
-          $('delete-book').textContent = 'Laskar Aksara Pasundan';
-          $('modal-delete').classList.remove('hidden');
-        } else if (s === 'E') {
-          ui.tab = 'reported'; render();
-          var r = byKey('rian');
-          if (r) { r.decision = 'kept'; }
-          render();
-          toast('Laporan ditandai selesai. Komentar dipertahankan (state prototype).');
-        } else if (s === 'F') {
-          ui.tab = 'reported';
-          var target = byKey('rian');
-          if (target) target.decision = 'removed';
-          render();
-          toast('Komentar ditandai dihapus pada state prototype ini.');
-        } else if (s === 'G') {
-          records.forEach(function (r) { r.decision = 'kept'; });
-          ui.tab = 'reported';
-          render();
-        }
-      }
-
-      if (serverBacked) {
-        if (demoToggle) demoToggle.classList.add('hidden');
-        if (demoMenu) demoMenu.classList.add('hidden');
-      } else if (demoToggle && demoMenu) {
-        demoToggle.addEventListener('click', function () {
-          var open = demoMenu.classList.contains('hidden');
-          demoMenu.classList.toggle('hidden', !open);
-          demoToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-        });
-        demoMenu.addEventListener('click', function (e) {
-          var btn = e.target.closest('.demo-item');
-          if (!btn) return;
-          closeDemo();
-          applyDemo(btn.getAttribute('data-demo'));
-        });
-      }
-
       /* ---------- notifications / sidebar / keyboard ---------- */
       var notifBtn = $('btn-notif') || document.createElement('button');
       var notifPanel = $('notif-panel') || document.createElement('div');
@@ -567,7 +419,6 @@ onReady(function () {
       });
 
       document.addEventListener('click', function (e) {
-        if (demoMenu && demoToggle && !demoMenu.contains(e.target) && !demoToggle.contains(e.target)) closeDemo();
         if (!notifPanel.contains(e.target) && !notifBtn.contains(e.target)) {
           notifPanel.classList.add('hidden');
           notifBtn.setAttribute('aria-expanded', 'false');
@@ -578,7 +429,6 @@ onReady(function () {
         if (e.key !== 'Escape') return;
         if (!$('modal-delete').classList.contains('hidden')) { $('modal-delete').classList.add('hidden'); return; }
         if ($('mod-drawer').classList.contains('is-open')) { closeDrawer(); return; }
-        closeDemo();
         notifPanel.classList.add('hidden');
         notifBtn.setAttribute('aria-expanded', 'false');
         closeSidebar();

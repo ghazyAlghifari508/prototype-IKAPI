@@ -114,7 +114,6 @@ final class BuyerOrderQuery
                 'all_reviewed' => $totalItems > 0 && $reviewed === $totalItems,
             ],
             'payment' => $selection['payment'],
-            'is_simulated' => (bool) ($selection['payment']['is_simulated'] ?? false),
             'payment_state' => $selection['state'],
             'requires_review' => $selection['requires_review'],
             'invoice_eligible' => $this->invoiceEligible($order, $payments),
@@ -203,7 +202,6 @@ final class BuyerOrderQuery
         return [
             'payment_id' => (int) $payment->id,
             'provider' => (string) $payment->provider,
-            'is_simulated' => (string) $payment->provider === 'prototype',
             'merchant_reference' => (string) $payment->merchant_reference,
             'payment_status' => $payment->status->value,
             'payment_method' => (string) $payment->method,

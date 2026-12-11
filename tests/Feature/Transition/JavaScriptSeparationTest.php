@@ -50,8 +50,12 @@ it('documents the cart to checkout handoff in both modules', function () {
     expect($cart)->toContain('ikapi:cart:checkout-requested')
         ->and($checkout)->toContain('ikapi:cart:checkout-requested')
         ->and($checkout)->toContain('window.IkapiCheckoutPayment')
-        ->and($payment)->toContain('window.IkapiCheckoutPayment')
-        ->and($payment)->toContain('demoPreviewEnabled');
+        ->and($payment)->toContain('window.IkapiCheckoutPayment');
+
+    // No simulation gate may come back: the payment module only drives the real gateway flow.
+    expect($payment)->not->toContain('demoPreviewEnabled')
+        ->and($payment)->not->toContain('paymentPrototypeEnabled')
+        ->and($payment)->not->toContain('qaToolsEnabled');
 });
 
 it('keeps the shared HTTP utility free of domain business rules', function () {

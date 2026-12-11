@@ -120,9 +120,6 @@
               <div class="text-right">
                 <span class="block text-[11px] font-bold text-ink-muted uppercase tracking-wider mb-1">Status Pembayaran</span>
                 <div class="flex items-center justify-end gap-2">
-                  @if ($order['is_simulated'])
-                    <span class="px-2 py-0.5 rounded-full bg-surface-soft text-primary border border-[#673de633] text-[10px] font-bold">Mode Simulasi</span>
-                  @endif
                   <span class="px-3 py-1 rounded-full text-[12px] font-bold {{ $paymentStatusClass }}">{{ $paymentStatusLabel }}</span>
                 </div>
               </div>

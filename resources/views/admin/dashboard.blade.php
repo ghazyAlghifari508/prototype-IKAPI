@@ -1,5 +1,5 @@
 {{--
-  Dashboard administrasi: KPI, antrean moderasi, aktivitas terbaru, state demo.
+  Dashboard administrasi: KPI, antrean moderasi, aktivitas terbaru.
   Source: docs/design/prototype-copy/admin/dashboard_administrasi_utama_desktop.html (workspace markup verbatim; shell from layouts.admin).
 --}}
 
@@ -41,19 +41,6 @@
       <h1 class="text-[26px] font-bold leading-tight tracking-tight text-ink lg:text-[30px]">Dashboard Administrator</h1>
       <p class="mt-1 text-[14px] text-muted">Pantau kondisi platform dan pekerjaan yang perlu ditindaklanjuti.</p>
     </div>
-    <div class="relative">
-      <button type="button" id="demo-toggle" aria-expanded="false" aria-haspopup="true" class="focus-ring inline-flex h-10 items-center gap-1.5 rounded-xl border border-dashed border-border px-3 text-[13px] font-semibold text-muted transition-colors hover:bg-neutral hover:text-ink">
-        <span class="material-symbols-outlined text-[17px]">tune</span>
-        <span>Mode Demo</span>
-        <span class="material-symbols-outlined text-[17px]">expand_more</span>
-      </button>
-      <div id="demo-menu" class="absolute right-0 top-12 z-30 hidden w-60 rounded-2xl border border-border bg-white p-1.5 shadow-[0_16px_40px_rgba(34,34,37,0.12)]" role="menu" aria-label="Pilih skenario demo">
-        <button type="button" data-demo="A" role="menuitemradio" aria-checked="true" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl bg-soft px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Normal</span><span class="material-symbols-outlined demo-check text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="B" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Antrean Bersih</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="C" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Data Kosong</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="D" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Gagal Memuat</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-      </div>
-    </div>
   </div>
 
   <p id="page-note" role="status" class="mb-3 hidden text-[12.5px] text-muted"></p>
@@ -74,7 +61,7 @@
         <span class="material-symbols-outlined text-[18px]">refresh</span><span>Coba Lagi</span>
       </button>
     </div>
-    <p id="retry-note" class="mt-3 hidden text-[12px] leading-relaxed text-muted">Pemuatan ulang disimulasikan pada prototype ini.</p>
+    <p id="retry-note" class="mt-3 hidden text-[12px] leading-relaxed text-muted">Data terbaru belum dapat dimuat. Silakan coba lagi.</p>
   </div>
 
   <!-- Loading -->

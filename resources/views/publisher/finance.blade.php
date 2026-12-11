@@ -1,5 +1,5 @@
 {{--
-  Pendapatan & pencairan: ringkasan saldo, riwayat pencairan, rekening, permintaan pencairan simulasi.
+  Pendapatan & pencairan: ringkasan saldo, riwayat pencairan, rekening, permintaan pencairan.
   Source: docs/design/prototype-copy/penerbit/pendapatan_dan_pencairan_desktop.html (workspace markup verbatim; shell from layouts.publisher).
   Routing/handlers: resources/js/ikapi/p8/finance.js
 --}}
@@ -47,62 +47,10 @@
         <span class="material-symbols-outlined text-[18px]">download</span>
         <span>Ekspor Rekap Royalti</span>
       </button>
-      <div class="relative">
-        <button type="button" id="demo-toggle" aria-expanded="false" aria-haspopup="true" class="focus-ring inline-flex h-10 items-center gap-1.5 rounded-xl border border-dashed border-border px-3 text-[13px] font-semibold text-muted transition-colors hover:bg-neutral hover:text-ink">
-          <span class="material-symbols-outlined text-[17px]">tune</span>
-          <span>Mode Demo</span>
-          <span class="material-symbols-outlined text-[17px]">expand_more</span>
-        </button>
-        <div id="demo-menu" class="absolute right-0 top-12 z-30 hidden w-64 rounded-2xl border border-border bg-white p-1.5 shadow-[0_16px_40px_rgba(34,34,37,0.12)]" role="menu" aria-label="Pilih skenario demo">
-          <button type="button" data-demo="A" role="menuitemradio" aria-checked="true" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl bg-soft px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Saldo Tersedia (Default)</span><span class="material-symbols-outlined demo-check text-[17px] text-primary">check</span></button>
-          <button type="button" data-demo="B" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Saldo Kosong</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-          <button type="button" data-demo="C" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Rekening Belum Ada</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-          <button type="button" data-demo="D" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Validasi Error</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-          <button type="button" data-demo="E" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Sedang Mengajukan</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-          <button type="button" data-demo="F" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Sukses Konfirmasi</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-          <button type="button" data-demo="G" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Detail Pencairan (Selesai)</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-          <button type="button" data-demo="H" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Detail Pencairan (Proses)</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-          <button type="button" data-demo="I" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Gagal Memuat</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-          <p class="px-3 pb-1.5 pt-2 text-[11px] leading-relaxed text-muted">Peralihan status hanya simulasi prototype.</p>
-        </div>
-      </div>
     </div>
   </div>
 
   <p id="page-note" role="status" class="mb-3 hidden text-[12.5px] text-muted"></p>
-
-  <!-- Loading skeleton -->
-  <div id="view-loading" class="hidden" aria-hidden="true">
-    <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      <div class="h-[132px] animate-pulse rounded-2xl border border-border p-5"><div class="h-3.5 w-28 rounded bg-neutral"></div><div class="mt-4 h-8 w-32 rounded bg-neutral"></div><div class="mt-4 h-3 w-40 rounded bg-neutral"></div></div>
-      <div class="h-[132px] animate-pulse rounded-2xl border border-border p-5"><div class="h-3.5 w-24 rounded bg-neutral"></div><div class="mt-4 h-8 w-28 rounded bg-neutral"></div><div class="mt-4 h-3 w-36 rounded bg-neutral"></div></div>
-      <div class="h-[132px] animate-pulse rounded-2xl border border-border p-5"><div class="h-3.5 w-32 rounded bg-neutral"></div><div class="mt-4 h-8 w-24 rounded bg-neutral"></div><div class="mt-4 h-3 w-44 rounded bg-neutral"></div></div>
-    </div>
-    <div class="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
-      <div class="h-[300px] animate-pulse rounded-2xl border border-border p-5 lg:col-span-2"><div class="h-4 w-40 rounded bg-neutral"></div><div class="mt-6 h-10 w-full rounded bg-neutral"></div><div class="mt-3 h-4 w-32 rounded bg-neutral"></div><div class="mt-10 h-10 w-full rounded bg-neutral"></div></div>
-      <div class="h-[300px] animate-pulse rounded-2xl border border-border p-5"><div class="h-4 w-32 rounded bg-neutral"></div><div class="mt-5 space-y-3"><div class="h-3 w-full rounded bg-neutral"></div><div class="h-3 w-4/5 rounded bg-neutral"></div><div class="h-3 w-3/5 rounded bg-neutral"></div></div></div>
-    </div>
-    <div class="animate-pulse rounded-2xl border border-border p-5"><div class="h-4 w-52 rounded bg-neutral"></div><div class="mt-5 h-9 w-full rounded bg-neutral"></div><div class="mt-2 h-11 w-full rounded bg-neutral"></div><div class="mt-2 h-11 w-full rounded bg-neutral"></div></div>
-  </div>
-
-  <!-- Error state (State I) -->
-  <div id="view-error" class="hidden rounded-2xl border border-border p-6">
-    <div class="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <div class="flex items-start gap-3">
-        <span class="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border bg-neutral text-ink">
-          <span class="material-symbols-outlined text-[18px]">cloud_off</span>
-        </span>
-        <div>
-          <h2 class="text-[16px] font-bold text-ink">Data Belum Dapat Dimuat</h2>
-          <p class="mt-1 max-w-xl text-[13px] leading-relaxed text-muted">Terjadi kendala saat memuat informasi pencairan.</p>
-        </div>
-      </div>
-      <button type="button" id="btn-retry" class="focus-ring inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-primary px-4 text-[14px] font-semibold text-white hover:bg-primary-hover">
-        <span class="material-symbols-outlined text-[18px]">refresh</span><span>Coba Lagi</span>
-      </button>
-    </div>
-    <p id="retry-note" class="mt-3 hidden text-[12px] leading-relaxed text-muted">Muat ulang halaman untuk mengambil data terbaru.</p>
-  </div>
 
   <!-- MAIN DATA VIEW -->
   <div id="view-main">
@@ -111,17 +59,17 @@
     <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <div class="rounded-2xl border border-border bg-white p-5">
         <p class="text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Total Pendapatan Neto</p>
-        <p class="num mt-3 whitespace-nowrap text-[26px] font-bold leading-none tracking-tight text-ink" id="kpi-net">Rp 1.485.000</p>
+        <p class="num mt-3 whitespace-nowrap text-[26px] font-bold leading-none tracking-tight text-ink" id="kpi-net">Rp 0</p>
         <p class="mt-3 text-[13px] leading-snug text-muted">Akumulasi pendapatan neto penerbit</p>
       </div>
       <div class="rounded-2xl border border-border bg-white p-5">
         <p class="text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Saldo Tersedia</p>
-        <p class="num mt-3 whitespace-nowrap text-[26px] font-bold leading-none tracking-tight text-primary-deep" id="kpi-available">Rp 840.000</p>
+        <p class="num mt-3 whitespace-nowrap text-[26px] font-bold leading-none tracking-tight text-primary-deep" id="kpi-available">Rp 0</p>
         <p class="mt-3 text-[13px] leading-snug text-muted">Dapat diajukan untuk pencairan</p>
       </div>
       <div class="rounded-2xl border border-border bg-white p-5">
         <p class="text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Dalam Proses Transfer</p>
-        <p class="num mt-3 whitespace-nowrap text-[26px] font-bold leading-none tracking-tight text-ink" id="kpi-pending">Rp 645.000</p>
+        <p class="num mt-3 whitespace-nowrap text-[26px] font-bold leading-none tracking-tight text-ink" id="kpi-pending">Rp 0</p>
         <p class="mt-3 text-[13px] leading-snug text-muted">Pengajuan yang sedang diproses</p>
       </div>
     </div>
@@ -148,7 +96,7 @@
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
                 <p class="text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Rekening tujuan</p>
-                <p class="mt-1 text-[13px] font-semibold text-ink" id="bank-summary">Bank Central Asia (BCA), PT Kiblat Buku Utama, •••• 4892</p>
+                <p class="mt-1 text-[13px] font-semibold text-ink" id="bank-summary"></p>
               </div>
               <a href="{{ route('publisher.settings') }}" class="focus-ring shrink-0 rounded text-[12.5px] font-semibold text-primary hover:text-primary-hover">Ubah</a>
             </div>
@@ -171,9 +119,9 @@
       <section aria-labelledby="bank-title" class="rounded-2xl border border-border bg-white p-5 lg:p-6">
         <h2 id="bank-title" class="text-[17px] font-bold tracking-tight text-ink">Rekening Penerima</h2>
         <div id="bank-card-active" class="mt-3 space-y-1">
-          <p class="text-[13.5px] font-semibold text-ink">Bank Central Asia (BCA)</p>
-          <p class="text-[13px] text-muted">PT Kiblat Buku Utama</p>
-          <p class="num text-[13px] text-muted">•••• 4892</p>
+          <p class="text-[13.5px] font-semibold text-ink">—</p>
+          <p class="text-[13px] text-muted">—</p>
+          <p class="num text-[13px] text-muted">—</p>
           <a href="{{ route('publisher.settings') }}" class="focus-ring mt-2 inline-flex items-center gap-1 rounded text-[12.5px] font-semibold text-primary hover:text-primary-hover">
             <span>Ubah Rekening</span>
             <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
@@ -270,7 +218,7 @@
       <dl class="space-y-2.5 text-[13px]">
         <div class="flex items-baseline justify-between gap-4"><dt class="text-muted">Nominal pencairan</dt><dd class="num font-semibold text-ink" id="confirm-amount">-</dd></div>
         <div class="flex items-baseline justify-between gap-4"><dt class="text-muted">Rekening tujuan</dt><dd class="text-ink" id="confirm-bank">-</dd></div>
-        <div class="flex items-baseline justify-between gap-4"><dt class="text-muted">Penerima</dt><dd class="text-ink">PT Kiblat Buku Utama</dd></div>
+        <div class="flex items-baseline justify-between gap-4"><dt class="text-muted">Penerima</dt><dd class="text-ink">—</dd></div>
       </dl>
       <p class="mt-4 text-[12px] leading-relaxed text-muted">Pengajuan dicatat dan menunggu verifikasi tim keuangan sebelum ditransfer ke rekening tujuan.</p>
       <div class="mt-5 flex items-center justify-end gap-2 border-t border-divider pt-4">

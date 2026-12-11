@@ -220,13 +220,12 @@ it('sends the tab with the login form', function () {
     $this->get(route('admin.login'))->assertOk()->assertSee('<input type="hidden" name="portal" value="admin">', false);
 });
 
-it('loads the administrator login script outside the demo preview', function () {
+it('loads the administrator login script unconditionally, with no preview gate', function () {
     $entry = file_get_contents(base_path('resources/js/app.js'));
-    $demoStart = strpos($entry, 'async function bootDemoPreview');
-    $demoEnd = strpos($entry, "\n}\n", $demoStart);
 
-    expect(substr($entry, 0, $demoStart))->toContain('./ikapi/p9/login.js')
-        ->and(substr($entry, $demoStart, $demoEnd - $demoStart))->not->toContain('p9/login.js');
+    expect($entry)->toContain("start('p9/login'")
+        ->and($entry)->not->toContain('bootDemoPreview')
+        ->and($entry)->not->toContain('demoPreview');
 });
 
 /* =====================================================================================

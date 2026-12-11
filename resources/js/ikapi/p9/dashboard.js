@@ -12,27 +12,8 @@ onReady(function () {
       var $ = function (id) { return document.getElementById(id); };
       var rupiah = function (n) { return 'Rp ' + Number(n).toLocaleString('id-ID'); };
 
-      var DEMO_BASE = {
-        kpi: { revenue: 18450000, paid: 142, books: 56, publishers: 12 },
-        queue: [
-          { category: 'Pendaftaran Penerbit', count: 2, unit: 'menunggu', detail: 'PT Mizan Pustaka Utama, CV Angkasa Bandung', cta: 'Tinjau Akun', href: '/admin/pengguna' },
-          { category: 'Pengajuan Pencairan', count: 1, unit: 'pengajuan', detail: 'PT Kiblat Buku Utama, Rp 645.000', cta: 'Tinjau Pencairan', href: '/admin/pencairan' },
-          { category: 'Laporan Buku', count: 1, unit: 'laporan', detail: 'Sang Pemimpi, E-book tidak dapat dibuka', cta: 'Periksa Buku', href: '/admin/katalog' },
-          { category: 'Laporan Komentar & Ulasan', count: 1, unit: 'laporan', detail: 'Ulasan yang menunggu pemeriksaan', cta: 'Tinjau Laporan', href: '/admin/moderasi-ulasan' }
-        ],
-        activity: [
-          { id: 'ORD-2026-0891', buyer: 'Alghifari Ghazy', qty: 2, amount: 145000, at: '14 Nov 2026, 14:22 WIB' },
-          { id: 'ORD-2026-0890', buyer: 'Siti Nurhaliza', qty: 1, amount: 85000, at: '14 Nov 2026, 13:40 WIB' },
-          { id: 'ORD-2026-0889', buyer: 'Dwi Raharjo', qty: 1, amount: 120000, at: '14 Nov 2026, 11:15 WIB' },
-          { id: 'ORD-2026-0888', buyer: 'Anita Wulandari', qty: 1, amount: 95000, at: '14 Nov 2026, 09:30 WIB' }
-        ]
-      };
-      var live = window.IKAPI_ADMIN_DATA;
-      var BASE = live && live.kpi ? live : DEMO_BASE;
-      var serverBacked = !!live;
-
-      var ui = { demo: 'A' };
-      var data = { kpi: BASE.kpi, queue: BASE.queue, activity: BASE.activity };
+      var live = window.IKAPI_ADMIN_DATA || {};
+      var data = { kpi: live.kpi || {}, queue: live.queue || [], activity: live.activity || [] };
 
       function note(text) { var el = $('page-note'); el.textContent = text || ''; el.classList.toggle('hidden', !text); }
 
@@ -43,7 +24,7 @@ onReady(function () {
         $('kpi-publishers').textContent = String(kpi.publishers);
       }
 
-      function paintQueue(queue, variant) {
+      function paintQueue(queue) {
         var list = $('queue-list');
         list.innerHTML = '';
 
@@ -65,10 +46,6 @@ onReady(function () {
 
         if (!queue.length) {
           $('queue-empty').classList.remove('hidden');
-          $('queue-empty-title').textContent = variant === 'empty-dataset' ? 'Belum Ada Aktivitas yang Perlu Ditangani' : 'Tidak Ada Pekerjaan Menunggu';
-          $('queue-empty-desc').textContent = variant === 'empty-dataset'
-            ? 'Belum ada pekerjaan operasional yang masuk.'
-            : 'Semua pekerjaan dalam antrean saat ini telah ditangani.';
           return;
         }
         $('queue-empty').classList.add('hidden');
@@ -173,64 +150,9 @@ onReady(function () {
 
       function render() {
         paintKpi(data.kpi);
-        paintQueue(data.queue, ui.demo === 'C' ? 'empty-dataset' : 'normal');
+        paintQueue(data.queue);
         paintActivity(data.activity);
       }
-
-      /* ---------- demo states A–D ---------- */
-      var demoToggle = $('demo-toggle'), demoMenu = $('demo-menu');
-
-      if (serverBacked) {
-        demoToggle.classList.add('hidden');
-        demoMenu.classList.add('hidden');
-      }
-      function closeDemo() { demoMenu.classList.add('hidden'); demoToggle.setAttribute('aria-expanded', 'false'); }
-      function syncDemoMenu() {
-        document.querySelectorAll('.demo-item').forEach(function (b) {
-          var on = b.getAttribute('data-demo') === ui.demo;
-          b.setAttribute('aria-checked', on ? 'true' : 'false');
-          b.classList.toggle('bg-soft', on);
-          var c = b.querySelector('.demo-check');
-          if (c) c.classList.toggle('hidden', !on);
-        });
-      }
-
-      function applyDemo(s) {
-        ui.demo = s;
-        $('view-error').classList.add('hidden');
-        $('view-loading').classList.add('hidden');
-        $('view-data').classList.remove('hidden');
-        note('');
-
-        if (s === 'B') {
-          data = { kpi: BASE.kpi, queue: [], activity: BASE.activity };
-        } else if (s === 'C') {
-          data = { kpi: { revenue: 0, paid: 0, books: 0, publishers: 0 }, queue: [], activity: [] };
-        } else if (s === 'D') {
-          /* Whole data area becomes the error state — no stale queue/feed left visible. */
-          $('view-data').classList.add('hidden');
-          $('view-error').classList.remove('hidden');
-          $('retry-note').classList.add('hidden');
-          data = { kpi: BASE.kpi, queue: BASE.queue, activity: BASE.activity };
-        } else {
-          data = { kpi: BASE.kpi, queue: BASE.queue, activity: BASE.activity };
-        }
-
-        render();
-        syncDemoMenu();
-      }
-
-      demoToggle.addEventListener('click', function () {
-        var open = demoMenu.classList.contains('hidden');
-        demoMenu.classList.toggle('hidden', !open);
-        demoToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      });
-      demoMenu.addEventListener('click', function (e) {
-        var btn = e.target.closest('.demo-item');
-        if (!btn) return;
-        closeDemo();
-        applyDemo(btn.getAttribute('data-demo'));
-      });
 
       $('btn-retry').addEventListener('click', function () {
         var btn = $('btn-retry');
@@ -241,11 +163,8 @@ onReady(function () {
           btn.disabled = false;
           $('view-loading').classList.add('hidden');
           $('view-data').classList.remove('hidden');
-          ui.demo = 'A';
-          data = { kpi: BASE.kpi, queue: BASE.queue, activity: BASE.activity };
           render();
-          syncDemoMenu();
-          note(serverBacked ? 'Data terbaru berhasil dimuat kembali.' : 'Data ditampilkan kembali menggunakan data demo prototype.');
+          note('Data terbaru berhasil dimuat kembali.');
         }, 800);
       });
 
@@ -259,7 +178,6 @@ onReady(function () {
       });
 
       document.addEventListener('click', function (e) {
-        if (!demoMenu.contains(e.target) && !demoToggle.contains(e.target)) closeDemo();
         if (!notifPanel.contains(e.target) && !notifBtn.contains(e.target)) {
           notifPanel.classList.add('hidden');
           notifBtn.setAttribute('aria-expanded', 'false');
@@ -268,7 +186,6 @@ onReady(function () {
 
       document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
-        closeDemo();
         notifPanel.classList.add('hidden');
         notifBtn.setAttribute('aria-expanded', 'false');
         closeSidebar();
@@ -299,7 +216,6 @@ onReady(function () {
       scrim.addEventListener('click', closeSidebar);
       sidebar.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', closeSidebar); });
 
-      /* ---------- init (State A) ---------- */
+      /* ---------- init ---------- */
       render();
-      syncDemoMenu();
     })();});

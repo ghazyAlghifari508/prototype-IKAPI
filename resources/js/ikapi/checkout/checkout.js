@@ -146,7 +146,7 @@ onReady(function () {
             .filter((id) => Number.isInteger(id) && id > 0);
 
         if (selected.length === 0) {
-            toast('Buku di keranjang belum tersimpan di database demo.', 'info');
+            toast('Buku di keranjang belum tersimpan di database.', 'info');
             return;
         }
 

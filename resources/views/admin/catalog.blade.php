@@ -1,5 +1,5 @@
 {{--
-  Pengawasan katalog global: laporan buku, drawer detail, takedown dan penutupan laporan (simulasi).
+  Pengawasan katalog global: laporan buku, drawer detail, takedown dan penutupan laporan.
   Source: docs/design/prototype-copy/admin/pengawasan_katalog_buku_global_desktop.html (workspace markup verbatim; shell from layouts.admin).
 --}}
 
@@ -44,23 +44,6 @@
     <div class="min-w-0">
       <h1 class="text-[26px] font-bold leading-tight tracking-tight text-ink lg:text-[30px]">Pengawasan Katalog</h1>
       <p class="mt-1 text-[14px] text-muted">Tinjau laporan buku dan kelola status publikasi katalog.</p>
-    </div>
-    <div class="relative">
-      <button type="button" id="demo-toggle" aria-expanded="false" aria-haspopup="true" class="focus-ring inline-flex h-10 items-center gap-1.5 rounded-xl border border-dashed border-border px-3 text-[13px] font-semibold text-muted transition-colors hover:bg-neutral hover:text-ink">
-        <span class="material-symbols-outlined text-[17px]">tune</span>
-        <span>Mode Demo</span>
-        <span class="material-symbols-outlined text-[17px]">expand_more</span>
-      </button>
-      <div id="demo-menu" class="absolute right-0 top-12 z-30 hidden w-64 rounded-2xl border border-border bg-white p-1.5 shadow-[0_16px_40px_rgba(34,34,37,0.12)]" role="menu" aria-label="Pilih skenario demo">
-        <button type="button" data-demo="A" role="menuitemradio" aria-checked="true" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl bg-soft px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Laporan Buku</span><span class="material-symbols-outlined demo-check text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="B" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Seluruh Katalog</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="C" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Detail Laporan</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="D" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Konfirmasi Nonaktifkan</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="E" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Konfirmasi Tutup Laporan</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="F" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Notifikasi Sukses</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="G" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Antrean Kosong</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <p class="px-3 pb-1.5 pt-2 text-[11px] leading-relaxed text-muted">Peralihan status hanya simulasi prototype.</p>
-      </div>
     </div>
   </div>
 

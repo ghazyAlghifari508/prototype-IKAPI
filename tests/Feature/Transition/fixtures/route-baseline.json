@@ -472,18 +472,6 @@
         ]
     },
     {
-        "method": "POST",
-        "uri": "keranjang/pembayaran/{payment}/simulasi-selesai",
-        "name": "payment.prototype.complete",
-        "middleware": [
-            "web",
-            "auth",
-            "active",
-            "role:buyer",
-            "throttle:12,1"
-        ]
-    },
-    {
         "method": "GET|HEAD",
         "uri": "komunitas",
         "name": "community",
@@ -1140,6 +1128,116 @@
         "method": "POST",
         "uri": "admin/balasan/{reply}/hapus",
         "name": "admin.replies.remove",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "komunitas/{community}/diskusi",
+        "name": "community.topics.store",
+        "middleware": [
+            "web",
+            "auth",
+            "active"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "komunitas/{community}/diskusi/{topic}/balas",
+        "name": "community.replies.store",
+        "middleware": [
+            "web",
+            "auth",
+            "active"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "komunitas/{community}/diskusi/{topic}/lapor",
+        "name": "community.topics.report",
+        "middleware": [
+            "web",
+            "auth",
+            "active"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "komunitas/{community}/diskusi/{topic}/balasan/{reply}/lapor",
+        "name": "community.replies.report",
+        "middleware": [
+            "web",
+            "auth",
+            "active"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "admin/berita",
+        "name": "admin.news",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/berita",
+        "name": "admin.news.store",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "PUT",
+        "uri": "admin/berita/{article}",
+        "name": "admin.news.update",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/berita/{article}/terbitkan",
+        "name": "admin.news.publish",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "POST",
+        "uri": "admin/berita/{article}/tarik",
+        "name": "admin.news.unpublish",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "DELETE",
+        "uri": "admin/berita/{article}",
+        "name": "admin.news.destroy",
+        "middleware": [
+            "web",
+            "auth",
+            "role:admin"
+        ]
+    },
+    {
+        "method": "GET|HEAD",
+        "uri": "admin/berita/{article}/pratinjau",
+        "name": "admin.news.preview",
         "middleware": [
             "web",
             "auth",

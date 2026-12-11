@@ -4,7 +4,7 @@
 import { onReady } from '../../shared.js';
 
 onReady(function () {
-    if (!document.querySelector('#btn-state-rekomendasi')) return;
+    if (!document.querySelector('#ikapi-chat-window')) return;
 
     let isWidgetOpen = true;
 
@@ -276,7 +276,6 @@ onReady(function () {
           const windowEl = document.getElementById('ikapi-chat-window');
           const chatIcon = document.getElementById('launcher-icon-chat');
           const closeIcon = document.getElementById('launcher-icon-close');
-          const toggleLabel = document.getElementById('toggle-label-text');
           const launcherBtn = document.getElementById('launcher-button');
 
           isWidgetOpen = !isWidgetOpen;
@@ -286,7 +285,6 @@ onReady(function () {
             windowEl.classList.add('flex', 'scale-100', 'opacity-100');
             chatIcon.classList.add('hidden');
             closeIcon.classList.remove('hidden');
-            if (toggleLabel) toggleLabel.textContent = 'Tutup Jendela Chat';
             if (launcherBtn) {
               launcherBtn.setAttribute('aria-expanded', 'true');
               launcherBtn.setAttribute('aria-label', 'Tutup Bantuan IKAPI');
@@ -296,7 +294,6 @@ onReady(function () {
             windowEl.classList.remove('flex', 'scale-100', 'opacity-100');
             chatIcon.classList.remove('hidden');
             closeIcon.classList.add('hidden');
-            if (toggleLabel) toggleLabel.textContent = 'Buka Jendela Chat';
             if (launcherBtn) {
               launcherBtn.setAttribute('aria-expanded', 'false');
               launcherBtn.setAttribute('aria-label', 'Buka Bantuan IKAPI');
@@ -405,86 +402,6 @@ onReady(function () {
           }
         }
 
-        // Demo Scenario Switcher for Reviewers
-        function setDemoScenario(scenario) {
-          openWidgetIfClosed();
-
-          // Update Toolbar buttons visual
-          ['rekomendasi', 'pembayaran', 'eskalasi', 'loading'].forEach(sc => {
-            const btn = document.getElementById('btn-state-' + sc);
-            if (!btn) return;
-            if (sc === scenario) {
-              btn.className = "px-3 py-1 rounded-lg bg-primary text-white font-medium transition-all shadow-xs";
-            } else {
-              btn.className = "px-3 py-1 rounded-lg bg-surface-neutral text-ink-body hover:bg-surface-soft hover:text-primary font-medium transition-all border border-border-subtle";
-            }
-          });
-
-          if (scenario === 'rekomendasi') {
-            conversationHistory = [
-              {
-                id: 'demo-u1',
-                role: 'user',
-                content: 'Ada rekomendasi buku tentang sejarah atau naskah Sunda kuno?'
-              },
-              {
-                id: 'demo-a1',
-                role: 'assistant',
-                type: 'rekomendasi',
-                content: 'Ada buku yang membahas sejarah dan naskah Sunda. Ini yang paling sesuai dengan pencarianmu:'
-              }
-            ];
-            showToast('Skenario: Rekomendasi Buku aktif', 'smart_toy');
-          } else if (scenario === 'pembayaran') {
-            conversationHistory = [
-              {
-                id: 'demo-u2',
-                role: 'user',
-                content: 'Bagaimana cara melakukan pembayaran dan membuka e-book?'
-              },
-              {
-                id: 'demo-a2',
-                role: 'assistant',
-                type: 'pembayaran',
-                content: ''
-              }
-            ];
-            showToast('Skenario: Panduan Pembayaran aktif', 'payments');
-          } else if (scenario === 'eskalasi') {
-            conversationHistory = [
-              {
-                id: 'demo-u3',
-                role: 'user',
-                content: 'Saya ingin mengajukan kerja sama penerbitan naskah.'
-              },
-              {
-                id: 'demo-a3',
-                role: 'assistant',
-                type: 'eskalasi',
-                content: ''
-              }
-            ];
-            showToast('Skenario: Layanan CS aktif', 'support_agent');
-          } else if (scenario === 'loading') {
-            conversationHistory = [
-              {
-                id: 'demo-u4',
-                role: 'user',
-                content: 'Carikan buku antologi puisi Sunda kontemporer...'
-              },
-              {
-                id: 'demo-a4',
-                role: 'assistant',
-                type: 'loading',
-                content: ''
-              }
-            ];
-            showToast('Skenario: Status Memuat aktif', 'hourglass_top');
-          }
-
-          renderConversation();
-        }
-
         // Close on Escape if widget is open
         document.addEventListener('keydown', (e) => {
           if (e.key === 'Escape' && isWidgetOpen) {
@@ -497,5 +414,5 @@ onReady(function () {
         })();
 
     // Prototype markup calls these from inline handlers; ES modules are scoped, so publish them.
-    Object.assign(window, { copyMessageText, handleChatSubmit, handleQuickPrompt, handleTextareaKeydown, resetChatConversation, setDemoScenario, toggleWidgetPanel });
+    Object.assign(window, { copyMessageText, handleChatSubmit, handleQuickPrompt, handleTextareaKeydown, resetChatConversation, toggleWidgetPanel });
 });

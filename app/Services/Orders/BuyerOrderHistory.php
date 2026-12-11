@@ -98,7 +98,6 @@ final class BuyerOrderHistory
             'status' => $status,
             'statusLabel' => $this->label($status),
             'paymentMethod' => PaymentMethodLabel::for($this->method($order)),
-            'is_simulated' => $order->payments->contains(static fn (Payment $payment): bool => (string) $payment->provider === 'prototype'),
             'subtotal' => (int) $order->subtotal,
             'discount_total' => (int) $order->discount_total,
             'service_fee' => (int) $order->service_fee,

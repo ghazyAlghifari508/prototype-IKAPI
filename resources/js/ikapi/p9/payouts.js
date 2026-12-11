@@ -15,44 +15,13 @@ onReady(function () {
       var MAX_BYTES = 5 * 1024 * 1024;
       var ALLOWED = ['application/pdf', 'image/jpeg', 'image/png'];
 
-      /* Server payload: real withdrawals from /admin/pencairan. Demo data stays as fallback only. */
+      /* Server payload: real withdrawals from /admin/pencairan. */
       var SERVER = window.IKAPI_P9_DATA || null;
-      var serverBacked = !!(SERVER && SERVER.serverBacked);
       var endpoints = (SERVER && SERVER.endpoints) || {};
 
-      /* Demo payout dataset. Amounts and royalty figures come from the existing page.
-         Account for PT Kiblat follows the publisher profile/invoice source (•••• 4892). */
-      var BASE_PAYOUTS = [
-        {
-          id: 'WD-2026-1104', publisher: 'PT Kiblat Buku Utama', member: '041/JBA/2020',
-          bank: 'BCA', account: '5220394892', holder: 'PT Kiblat Buku Utama',
-          amount: 645000, status: 'proses', date: '2026-11-14',
-          royalty: { gross: 780000, previous: 135000, requested: 645000, remaining: 0 },
-          reason: ''
-        },
-        {
-          id: 'WD-2026-1102', publisher: 'PT Mizan Pustaka Utama', member: '112/JBA/2019',
-          bank: 'BCA', account: '8849211120', holder: 'PT Mizan Pustaka Utama',
-          amount: 4250000, status: 'selesai', date: '2026-11-10', proofName: 'bukti-transfer-4250000.jpg',
-          royalty: null, reason: ''
-        },
-        {
-          id: 'WD-2026-1098', publisher: 'CV Angkasa Bandung', member: '087/JBA/2018',
-          bank: 'Bank Mandiri', account: '1300088417', holder: 'CV Angkasa Bandung',
-          amount: 1820000, status: 'selesai', date: '2026-11-08', proofName: 'bukti-transfer-1820000.jpg',
-          royalty: null, reason: ''
-        },
-        {
-          id: 'WD-2026-1095', publisher: 'Penerbit Lentera Ilmu', member: '204/JBA/2022',
-          bank: 'BNI', account: '0912320107', holder: 'Penerbit Lentera Ilmu',
-          amount: 950000, status: 'ditolak', date: '2026-11-05',
-          royalty: null, reason: 'Data rekening tujuan belum sesuai dengan dokumen penerbit.'
-        }
-      ];
-
-      var BASE_ROWS = serverBacked ? (SERVER.payouts || []) : BASE_PAYOUTS;
-      var payouts = BASE_ROWS.map(function (p) { return Object.assign({}, p); });
-      var ui = { tab: 'proses', query: '', bank: 'all', sort: 'newest', page: 1, pageSize: 8, demo: 'A' };
+      /* Local working copy of the server rows; every mutation is applied from the server response. */
+      var payouts = ((SERVER && SERVER.payouts) || []).map(function (p) { return Object.assign({}, p); });
+      var ui = { tab: 'proses', query: '', bank: 'all', sort: 'newest', page: 1, pageSize: 8 };
       var selectedId = null;
       var finalizing = false;
       var lastTrigger = null;
@@ -307,7 +276,6 @@ onReady(function () {
         $('btn-clear-search').classList.toggle('grid', !!ui.query);
 
         paintTabs();
-        syncDemoMenu();
       }
 
       /* ---------- drawer ---------- */
@@ -450,13 +418,6 @@ onReady(function () {
           return;
         }
 
-        if (!serverBacked) {
-          p.status = primary.action === 'process' ? 'proses' : 'disetujui';
-          refreshSelected(p);
-          toast(primary.action === 'process' ? 'Pengajuan sedang diproses pada state prototype ini.' : 'Pengajuan disetujui pada state prototype ini.');
-          return;
-        }
-
         var url = endpoint(primary.action, p);
         if (!url) return;
 
@@ -501,26 +462,6 @@ onReady(function () {
         hideError('finalize-error');
 
         var btn = $('btn-confirm-finalize');
-
-        if (!serverBacked) {
-          finalizing = true;
-          btn.disabled = true;
-          $('finalize-label').textContent = 'Memproses...';
-
-          window.setTimeout(function () {
-            finalizing = false;
-            btn.disabled = false;
-            $('finalize-label').textContent = 'Konfirmasi Penyelesaian';
-
-            p.status = 'selesai';
-            p.proofName = p.proofName || (file ? file.name : 'bukti-transfer.jpg');
-            $('modal-finalize').classList.add('hidden');
-            closeDrawer();
-            render();
-            toast('Pencairan ditandai selesai pada simulasi prototype ini.');
-          }, 700);
-          return;
-        }
 
         var url = endpoint('complete', p);
         if (!url) return;
@@ -580,16 +521,6 @@ onReady(function () {
         var p = byId(selectedId);
         if (!p) return;
 
-        if (!serverBacked) {
-          p.status = 'ditolak';
-          p.reason = reason;
-          $('modal-reject').classList.add('hidden');
-          closeDrawer();
-          render();
-          toast('Pengajuan ditolak pada simulasi prototype ini.');
-          return;
-        }
-
         var url = endpoint('reject', p);
         if (!url) return;
 
@@ -648,78 +579,6 @@ onReady(function () {
       $('page-prev').addEventListener('click', function () { if (ui.page > 1) { ui.page--; render(); } });
       $('page-next').addEventListener('click', function () { ui.page++; render(); });
 
-      /* ---------- demo scenarios ---------- */
-      var demoToggle = $('demo-toggle'), demoMenu = $('demo-menu');
-      if (serverBacked) {
-        demoToggle.classList.add('hidden');
-        demoMenu.classList.add('hidden');
-      }
-      function closeDemo() { demoMenu.classList.add('hidden'); demoToggle.setAttribute('aria-expanded', 'false'); }
-      function syncDemoMenu() {
-        document.querySelectorAll('.demo-item').forEach(function (b) {
-          var on = b.getAttribute('data-demo') === ui.demo;
-          b.setAttribute('aria-checked', on ? 'true' : 'false');
-          b.classList.toggle('bg-soft', on);
-          var c = b.querySelector('.demo-check');
-          if (c) c.classList.toggle('hidden', !on);
-        });
-      }
-
-      function applyDemo(s) {
-        if (serverBacked) return;
-        ui.demo = s;
-        closeDrawer();
-        $('modal-finalize').classList.add('hidden');
-        $('modal-reject').classList.add('hidden');
-        note('');
-        payouts = BASE_ROWS.map(function (p) { return Object.assign({}, p); });
-        ui.query = ''; ui.bank = 'all'; ui.sort = 'newest'; ui.page = 1;
-        $('payout-search').value = ''; $('sort-order').value = 'newest';
-        paintBankOptions();
-
-        if (s === 'A') { ui.tab = 'proses'; }
-        else if (s === 'B') { ui.tab = 'selesai'; }
-        else if (s === 'C') { ui.tab = 'ditolak'; }
-        else if (s === 'D') { ui.tab = 'proses'; render(); openDrawer(byId('WD-2026-1104'), $('demo-toggle')); return; }
-        else if (s === 'E') {
-          ui.tab = 'selesai'; render();
-          openDrawer(byId('WD-2026-1102'), $('demo-toggle'));
-          return;
-        } else if (s === 'F') {
-          ui.tab = 'proses'; render();
-          openDrawer(byId('WD-2026-1104'), $('demo-toggle'));
-          return;
-        } else if (s === 'G') {
-          ui.tab = 'proses'; render();
-          openDrawer(byId('WD-2026-1104'), $('demo-toggle'));
-          paintRejectMeta(['WD-2026-1104', 'PT Kiblat Buku Utama', rupiah(645000)]);
-          $('reject-reason').value = '';
-          $('reject-error').classList.add('hidden');
-          $('modal-reject').classList.remove('hidden');
-          $('reject-reason').focus();
-          return;
-        } else if (s === 'H') {
-          ui.tab = 'proses'; render();
-          openDrawer(byId('WD-2026-1104'), $('demo-toggle'));
-          $('btn-finalize').click();
-          return;
-        }
-
-        render();
-      }
-
-      demoToggle.addEventListener('click', function () {
-        var open = demoMenu.classList.contains('hidden');
-        demoMenu.classList.toggle('hidden', !open);
-        demoToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      });
-      demoMenu.addEventListener('click', function (e) {
-        var btn = e.target.closest('.demo-item');
-        if (!btn) return;
-        closeDemo();
-        applyDemo(btn.getAttribute('data-demo'));
-      });
-
       /* ---------- notifications / sidebar / keyboard ---------- */
       var notifBtn = $('btn-notif') || document.createElement('button');
       var notifPanel = $('notif-panel') || document.createElement('div');
@@ -730,7 +589,6 @@ onReady(function () {
       });
 
       document.addEventListener('click', function (e) {
-        if (!demoMenu.contains(e.target) && !demoToggle.contains(e.target)) closeDemo();
         if (!notifPanel.contains(e.target) && !notifBtn.contains(e.target)) {
           notifPanel.classList.add('hidden');
           notifBtn.setAttribute('aria-expanded', 'false');
@@ -743,7 +601,6 @@ onReady(function () {
         if (!$('modal-reject').classList.contains('hidden')) { $('modal-reject').classList.add('hidden'); return; }
         if (!$('modal-finalize').classList.contains('hidden')) { $('modal-finalize').classList.add('hidden'); return; }
         if ($('payout-drawer').classList.contains('is-open')) { closeDrawer(); return; }
-        closeDemo();
         notifPanel.classList.add('hidden');
         notifBtn.setAttribute('aria-expanded', 'false');
         closeSidebar();

@@ -408,7 +408,6 @@ let ikapiChatOpen = false;
       }
     }
 
-    // Demo Scenario Switcher for Reviewers
     // Close on Escape if widget is open
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && ikapiChatOpen) {

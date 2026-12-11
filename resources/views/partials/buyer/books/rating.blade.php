@@ -61,9 +61,6 @@
                   <span class="material-symbols-outlined text-[16px] {{ $star <= $review->rating ? 'text-amber-400' : 'text-[#d1d5db]' }}">star</span>
                 @endfor
               </span>
-              <button type="button" class="comment-menu-btn -mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-ink-muted transition-colors hover:bg-surface-neutral hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#673de666]" aria-label="Aksi untuk komentar {{ $review->user?->name ?? 'Pembeli' }}" aria-haspopup="menu" aria-expanded="false">
-                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">more_horiz</span>
-              </button>
             </div>
           </div>
           @if (filled($review->comment))
@@ -75,10 +72,6 @@
               <p class="text-[13px] text-ink-muted leading-relaxed">{{ $review->reply->body }}</p>
             </div>
           @endif
-          <span class="review-reaction hidden items-center gap-1 text-[12px] font-semibold text-primary" role="status">
-            <span class="material-symbols-outlined text-[15px]" data-reaction-icon aria-hidden="true">thumb_up</span>
-            <span data-reaction-label>Suka</span>
-          </span>
         </article>
       @empty
         <p class="py-4 text-[14px] text-ink-muted">Belum ada ulasan untuk buku ini.</p>

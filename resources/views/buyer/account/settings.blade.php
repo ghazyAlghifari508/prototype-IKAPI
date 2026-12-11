@@ -1,5 +1,5 @@
 {{--
-  Account settings: notification preferences, password modal (demo, nothing is saved server-side).
+  Account settings: notification preferences and the change-password dialog (validated on the page).
   Source: docs/design/prototype-copy/user/pengaturan_akun_desktop.html (771 lines). Markup, classes, ids and copy are verbatim; only links,
   asset URLs and the shell come from the app. See docs/migration/p6-buyer-flows.md.
 --}}

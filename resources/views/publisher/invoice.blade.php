@@ -80,8 +80,8 @@ html, body { margin: 0; padding: 0; }
 
       <div class="sm:text-right">
         <h1 id="doc-title" class="text-[20px] font-semibold leading-tight tracking-tight text-ink">Invoice Penjualan</h1>
-        <p class="num mt-1 text-[12.5px] font-medium text-muted" id="doc-number">INV/2026/11/041-0082</p>
-        <p class="mt-2 inline-flex items-center rounded-md border border-border px-2 py-0.5 text-[12px] font-semibold text-ink" id="doc-status">Lunas</p>
+        <p class="num mt-1 text-[12.5px] font-medium text-muted" id="doc-number">—</p>
+        <p class="mt-2 inline-flex items-center rounded-md border border-border px-2 py-0.5 text-[12px] font-semibold text-ink" id="doc-status">—</p>
       </div>
     </header>
 
@@ -93,19 +93,19 @@ html, body { margin: 0; padding: 0; }
       </div>
       <div>
         <h2 class="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Untuk penerbit</h2>
-        <p class="text-[14px] font-semibold text-ink" id="pub-name">PT Kiblat Buku Utama</p>
+        <p class="text-[14px] font-semibold text-ink" id="pub-name">—</p>
         <dl class="mt-1 space-y-0.5 text-[12.5px] leading-relaxed text-muted">
           <div class="flex gap-2">
             <dt class="shrink-0">No. Anggota</dt>
-            <dd class="num text-ink" id="pub-member">041/JBA/2020</dd>
+            <dd class="num text-ink" id="pub-member">—</dd>
           </div>
           <div class="flex gap-2">
             <dt class="shrink-0">Alamat</dt>
-            <dd id="pub-address">Jl. Lengkong Besar No. 127, Bandung 40261</dd>
+            <dd id="pub-address">—</dd>
           </div>
           <div class="flex gap-2">
             <dt class="shrink-0">Email</dt>
-            <dd id="pub-email">redaksi@kiblatbuku.co.id</dd>
+            <dd id="pub-email">—</dd>
         </div>
       </dl>
       </div>
@@ -117,23 +117,23 @@ html, body { margin: 0; padding: 0; }
       <dl class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
         <div>
           <dt class="text-[11px] font-bold uppercase tracking-[0.08em] text-muted">No. Pesanan</dt>
-          <dd class="num mt-1 text-[13px] font-semibold text-ink" id="meta-order">ORD-2026-11082</dd>
+          <dd class="num mt-1 text-[13px] font-semibold text-ink" id="meta-order">—</dd>
         </div>
         <div>
           <dt class="text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Tanggal bayar</dt>
-          <dd class="mt-1 text-[13px] font-medium text-ink" id="meta-paid">14 November 2026, 14:30 WIB</dd>
+          <dd class="mt-1 text-[13px] font-medium text-ink" id="meta-paid">—</dd>
         </div>
         <div>
           <dt class="text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Metode pembayaran</dt>
-          <dd class="mt-1 text-[13px] font-medium text-ink" id="meta-method">QRIS</dd>
+          <dd class="mt-1 text-[13px] font-medium text-ink" id="meta-method">—</dd>
         </div>
         <div>
           <dt class="text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Status pembayaran</dt>
-          <dd class="mt-1 text-[13px] font-medium text-ink" id="meta-status">Lunas</dd>
+          <dd class="mt-1 text-[13px] font-medium text-ink" id="meta-status">—</dd>
         </div>
         <div>
           <dt class="text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Jumlah item</dt>
-          <dd class="num mt-1 text-[13px] font-medium text-ink" id="meta-items">1 e-book</dd>
+          <dd class="num mt-1 text-[13px] font-medium text-ink" id="meta-items">—</dd>
         </div>
       </dl>
     </section>
@@ -161,15 +161,15 @@ html, body { margin: 0; padding: 0; }
       <dl class="space-y-2 text-[13px]">
         <div class="flex items-baseline justify-between gap-4">
           <dt class="text-muted">Nilai penjualan</dt>
-          <dd class="num font-medium text-ink" id="sum-gross">Rp 268.000</dd>
+          <dd class="num font-medium text-ink" id="sum-gross">—</dd>
         </div>
         <div class="flex items-baseline justify-between gap-4">
           <dt class="text-muted">Biaya platform (10%)</dt>
-          <dd class="num font-medium text-ink" id="sum-fee">− Rp 26.800</dd>
+          <dd class="num font-medium text-ink" id="sum-fee">—</dd>
         </div>
         <div class="mt-1 flex items-baseline justify-between gap-4 border-t border-border pt-3">
           <dt class="text-[13.5px] font-semibold text-ink">Pendapatan bersih penerbit</dt>
-          <dd class="num text-[17px] font-bold tracking-tight text-primary-deep" id="sum-net">Rp 241.200</dd>
+          <dd class="num text-[17px] font-bold tracking-tight text-primary-deep" id="sum-net">—</dd>
         </div>
       </dl>
       <p class="mt-3 text-[11.5px] leading-relaxed text-muted">Biaya platform dihitung 10% dari nilai penjualan.</p>

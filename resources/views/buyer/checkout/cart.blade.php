@@ -1,5 +1,5 @@
 {{--
-  Cart and simulated checkout (payment selector, status states, invoice drawer). No payment gateway.
+  Cart and real checkout (server-priced items, payment selector, status states, invoice drawer).
   Source: docs/design/prototype-copy/user/keranjang_pembayaran_terpadu_desktop.html (910 lines). Markup, classes, ids and copy are verbatim; only links,
   asset URLs and the shell come from the app. See docs/migration/p6-buyer-flows.md.
 --}}

@@ -4,6 +4,7 @@ use App\Enums\PublisherStatus;
 use App\Enums\UserRole;
 use App\Models\Book;
 use App\Models\BookEntitlement;
+use App\Models\Community;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\PublisherProfile;
@@ -41,6 +42,11 @@ it('renders the public pages with the existing views and contracts', function ()
     $this->get('/agenda')->assertOk()->assertViewIs('buyer.agenda.index')->assertViewHas('agenda');
     $this->get('/agenda/ev-1')->assertOk()->assertViewIs('buyer.agenda.show')->assertViewHas('event')->assertViewHas('eventId');
     $this->get('/agenda/ev-999')->assertNotFound();
+    Community::factory()->create([
+        'slug' => 'community-filologi',
+        'name' => 'Komunitas Filologi Pasundan',
+    ]);
+
     $this->get('/komunitas')->assertOk()->assertViewIs('buyer.community.index');
     $this->get('/komunitas/community-filologi')->assertOk()->assertViewIs('buyer.community.show');
     $this->get('/komunitas/tidak-ada')->assertNotFound();

@@ -1,6 +1,6 @@
 // settings - Portal Penerbit
 // Ported verbatim from docs/design/prototype-copy/penerbit/pengaturan_profil_desktop.html (inline <script>, 366 lines).
-// Only this wrapper is new: module scope, the demo fixture injection and the app route names.
+// Only this wrapper is new: module scope and the app route names.
 import { onReady } from '../shared.js';
 import { requestJson } from '../shared/http.js';
 
@@ -12,23 +12,13 @@ onReady(function () {
 
       var $ = function (id) { return document.getElementById(id); };
 
-      /* Real profile/accounts are rendered from the server payload; the demo fixture is a fallback. */
-      var SERVER = window.IKAPI_P8_DATA || null;
-      var serverBacked = SERVER !== null;
-      var endpoints = (SERVER && SERVER.endpoints) || {};
+      /* Real profile/accounts are rendered from the server payload. */
+      var SERVER = window.IKAPI_P8_DATA || {};
+      var endpoints = SERVER.endpoints || {};
 
-      /* Baseline demo data (from the existing page). */
-      var DEMO_PROFILE = {
-        name: 'PT Kiblat Buku Utama',
-        pic: 'H. Asep Ridwan, M.Hum',
-        email: 'redaksi@kiblatbuku.co.id',
-        phone: '0812-2145-8890',
-        address: 'Jl. Lengkong Besar No. 127, Lengkong, Kota Bandung, Jawa Barat 40261',
-        member: '041/JBA/2020'
-      };
-      var DEMO_BANK = { id: null, bank: 'Bank Central Asia (BCA)', number: '5220394892', holder: 'PT Kiblat Buku Utama' };
+      var EMPTY_PROFILE = { name: '', pic: '', email: '', phone: '', address: '', member: '' };
 
-      var serverAccounts = (SERVER && SERVER.accounts) || [];
+      var serverAccounts = SERVER.accounts || [];
 
       function primaryAccount(accounts) {
         var primary = accounts.filter(function (a) { return a.is_primary; })[0];
@@ -44,17 +34,16 @@ onReady(function () {
         };
       }
 
-      var SAVED_PROFILE = Object.assign({}, DEMO_PROFILE, serverBacked ? (SERVER.profile || {}) : {});
-      var SAVED_BANK = serverBacked ? bankFromAccount(primaryAccount(serverAccounts)) : Object.assign({}, DEMO_BANK);
+      var SAVED_PROFILE = Object.assign({}, EMPTY_PROFILE, SERVER.profile || {});
+      var SAVED_BANK = bankFromAccount(primaryAccount(serverAccounts));
 
       var savedProfile = Object.assign({}, SAVED_PROFILE);
       var draftProfile = Object.assign({}, SAVED_PROFILE);
       var savedBank = Object.assign({}, SAVED_BANK);
       var draftBank = Object.assign({}, SAVED_BANK);
-      var hasBank = serverBacked ? serverAccounts.length > 0 : true;
+      var hasBank = serverAccounts.length > 0;
       var savingProfile = false;
       var savingBank = false;
-      var ui = { demo: 'A' };
       var lastTrigger = null;
 
       /* ---------- helpers ---------- */
@@ -136,19 +125,7 @@ onReady(function () {
         if (!validateProfile()) return;
         if (sameProfile(draftProfile, savedProfile)) return;
 
-        if (serverBacked) { saveProfile(); return; }
-
-        savingProfile = true;
-        $('btn-profile-save').disabled = true;
-        $('profile-save-label').textContent = 'Menyimpan...';
-
-        window.setTimeout(function () {
-          savingProfile = false;
-          $('profile-save-label').textContent = 'Simpan Perubahan';
-          savedProfile = Object.assign({}, draftProfile);
-          paintProfileDirty();
-          showToast('Perubahan profil tersimpan pada prototype ini.');
-        }, 700);
+        saveProfile();
       });
 
       function saveProfile() {
@@ -297,14 +274,7 @@ onReady(function () {
       });
 
       $('btn-bank-confirm').addEventListener('click', function () {
-        if (serverBacked) { saveBankAccount(); return; }
-
-        savedBank = Object.assign({}, draftBank);
-        hasBank = true;
-        closeModal('modal-bank-confirm');
-        closeBankForm();
-        paintBank();
-        showToast('Perubahan rekening tersimpan pada prototype ini.');
+        saveBankAccount();
       });
 
       /* Payout accounts are persisted through the bank-account endpoints that already own them. */
@@ -389,104 +359,6 @@ onReady(function () {
         lastTrigger = null;
       }
 
-      /* ---------- demo states A–H ---------- */
-      var demoToggle = $('demo-toggle'), demoMenu = $('demo-menu');
-      if (serverBacked) {
-        /* Real data is authoritative: the demo affordance is not offered. */
-        if (demoToggle) demoToggle.classList.add('hidden');
-        if (demoMenu) demoMenu.classList.add('hidden');
-      }
-      function closeDemo() {
-        if (demoMenu) demoMenu.classList.add('hidden');
-        if (demoToggle) demoToggle.setAttribute('aria-expanded', 'false');
-      }
-      function syncDemoMenu() {
-        document.querySelectorAll('.demo-item').forEach(function (b) {
-          var on = b.getAttribute('data-demo') === ui.demo;
-          b.setAttribute('aria-checked', on ? 'true' : 'false');
-          b.classList.toggle('bg-soft', on);
-          var c = b.querySelector('.demo-check');
-          if (c) c.classList.toggle('hidden', !on);
-        });
-      }
-
-      function applyDemo(s) {
-        ui.demo = s;
-        savingProfile = false;
-        $('profile-save-label').textContent = 'Simpan Perubahan';
-        closeModal('modal-unsaved');
-        closeModal('modal-bank-confirm');
-        closeBankForm();
-        $('view-error').classList.add('hidden');
-        $('view-main').classList.remove('hidden');
-
-        savedProfile = Object.assign({}, SAVED_PROFILE);
-        draftProfile = Object.assign({}, SAVED_PROFILE);
-        savedBank = Object.assign({}, SAVED_BANK);
-        draftBank = Object.assign({}, SAVED_BANK);
-        hasBank = serverBacked ? serverAccounts.length > 0 : true;
-
-        paintProfile();
-        paintBank();
-
-        if (s === 'B') {
-          hasBank = false;
-          paintBank();
-        } else if (s === 'C') {
-          openBankForm('edit');
-        } else if (s === 'D') {
-          draftProfile.name = '';
-          draftProfile.phone = 'abc';
-          draftProfile.address = '';
-          paintProfile();
-          validateProfile();
-        } else if (s === 'E') {
-          draftProfile.phone = '0812-2145-8899';
-          paintProfile();
-          savingProfile = true;
-          $('btn-profile-save').disabled = true;
-          $('profile-save-label').textContent = 'Menyimpan...';
-        } else if (s === 'F') {
-          showToast('Perubahan profil tersimpan pada prototype ini.');
-        } else if (s === 'G') {
-          draftProfile.phone = '0812-2145-8899';
-          draftProfile.address = draftProfile.address + ' (revisi)';
-          paintProfile();
-        } else if (s === 'H') {
-          $('view-main').classList.add('hidden');
-          $('view-error').classList.remove('hidden');
-        }
-        syncDemoMenu();
-      }
-
-      if (demoToggle) {
-        demoToggle.addEventListener('click', function () {
-          var open = demoMenu.classList.contains('hidden');
-          demoMenu.classList.toggle('hidden', !open);
-          demoToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-        });
-      }
-      if (demoMenu) {
-        demoMenu.addEventListener('click', function (e) {
-          var btn = e.target.closest('.demo-item');
-          if (!btn) return;
-          closeDemo();
-          applyDemo(btn.getAttribute('data-demo'));
-        });
-      }
-
-      $('btn-retry').addEventListener('click', function () {
-        var btn = $('btn-retry');
-        btn.disabled = true;
-        window.setTimeout(function () {
-          btn.disabled = false;
-          $('view-error').classList.add('hidden');
-          $('view-main').classList.remove('hidden');
-          applyDemo('A');
-          showToast(serverBacked ? 'Informasi pengaturan dimuat kembali.' : 'Data ditampilkan kembali menggunakan data demo.');
-        }, 700);
-      });
-
       /* ---------- notifications / sidebar / keyboard ---------- */
       var notifBtn = $('btn-notif'), notifPanel = $('notif-panel');
       notifBtn.addEventListener('click', function () {
@@ -496,7 +368,6 @@ onReady(function () {
       });
 
       document.addEventListener('click', function (e) {
-        if (!demoMenu || !demoToggle || (!demoMenu.contains(e.target) && !demoToggle.contains(e.target))) closeDemo();
         if (!notifPanel.contains(e.target) && !notifBtn.contains(e.target)) {
           notifPanel.classList.add('hidden');
           notifBtn.setAttribute('aria-expanded', 'false');
@@ -507,7 +378,6 @@ onReady(function () {
         if (e.key !== 'Escape') return;
         if (!$('modal-bank-confirm').classList.contains('hidden')) { closeModal('modal-bank-confirm'); return; }
         if (!$('modal-unsaved').classList.contains('hidden')) { closeModal('modal-unsaved'); return; }
-        closeDemo();
         notifPanel.classList.add('hidden');
         notifBtn.setAttribute('aria-expanded', 'false');
         closeSidebar();
@@ -539,5 +409,4 @@ onReady(function () {
       /* ---------- init ---------- */
       paintProfile();
       paintBank();
-      syncDemoMenu();
     })();});

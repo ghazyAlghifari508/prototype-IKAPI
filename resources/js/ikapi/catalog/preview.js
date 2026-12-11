@@ -1,19 +1,19 @@
 /*
-| Preview Buku (cuplikan) navigation. Port of the script in user/preview_buku_desktop.html:
-|   goToPage(index) -> renderPage(index): chapter + title + paragraphs, "Cuplikan N dari M", progress width,
-|   prev/next disabled at the ends, smooth scroll back to the article, and the end-of-preview box on the last page.
-|   Add to cart: button label swap + toast (the prototype has no header badge on this page).
-| Differences kept deliberate: paragraph text is escaped (the prototype injects it raw) and the button label is
-| rebuilt from the fixture price instead of a hardcoded string.
+| Preview Buku (cuplikan) - page navigation plus the real add-to-cart button.
+|
+| The pages come from the JSON payload Blade rendered, so moving between cuplikan needs no request.
+| The purchase button posts to the canonical cart endpoint; the server owns the cart.
 */
-import { onReady, showToast, addToCart, setCartBadge } from './shared.js';
+import { onReady } from '../shared.js';
+import { showToast, addToCart, setCartBadge } from '../buyer/shared.js';
+import '../buyer/toast.js';
 
 onReady(function () {
     var dataEl = document.getElementById('preview-data');
     if (!dataEl) return;
 
     var data = JSON.parse(dataEl.textContent);
-    var pages = data.pages;
+    var pages = data.pages || [];
     var totalPages = pages.length;
     var currentPageIndex = 0;
 
@@ -41,8 +41,8 @@ onReady(function () {
         if (chapterEl) chapterEl.textContent = page.chapter;
         if (titleEl) titleEl.textContent = page.title;
         if (paragraphsEl) {
-            paragraphsEl.innerHTML = page.paragraphs.map(function (p) {
-                return '<p class="font-reading text-[17px] sm:text-[18px] text-ink-body leading-[1.85] text-left">' + escapeHtml(p) + '</p>';
+            paragraphsEl.innerHTML = page.paragraphs.map(function (paragraph) {
+                return '<p class="font-reading text-[17px] sm:text-[18px] text-ink-body leading-[1.85] text-left">' + escapeHtml(paragraph) + '</p>';
             }).join('');
         }
 
@@ -59,7 +59,7 @@ onReady(function () {
                 '</div>' +
                 '<p class="text-[14px] text-ink-body leading-relaxed">' +
                     'Kamu telah mencapai akhir cuplikan gratis <strong>' + escapeHtml(data.title) + '</strong>. ' +
-                    'Lanjutkan membaca seluruh 268 halaman dengan membeli lisensi e-book resmi di IKAPI Store Jawa Barat.' +
+                    'Beli lisensi e-book resmi di IKAPI Store Jawa Barat untuk membaca buku selengkapnya.' +
                 '</p>';
             paragraphsEl.insertAdjacentElement('afterend', box);
         }

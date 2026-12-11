@@ -6,56 +6,6 @@ import { onReady } from '../../shared.js';
 onReady(function () {
     if (!document.querySelector('#faq-search-input')) return;
 
-    const STORAGE_KEY = 'ikapi_user_profile';
-        const DEFAULT_PROFILE = {
-          fullName: 'Ahmad Hidayat',
-          email: 'ahmad.hidayat@literasi.id'
-        };
-
-        function getStoredProfile() {
-          try {
-            const raw = localStorage.getItem(STORAGE_KEY);
-            if (raw) return JSON.parse(raw);
-          } catch (e) {}
-          return Object.assign({}, DEFAULT_PROFILE);
-        }
-
-        function getInitials(name) {
-          if (!name) return 'AH';
-          const parts = name.trim().split(/\s+/);
-          if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-          return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-        }
-
-        function syncGlobalIdentity(profile) {
-          const initials = getInitials(profile.fullName);
-
-          ['header-user-name', 'dropdown-user-name', 'sidebar-user-name'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.textContent = profile.fullName;
-          });
-
-          ['dropdown-user-email', 'sidebar-user-email'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.textContent = profile.email;
-          });
-
-          const avatarContainers = [
-            { id: 'header-avatar', initialsId: 'header-avatar-initials' },
-            { id: 'sidebar-avatar', initialsId: 'sidebar-avatar-initials' }
-          ];
-
-          avatarContainers.forEach(t => {
-            const container = document.getElementById(t.id);
-            if (!container) return;
-            if (profile.avatarUrl) {
-              container.innerHTML = `<img src="${profile.avatarUrl}" alt="Avatar" class="w-full h-full object-cover">`;
-            } else {
-              container.innerHTML = `<span id="${t.initialsId}">${initials}</span>`;
-            }
-          });
-        }
-
         // Accurate IKAPI FAQ Dataset
         const faqData = window.IKAPI_P6_DATA.faqData;;
 
@@ -166,8 +116,6 @@ onReady(function () {
         }
 
         (() => {
-          const profile = getStoredProfile();
-          syncGlobalIdentity(profile);
           renderFaqList();
 
           const toggleBtn = document.getElementById('toggle-dropdown-btn');

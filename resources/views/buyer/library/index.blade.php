@@ -1,5 +1,5 @@
 {{--
-  Personal library: tabs, search, sort, favourite/finished state (demo localStorage only).
+  Personal library: tabs, search, sort and the server-owned reading progress per title.
   Source: docs/design/prototype-copy/user/perpustakaan_saya_desktop.html (1089 lines). Markup, classes, ids and copy are verbatim; only links,
   asset URLs and the shell come from the app. See docs/migration/p6-buyer-flows.md.
 --}}
@@ -97,30 +97,8 @@
         </div>
       </details>
 
-      <!-- Page Header + Search & Simulator -->
+      <!-- Page Header + Search -->
       <div class="flex flex-col gap-4 pb-2 border-b border-border-subtle">
-
-        <!-- Top Row: Simulator Controls (Discreet Collapsible Panel) -->
-        <div class="flex justify-end">
-          <details id="qa-simulation-panel" class="group bg-surface-neutral border border-border-subtle rounded-xl text-[12px] select-none transition-all">
-            <summary class="px-3.5 py-1.5 cursor-pointer font-medium text-ink-muted hover:text-ink-body flex items-center gap-2 list-none">
-              <span class="material-symbols-outlined text-[16px] text-primary">tune</span>
-              <span>Mode Simulasi Perpustakaan</span>
-              <span class="material-symbols-outlined text-[16px] text-ink-muted transition-transform group-open:rotate-180">expand_more</span>
-            </summary>
-            <div class="p-2.5 pt-1.5 flex flex-wrap items-center gap-1.5 border-t border-border-subtle bg-white rounded-b-xl" role="toolbar">
-              <button id="btnSimulateEmpty" type="button" class="px-3 py-1 rounded-lg bg-surface-neutral hover:bg-surface-soft hover:text-primary text-ink-body font-medium transition-colors border border-border-subtle" onclick="simulateEmptyLibrary()">
-                Simulasi Koleksi Kosong
-              </button>
-              <button id="btnSimulateNoSearch" type="button" class="px-3 py-1 rounded-lg bg-surface-neutral hover:bg-surface-soft hover:text-primary text-ink-body font-medium transition-colors border border-border-subtle" onclick="simulateNoSearchResult()">
-                Simulasi Hasil Nihil
-              </button>
-              <button id="btnResetLibrary" type="button" class="px-3 py-1 rounded-lg bg-primary text-white font-bold transition-all shadow-xs" onclick="resetLibraryState()">
-                Pulihkan Koleksi Asli
-              </button>
-            </div>
-          </details>
-        </div>
 
         <!-- Header & Inline Search -->
         <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">

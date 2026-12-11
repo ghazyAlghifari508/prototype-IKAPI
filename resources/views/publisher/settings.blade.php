@@ -42,42 +42,6 @@
       <h1 class="text-[26px] font-bold leading-tight tracking-tight text-ink lg:text-[30px]">Pengaturan Profil</h1>
       <p class="mt-1 text-[14px] text-muted">Kelola informasi penerbit dan rekening pencairan.</p>
     </div>
-    <div class="relative">
-      <button type="button" id="demo-toggle" aria-expanded="false" aria-haspopup="true" class="focus-ring inline-flex h-10 items-center gap-1.5 rounded-xl border border-dashed border-border px-3 text-[13px] font-semibold text-muted transition-colors hover:bg-neutral hover:text-ink">
-        <span class="material-symbols-outlined text-[17px]">tune</span>
-        <span>Mode Demo</span>
-        <span class="material-symbols-outlined text-[17px]">expand_more</span>
-      </button>
-      <div id="demo-menu" class="absolute right-0 top-12 z-30 hidden w-64 rounded-2xl border border-border bg-white p-1.5 shadow-[0_16px_40px_rgba(34,34,37,0.12)]" role="menu" aria-label="Pilih skenario demo">
-        <button type="button" data-demo="A" role="menuitemradio" aria-checked="true" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl bg-soft px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Terisi Lengkap</span><span class="material-symbols-outlined demo-check text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="B" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Rekening Belum Ada</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="C" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Tambah / Ubah Rekening</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="D" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Validasi Error</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="E" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Sedang Menyimpan</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="F" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Sukses Tersimpan</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="G" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Belum Disimpan</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="H" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Gagal Memuat</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <p class="px-3 pb-1.5 pt-2 text-[11px] leading-relaxed text-muted">Peralihan status hanya simulasi prototype.</p>
-      </div>
-    </div>
-  </div>
-
-  <!-- Error state H -->
-  <div id="view-error" class="hidden rounded-2xl border border-border p-6">
-    <div class="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <div class="flex items-start gap-3">
-        <span class="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border bg-neutral text-ink">
-          <span class="material-symbols-outlined text-[18px]">cloud_off</span>
-        </span>
-        <div>
-          <h2 class="text-[16px] font-bold text-ink">Data Pengaturan Belum Dapat Dimuat</h2>
-          <p class="mt-1 max-w-xl text-[13px] leading-relaxed text-muted">Terjadi kendala saat memuat informasi akun. Coba lagi.</p>
-        </div>
-      </div>
-      <button type="button" id="btn-retry" class="focus-ring inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-primary px-4 text-[14px] font-semibold text-white hover:bg-primary-hover">
-        <span class="material-symbols-outlined text-[18px]">refresh</span><span>Coba Lagi</span>
-      </button>
-    </div>
   </div>
 
   <div id="view-main" class="space-y-4">
@@ -120,7 +84,7 @@
 
         <div class="rounded-xl border border-border px-3.5 py-3">
           <p class="text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Nomor Anggota IKAPI</p>
-          <p class="num mt-1 text-[13.5px] font-semibold text-ink" id="p-member">041/JBA/2020</p>
+          <p class="num mt-1 text-[13.5px] font-semibold text-ink" id="p-member">—</p>
         </div>
 
         <div class="flex flex-wrap items-center justify-end gap-2 border-t border-divider pt-4">
@@ -143,9 +107,9 @@
       <!-- Summary -->
       <div id="bank-summary">
         <dl class="space-y-1">
-          <div><dt class="sr-only">Bank</dt><dd class="text-[13.5px] font-semibold text-ink" id="bank-name">Bank Central Asia (BCA)</dd></div>
-          <div><dt class="sr-only">Nama pemilik</dt><dd class="text-[13px] text-muted" id="bank-holder">PT Kiblat Buku Utama</dd></div>
-          <div><dt class="sr-only">Nomor rekening</dt><dd class="num text-[13px] text-muted" id="bank-masked">•••• 4892</dd></div>
+          <div><dt class="sr-only">Bank</dt><dd class="text-[13.5px] font-semibold text-ink" id="bank-name">—</dd></div>
+          <div><dt class="sr-only">Nama pemilik</dt><dd class="text-[13px] text-muted" id="bank-holder">—</dd></div>
+          <div><dt class="sr-only">Nomor rekening</dt><dd class="num text-[13px] text-muted" id="bank-masked">—</dd></div>
         </dl>
         <button type="button" id="btn-bank-edit" class="focus-ring mt-4 inline-flex h-10 items-center rounded-xl border border-border px-4 text-[13.5px] font-semibold text-ink transition-colors hover:bg-neutral">Ubah Rekening</button>
       </div>

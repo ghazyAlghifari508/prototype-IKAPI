@@ -129,31 +129,6 @@
         </div>
       </div>
 
-      <div class="rounded-2xl border border-border-subtle bg-surface p-5">
-        <h2 class="text-[18px] font-bold text-ink-body">Layer demo state</h2>
-        <p class="mt-1 text-[13px] text-ink-muted">Satu pemilik untuk 21 kunci <code class="font-mono">ikapi_*</code>; halaman tidak menyentuh localStorage langsung.</p>
-        <dl class="mt-4 space-y-2 text-[13px]">
-          <div class="flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface-soft px-3 py-2">
-            <dt>localStorage tersedia</dt>
-            <dd class="font-mono" id="demo-available">-</dd>
-          </div>
-          <div class="flex items-center justify-between gap-3 rounded-xl border border-border-subtle px-3 py-2">
-            <dt>kunci sesi pembeli</dt>
-            <dd class="font-mono text-[12px]" id="demo-key">-</dd>
-          </div>
-          <div class="flex items-center justify-between gap-3 rounded-xl border border-border-subtle px-3 py-2">
-            <dt>guard portal admin/penerbit</dt>
-            <dd class="font-mono text-[12px]" id="demo-guards">-</dd>
-          </div>
-        </dl>
-        <div class="mt-4 flex flex-wrap gap-2">
-          <button type="button" id="demo-write" class="focus-ring h-10 rounded-xl bg-primary px-4 text-[13px] font-bold text-white hover:bg-primary-hover">Tulis state uji</button>
-          <button type="button" id="demo-read" class="focus-ring h-10 rounded-xl border border-border-subtle px-4 text-[13px] font-semibold hover:bg-surface-neutral">Baca state uji</button>
-          <button type="button" id="demo-clear" class="focus-ring h-10 rounded-xl border border-border-subtle px-4 text-[13px] font-semibold hover:bg-surface-neutral">Bersihkan</button>
-          <button type="button" id="demo-notice" class="focus-ring h-10 rounded-xl border border-border-subtle px-4 text-[13px] font-semibold hover:bg-surface-neutral">Notifikasi demo</button>
-        </div>
-        <pre id="demo-out" class="mt-3 max-h-40 overflow-auto rounded-xl bg-surface-neutral p-3 text-[12px] leading-relaxed text-ink-muted">belum ada aksi</pre>
-      </div>
     </section>
 
     <section class="rounded-2xl border border-border-subtle bg-surface p-5" id="nav-helper">
@@ -194,33 +169,5 @@
     </footer>
   </main>
 
-  <script>
-    // Vite ships app.js as a deferred module, so the demo API exists only after DOMContentLoaded.
-    document.addEventListener('DOMContentLoaded', function () {
-      var D = window.IkapiDemo;
-      var S = window.IkapiSession;
-      var out = document.getElementById('demo-out');
-      document.getElementById('demo-available').textContent = D.available() ? 'ya' : 'tidak (mode privat)';
-      document.getElementById('demo-key').textContent = D.keys.buyerSession;
-      document.getElementById('demo-guards').textContent =
-        'admin:' + (S.adminPortalBlocked() ? 'blokir' : 'lolos') + ' · penerbit:' + (S.publisherPortalBlocked() ? 'blokir' : 'lolos');
-      function show(value) { out.textContent = JSON.stringify(value, null, 1); }
-      document.getElementById('demo-write').addEventListener('click', function () {
-        var ok = S.setSession('buyer', { id: 'USR-PMB-0042', email: 'pembeli@demo.ikapi.id', name: 'Pembeli Demo' });
-        show({ written: ok, guards: { admin: S.adminPortalBlocked(), publisher: S.publisherPortalBlocked() } });
-      });
-      document.getElementById('demo-read').addEventListener('click', function () {
-        show({ buyerSession: S.session('buyer'), safeNext: S.safeNext('perpustakaan_saya_desktop.html?tab=reading'), unsafeNext: S.safeNext('https://example.com/x') });
-      });
-      document.getElementById('demo-notice').addEventListener('click', function () {
-        window.IkapiNotice.show('Notifikasi demo dari resources/js/ikapi/demo/notice.js', 'success');
-        show({ notice: 'rendered', classes: 'literal (tanpa perangkaian runtime)' });
-      });
-      document.getElementById('demo-clear').addEventListener('click', function () {
-        D.clearAll();
-        show({ cleared: true, buyerSession: S.session('buyer') });
-      });
-    });
-  </script>
 </body>
 </html>

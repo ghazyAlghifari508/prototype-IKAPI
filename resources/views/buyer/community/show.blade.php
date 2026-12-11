@@ -178,31 +178,6 @@
                 </div>
               </div>
 
-              <details id="qa-simulation-panel" class="group shrink-0 rounded-xl border border-border-subtle bg-surface-neutral text-[12px] select-none transition-all">
-                <summary class="flex cursor-pointer list-none items-center gap-2 px-3.5 py-1.5 font-medium text-ink-muted hover:text-ink-body">
-                  <span class="material-symbols-outlined text-[16px] text-primary">tune</span>
-                  <span>Mode Simulasi (4 State)</span>
-                  <span class="material-symbols-outlined text-[16px] text-ink-muted transition-transform group-open:rotate-180">expand_more</span>
-                </summary>
-                <div class="absolute right-4 z-20 mt-1 flex w-[min(92vw,420px)] flex-wrap items-center gap-1.5 rounded-xl border border-border-subtle bg-white p-2.5 shadow-[0_16px_40px_rgba(34,34,37,0.12)]" role="toolbar">
-                  <button id="sim-normal" type="button" class="px-3 py-1 rounded-lg bg-primary text-white font-medium transition-all shadow-xs" onclick="setSimState('normal')">
-                    Direktori Normal
-                  </button>
-                  <button id="sim-detail" type="button" class="px-3 py-1 rounded-lg bg-surface-neutral text-ink-body hover:bg-surface-soft hover:text-primary font-medium transition-all border border-border-subtle" onclick="setSimState('detail', 'community-filologi')">
-                    Mode Detail Komunitas
-                  </button>
-                  <button id="sim-noresults" type="button" class="px-3 py-1 rounded-lg bg-surface-neutral text-ink-body hover:bg-surface-soft hover:text-primary font-medium transition-all border border-border-subtle" onclick="setSimState('noresults')">
-                    Pencarian Nihil
-                  </button>
-                  <button id="sim-empty" type="button" class="px-3 py-1 rounded-lg bg-surface-neutral text-ink-body hover:bg-surface-soft hover:text-primary font-medium transition-all border border-border-subtle" onclick="setSimState('empty')">
-                    Data Kosong
-                  </button>
-                  <span aria-hidden="true" class="mx-0.5 h-4 w-px bg-border-subtle"></span>
-                  <button id="demo-session-toggle" type="button" class="px-3 py-1 rounded-lg bg-surface-neutral text-ink-body hover:bg-surface-soft hover:text-primary font-medium transition-all border border-border-subtle" onclick="toggleDemoSession()">
-                    Keluar sesi pembeli demo
-                  </button>
-                </div>
-              </details>
             </div>
           </div>
         </section>
@@ -273,10 +248,6 @@
                     <div class="flex items-start justify-between gap-4">
                       <dt class="text-ink-muted">Fokus bacaan</dt>
                       <dd id="profile-info-focus" class="text-right font-semibold text-ink-body"></dd>
-                    </div>
-                    <div class="flex items-start justify-between gap-4">
-                      <dt class="text-ink-muted">Status keanggotaan</dt>
-                      <dd id="profile-info-status" class="text-right font-semibold text-ink-body"></dd>
                     </div>
                   </dl>
                   <p class="mt-4 border-t border-border-subtle pt-3 text-[12px] leading-relaxed text-ink-muted">Informasi kontak komunitas belum tersedia di direktori.</p>
@@ -354,35 +325,7 @@
       </div>
     </div>
 
-  <div id="delete-modal" class="fixed inset-0 z-[86] hidden" role="dialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-desc">
-      <div id="delete-scrim" class="absolute inset-0 bg-[#222225]/45"></div>
-      <div class="relative flex h-full items-end justify-center sm:items-center sm:p-4">
-        <div class="w-full bg-white p-5 sm:max-w-[440px] sm:rounded-2xl sm:border sm:border-border-subtle sm:shadow-[0_20px_48px_rgba(34,34,37,0.18)]">
-          <h2 id="delete-title" class="text-[17px] font-bold tracking-tight text-ink-body">Hapus topik ini?</h2>
-          <p id="delete-desc" class="mt-1.5 text-[13.5px] leading-relaxed text-ink-muted">Topik ini tidak lagi ditampilkan kepada anggota komunitas.</p>
-          <div class="mt-5 flex items-center justify-end gap-2">
-            <button type="button" id="delete-cancel" class="h-10 cursor-pointer rounded-xl border border-border-subtle px-4 text-[13.5px] font-semibold text-ink-body transition-colors hover:bg-surface-neutral">Batal</button>
-            <button type="button" id="delete-confirm" class="h-10 cursor-pointer rounded-xl bg-[#B42318] px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#971B13]">Hapus</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
   <div id="content-menu" role="menu" aria-label="Aksi konten" class="fixed z-[88] hidden w-[180px] rounded-xl border border-border-subtle bg-white p-1.5 shadow-[0_12px_32px_rgba(34,34,37,0.14)]"></div>
-
-  <div id="leave-modal" class="fixed inset-0 z-[80] hidden" role="dialog" aria-modal="true" aria-labelledby="leave-title" aria-describedby="leave-desc">
-      <div id="leave-scrim" class="absolute inset-0 bg-[#222225]/45"></div>
-      <div class="relative flex h-full items-end justify-center sm:items-center sm:p-4">
-        <div class="w-full bg-white p-5 sm:max-w-[440px] sm:rounded-2xl sm:border sm:border-border-subtle sm:shadow-[0_20px_48px_rgba(34,34,37,0.18)]">
-          <h2 id="leave-title" class="text-[17px] font-bold tracking-tight text-ink-body">Keluar dari komunitas?</h2>
-          <p id="leave-desc" class="mt-1.5 text-[13.5px] leading-relaxed text-ink-muted">Kamu tidak bisa membuat topik atau membalas diskusi setelah keluar. Topik dan balasan yang pernah kamu tulis tetap ada sesuai aturan moderasi.</p>
-          <div class="mt-5 flex items-center justify-end gap-2">
-            <button type="button" id="leave-cancel" class="h-10 cursor-pointer rounded-xl border border-border-subtle px-4 text-[13.5px] font-semibold text-ink-body transition-colors hover:bg-surface-neutral">Batal</button>
-            <button type="button" id="leave-confirm" class="h-10 cursor-pointer rounded-xl bg-[#B42318] px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#971B13]">Keluar Komunitas</button>
-          </div>
-        </div>
-      </div>
-    </div>
 
   <p id="sr-announcer" role="status" aria-live="polite" class="sr-only"></p>
 @endpush
@@ -390,5 +333,6 @@
 @push('scripts')
 <script>
   window.IKAPI_P7 = @json($ikapiP7);
+  window.IKAPI_P7_DATA = @json($portal);
 </script>
 @endpush

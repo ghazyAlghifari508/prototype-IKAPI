@@ -4,8 +4,8 @@
   Katalog Buku. Source: user/katalog_buku_desktop.html (913 lines).
   Structure: editorial header -> toolbar (search / view toggle / sort) -> sticky filter sidebar + product grid
   -> empty state -> pagination bar. Grid cards reuse <x-ikapi.book-card variant="grid">; list view and the
-  filter/sort/search/pagination pipeline are handled by resources/js/ikapi/buyer/catalog.js exactly like the
-  prototype's runCatalogPipeline(), with the same literal class templates.
+  filter/sort/search/pagination pipeline are handled by resources/js/ikapi/catalog/index.js over the server
+  payload, with the same literal class templates.
 --}}
 @section('title', 'Katalog Buku Digital — IKAPI Store Jawa Barat')
 @section('main_class', 'min-h-[calc(100vh-16rem)]')

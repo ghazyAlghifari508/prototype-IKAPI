@@ -1,6 +1,7 @@
 {{--
   Book detail hero + purchase panel. Source: <section id="book-detail"> in user/detail_buku_desktop.html.
-  The section keeps data-book-id (used by the rating/report code) and every id the prototype's script addresses.
+  The add-to-cart button keeps data-book-id (read by resources/js/ikapi/catalog/detail.js); the report and
+  wishlist affordances were dropped because no backend endpoint exists for them.
 --}}
 @php
     $hasDetail = isset($book['detail']);
@@ -58,23 +59,12 @@
             <span id="btnAddToCartText">Tambah ke Keranjang</span>
           </button>
 
-          <!-- Secondary CTAs: Baca Cuplikan & Wishlist -->
+          <!-- Secondary CTA: Baca Cuplikan -->
           <div class="flex items-center gap-3 pt-1">
             <a id="btnSamplePreview" href="{{ route('books.preview', $book['slug']) }}" class="flex-1 h-11 px-4 rounded-xl border border-border-subtle bg-white hover:bg-surface-soft text-ink-body text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors">
               <span class="material-symbols-outlined text-[19px] text-primary">book_2</span>
               <span>Baca Cuplikan</span>
             </a>
-            <button id="btnWishlist" type="button" aria-label="Tambah ke Favorit" class="h-11 w-11 rounded-xl border border-border-subtle bg-white hover:bg-surface-soft text-ink-muted hover:text-primary flex items-center justify-center transition-colors cursor-pointer">
-              <span id="wishlistIcon" class="material-symbols-outlined text-[20px]">favorite_border</span>
-            </button>
-          </div>
-
-          <!-- Report book: text button, secondary weight -->
-          <div class="pt-0.5">
-            <button id="btn-report-book" type="button" aria-haspopup="dialog" class="-ml-2 inline-flex h-11 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold text-ink-muted transition-colors hover:bg-surface-soft hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#673de666] focus-visible:ring-offset-2">
-              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">flag</span>
-              <span>Laporkan</span>
-            </button>
           </div>
         </div>
 

@@ -1,7 +1,7 @@
 // dashboard - Portal Penerbit
 // Ported verbatim from docs/design/prototype-copy/penerbit/dashboard_penerbit_desktop.html (inline <script>, 241 lines).
-// Only this wrapper is new: module scope, the demo fixture injection and the app route names.
-// Server data (window.IKAPI_P8_DATA) always wins; the demo fixture is only the no-server fallback.
+// Only this wrapper is new: module scope and the app route names.
+// Server data comes from window.IKAPI_P8_DATA (publisher/dashboard.blade.php).
 import { onReady } from '../shared.js';
 
 onReady(function () {
@@ -10,41 +10,11 @@ onReady(function () {
     (function () {
       'use strict';
 
-      var SERVER = window.IKAPI_P8_DATA || null;
-
-      /* ---------------- Demo dataset (fallback only, when the page has no server payload) ---------------- */
-      var DEMO = {
-        updated: '14 Nov 2026, 15:30 WIB',
-        evalSamples: 42,
-        daily: [1,2,3,2,4,3,1,4,4,3,4,5,3,3,2,4,4,6,5,3,3,4,5,4,3,6,3,4,3,2]
-      };
-      DEMO.sold = DEMO.daily.reduce(function (a, b) { return a + b; }, 0); // 103, sama dengan kolom Terjual di Kelola Buku
-      DEMO.labels = (function () {
-        var end = new Date('2026-11-16T00:00:00+07:00');
-        var fmt = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' });
-        var out = [];
-        for (var i = DEMO.daily.length - 1; i >= 0; i--) out.push(fmt.format(new Date(end.getTime() - i * 86400000)));
-        return out;
-      })();
-
-      var EMPTY = {
-        books: '0', booksSub: 'Belum ada judul e-book yang diterbitkan',
-        sold: '0', soldSub: '0 eksemplar terverifikasi',
-        revenue: 'Rp 0', revenueSub: 'Akumulasi neto hak penerbit',
-        balance: 'Rp 0', balanceSub: 'Dapat diajukan untuk pencairan'
-      };
+      var DATA = window.IKAPI_P8_DATA || {};
 
       var rupiah = function (n) { return 'Rp ' + Number(n).toLocaleString('id-ID'); };
 
-      var FILLED = {
-        books: '4', booksSub: '4 judul terbit dari 5 judul di katalog',
-        sold: String(DEMO.sold), soldSub: DEMO.sold + ' eksemplar terjual pada katalog',
-        revenue: rupiah(1485000), revenueSub: 'Akumulasi neto setelah bagi hasil platform',
-        balance: rupiah(840000), balanceSub: 'Dapat diajukan untuk pencairan'
-      };
-
       var $ = function (id) { return document.getElementById(id); };
-      var currentState = 'state-a';
 
       /* ---------------- Chart rendering ---------------- */
       function renderChart(data, labels) {
@@ -119,67 +89,6 @@ onReady(function () {
         });
       }
 
-      function applyDataVariant(variant) {
-        var d = variant === 'filled' ? FILLED : EMPTY;
-        setText('kpi-books-val', d.books); setText('kpi-books-sub', d.booksSub);
-        setText('kpi-sold-val', d.sold); setText('kpi-sold-sub', d.soldSub);
-        setText('kpi-rev-val', d.revenue); setText('kpi-rev-sub', d.revenueSub);
-        setText('kpi-bal-val', d.balance); setText('kpi-bal-sub', d.balanceSub);
-
-        var filled = variant === 'filled';
-        if (filled) {
-          renderEvalRows($('eval-body'), [
-            ['Total ulasan', '4 ulasan'],
-            ['Sudah dibalas', '2 ulasan'],
-            ['Belum dibalas', '2 ulasan'],
-            ['Tingkat respons', '50%']
-          ]);
-        }
-        $('chart-state-a').classList.toggle('hidden', filled);
-        $('chart-state-b').classList.toggle('hidden', !filled);
-        $('eval-state-a').classList.toggle('hidden', filled);
-        $('eval-state-b').classList.toggle('hidden', !filled);
-        $('table-state-a').classList.toggle('hidden', filled);
-        $('table-state-b').classList.toggle('hidden', !filled);
-      }
-
-      function switchState(state) {
-        currentState = state;
-        var skeleton = $('view-state-c');
-        var data = $('view-data');
-        var analytics = $('analytics-container');
-        var chartPanel = $('chart-panel');
-        var evalPanel = $('eval-panel');
-        var err = $('analytics-error');
-
-        if (state === 'state-c') {
-          data.classList.add('hidden');
-          skeleton.classList.remove('hidden');
-        } else {
-          skeleton.classList.add('hidden');
-          data.classList.remove('hidden');
-        }
-
-        // State D is analytics-scoped: KPI + transactions stay available.
-        var analyticsFailed = state === 'state-d';
-        analytics.classList.toggle('hidden', state === 'state-c');
-        chartPanel.classList.toggle('hidden', analyticsFailed);
-        evalPanel.classList.toggle('hidden', analyticsFailed);
-        err.classList.toggle('hidden', !analyticsFailed);
-
-        if (state === 'state-b') applyDataVariant('filled');
-        else if (state === 'state-a') applyDataVariant('empty');
-
-        // Demo menu reflects selection
-        document.querySelectorAll('.demo-item').forEach(function (btn) {
-          var on = btn.getAttribute('data-demo-state') === state;
-          btn.setAttribute('aria-checked', on ? 'true' : 'false');
-          btn.classList.toggle('bg-soft', on);
-          var check = btn.querySelector('.demo-check');
-          if (check) check.classList.toggle('hidden', !on);
-        });
-      }
-
       /* ---------------- Server payload (real rows) ---------------- */
       function statusClass(status) {
         if (status === 'paid') return 'text-[#0F7B4F]';
@@ -251,7 +160,7 @@ onReady(function () {
       }
 
       function applyServerData() {
-        var d = SERVER;
+        var d = DATA;
         var daily = d.daily && d.daily.length ? d.daily : [];
         var labels = d.dailyLabels || [];
         var reviews = d.reviews || { total: 0, replied: 0, unreplied: 0, responseRate: 0 };
@@ -288,20 +197,15 @@ onReady(function () {
       }
 
       function showServerView() {
-        $('view-state-c').classList.add('hidden');
         $('view-data').classList.remove('hidden');
         $('analytics-container').classList.remove('hidden');
         $('chart-panel').classList.remove('hidden');
         $('eval-panel').classList.remove('hidden');
-        $('analytics-error').classList.add('hidden');
       }
 
       /* ---------------- Period selector (honest: 30-day window only) ---------------- */
       document.querySelectorAll('.period-btn').forEach(function (btn) {
-        if (btn.hasAttribute('disabled')) {
-          if (SERVER) btn.title = 'Data tersedia untuk 30 hari terakhir';
-          return;
-        }
+        if (btn.hasAttribute('disabled')) return;
         btn.addEventListener('click', function () {
           if (btn.getAttribute('data-period') !== '30') return;
           document.querySelectorAll('.period-btn').forEach(function (b) {
@@ -316,30 +220,6 @@ onReady(function () {
         });
       });
 
-      /* ---------------- Demo mode menu (no-server fallback only) ---------------- */
-      var demoToggle = $('demo-toggle'), demoMenu = $('demo-menu');
-      function closeDemo() { demoMenu.classList.add('hidden'); demoToggle.setAttribute('aria-expanded', 'false'); }
-
-      /* Server-backed page: real data is rendered and the demo switcher is not offered. */
-      if (SERVER) {
-        if (demoToggle) demoToggle.classList.add('hidden');
-        if (demoMenu) demoMenu.classList.add('hidden');
-      }
-
-      demoToggle.addEventListener('click', function () {
-        if (SERVER) return;
-        var open = demoMenu.classList.contains('hidden');
-        demoMenu.classList.toggle('hidden', !open);
-        demoToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      });
-      demoMenu.addEventListener('click', function (e) {
-        if (SERVER) return;
-        var btn = e.target.closest('.demo-item');
-        if (!btn) return;
-        switchState(btn.getAttribute('data-demo-state'));
-        closeDemo();
-      });
-
       /* ---------------- Notifications ---------------- */
       var notifBtn = $('btn-notif'), notifPanel = $('notif-panel');
       notifBtn.addEventListener('click', function () {
@@ -349,7 +229,6 @@ onReady(function () {
       });
 
       document.addEventListener('click', function (e) {
-        if (!demoMenu.contains(e.target) && !demoToggle.contains(e.target)) closeDemo();
         if (!notifPanel.contains(e.target) && !notifBtn.contains(e.target)) {
           notifPanel.classList.add('hidden');
           notifBtn.setAttribute('aria-expanded', 'false');
@@ -357,7 +236,6 @@ onReady(function () {
       });
       document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
-        closeDemo();
         notifPanel.classList.add('hidden');
         notifBtn.setAttribute('aria-expanded', 'false');
         closeSidebar();
@@ -389,22 +267,7 @@ onReady(function () {
       scrim.addEventListener('click', closeSidebar);
       sidebar.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', closeSidebar); });
 
-      /* ---------------- Retry (simulated, demo states only) ---------------- */
-      var retryNote = $('retry-note');
-      $('btn-retry').addEventListener('click', function () {
-        if (SERVER) return;
-        var previous = currentState === 'state-d' ? 'state-b' : currentState;
-        retryNote.classList.remove('hidden');
-        switchState('state-c');
-        setTimeout(function () { switchState(previous); }, 700);
-      });
-
       /* ---------------- Init ---------------- */
-      if (SERVER) {
-        showServerView();
-        applyServerData();
-      } else {
-        renderChart(DEMO.daily, DEMO.labels);
-        switchState('state-b');
-      }
+      showServerView();
+      applyServerData();
     })();});

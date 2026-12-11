@@ -1,7 +1,6 @@
 // invoice - Portal Penerbit
 // Ported verbatim from docs/design/prototype-copy/penerbit/invoice_penjualan_pdf_portal_penerbit.html (inline <script>).
-// Server-backed: the sheet renders the invoice payload injected by publisher/invoice.blade.php; the demo
-// transaction below is only the fallback for a page where window.IKAPI_P8_DATA is absent.
+// Server-backed: the sheet renders the invoice payload injected by publisher/invoice.blade.php.
 import { onReady } from '../shared.js';
 
 onReady(function () {
@@ -10,31 +9,8 @@ onReady(function () {
     (function () {
       'use strict';
 
-      var SERVER = window.IKAPI_P8_DATA || null;
+      var SERVER = window.IKAPI_P8_DATA || {};
       var FALLBACK_ILLUSTRATION = '/assets/ikapi/ilustration/notfoundil.png';
-
-      /* Single source of truth for this document (demo transaction data from the project). */
-      var INVOICE = {
-        number: 'INV/2026/11/041-0082',
-        order: 'ORD-2026-11082',
-        paidAt: '2026-11-14T14:30:00+07:00',
-        method: 'QRIS',
-        status: 'Lunas',
-        feeRate: 0.10,
-        publisher: {
-          name: 'PT Kiblat Buku Utama',
-          memberNo: '041/JBA/2020',
-          address: 'Jl. Lengkong Besar No. 127, Bandung 40261',
-          email: 'redaksi@kiblatbuku.co.id'
-        },
-        items: [
-          { title: 'Laskar Aksara Pasundan', author: 'Ayi R. Kurnia', qty: 1, unitPrice: 45000 },
-          { title: 'Pendidikan Karakter Sunda', author: 'Dr. Cecep Hidayat', qty: 1, unitPrice: 52000 },
-          { title: 'Bumi Parahyangan: Jejak Purba', author: 'T. Bachtiar', qty: 1, unitPrice: 65000 },
-          { title: 'Flora Priangan: Arsip Hayati', author: 'Dr. Encep Kosasih', qty: 1, unitPrice: 48000 },
-          { title: 'Tata Bahasa & Morfologi Sunda Modern', author: 'Prof. Dr. Iskandar', qty: 1, unitPrice: 58000 }
-        ]
-      };
 
       var rupiah = function (n) {
         return 'Rp ' + Math.round(n).toLocaleString('id-ID');
@@ -52,27 +28,9 @@ onReady(function () {
         if (el) el.textContent = value;
       }
 
-      /* Empty server values must never fall back to the demo placeholders. */
+      /* Empty server values must never fall back to static placeholders. */
       function put(id, value) {
         setText(id, value === null || value === undefined || value === '' ? '\u2014' : value);
-      }
-
-      function demoModel() {
-        var gross = INVOICE.items.reduce(function (sum, item) { return sum + item.qty * item.unitPrice; }, 0);
-        var fee = gross * INVOICE.feeRate;
-
-        return {
-          number: INVOICE.number,
-          order: INVOICE.order,
-          paidAt: INVOICE.paidAt,
-          method: INVOICE.method,
-          status: INVOICE.status,
-          gross: gross,
-          fee: fee,
-          net: gross - fee,
-          publisher: INVOICE.publisher,
-          items: INVOICE.items
-        };
       }
 
       function serverModel(payload) {
@@ -156,7 +114,7 @@ onReady(function () {
         put('sum-net', rupiah(data.net));
       }
 
-      /* The publisher sold nothing yet: an explicit empty state instead of the demo sheet. */
+      /* The publisher sold nothing yet: an explicit empty state instead of the sheet. */
       function renderEmpty() {
         var sheet = document.getElementById('invoice-sheet');
         if (sheet) sheet.classList.add('hidden');
@@ -175,7 +133,7 @@ onReady(function () {
         box.className = 'w-full max-w-[420px] px-6 py-20 text-center';
 
         var img = document.createElement('img');
-        img.src = (SERVER && SERVER.emptyIllustration) || FALLBACK_ILLUSTRATION;
+        img.src = SERVER.emptyIllustration || FALLBACK_ILLUSTRATION;
         img.alt = '';
         img.className = 'mx-auto h-28 w-auto';
 
@@ -197,14 +155,10 @@ onReady(function () {
         window.print();
       });
 
-      if (SERVER) {
-        if (SERVER.invoice) {
-          render(serverModel(SERVER.invoice));
-        } else {
-          renderEmpty();
-        }
+      if (SERVER.invoice) {
+        render(serverModel(SERVER.invoice));
       } else {
-        render(demoModel());
+        renderEmpty();
       }
     })();
 });

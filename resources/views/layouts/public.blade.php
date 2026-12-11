@@ -74,12 +74,9 @@
   {{-- pushed from pages via @push('overlays'): toast + modals --}}
   @stack('overlays')
 
-  {{-- Floating chatbot: the prototype loads chatbot-widget.js on beranda, katalog, agenda, detail agenda,
-       komunitas and the chatbot page only. Pages opt in with @section('chatbot', '1'). --}}
+  {{-- Floating chatbot: loaded on the pages that opt in with @section('chatbot', '1'). --}}
   @hasSection('chatbot')
-    @if (\App\Support\Frontend\DemoPreview::enabled())
-      @vite('resources/js/ikapi/buyer/chatbot-widget.js')
-    @endif
+    @vite('resources/js/ikapi/buyer/chatbot-widget.js')
   @endif
 
   <x-ikapi.flash />

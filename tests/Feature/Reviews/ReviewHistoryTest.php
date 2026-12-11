@@ -38,7 +38,7 @@ it('lists the reviews submitted from the order detail page', function () {
         ->assertSee('Buku Riwayat Ulasan')
         ->assertSee('Ulasan yang tersimpan di database.')
         ->assertSee($this->book->slug)
-        ->assertSee('serverBacked', false);
+        ->assertSee('"reviews":', false);
 
     $this->actingAs($this->buyer)
         ->get(route('reviews'))

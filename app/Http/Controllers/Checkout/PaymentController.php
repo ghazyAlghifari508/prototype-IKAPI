@@ -9,15 +9,11 @@ use App\Http\Requests\Checkout\InitiatePaymentRequest;
 use App\Models\Payment;
 use App\Models\User;
 use App\Services\Orders\BuyerOrderQuery;
-use App\Services\Payments\CompletePrototypePayment;
 use App\Services\Payments\InitiatePayment;
-use App\Services\Payments\InitiatePrototypePayment;
 use App\Services\Payments\PaymentSessionStore;
 use App\Services\Payments\RefreshPaymentStatus;
-use App\Support\Payments\PrototypePaymentMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
 class PaymentController extends Controller
@@ -25,14 +21,12 @@ class PaymentController extends Controller
     public function store(
         InitiatePaymentRequest $request,
         InitiatePayment $initiate,
-        InitiatePrototypePayment $prototype,
     ): JsonResponse {
         /** @var User $buyer */
         $buyer = $request->user();
-        $isPrototype = PrototypePaymentMode::enabled();
 
         try {
-            $outcome = ($isPrototype ? $prototype : $initiate)->execute(
+            $outcome = $initiate->execute(
                 $buyer,
                 (int) $request->validated('order_id'),
                 (string) $request->validated('method'),
@@ -59,7 +53,7 @@ class PaymentController extends Controller
                 'order_payment_expires_at' => $this->iso($order->payment_expires_at),
                 'expires_at' => $this->iso($payment->expires_at),
                 'server_time' => now()->toIso8601String(),
-                'payment_mode' => $isPrototype ? 'prototype' : 'midtrans',
+                'payment_mode' => 'midtrans',
                 'resumed' => $outcome['resumed'],
                 'processing' => $outcome['processing'],
                 'session' => [
@@ -69,27 +63,6 @@ class PaymentController extends Controller
                 ],
             ],
         ], $outcome['processing'] ? 202 : 200);
-    }
-
-    public function completePrototype(
-        Request $request,
-        Payment $payment,
-        CompletePrototypePayment $complete,
-    ): JsonResponse {
-        /** @var User $buyer */
-        $buyer = $request->user();
-
-        try {
-            $result = $complete->execute($buyer, (int) $payment->id);
-        } catch (PaymentException $exception) {
-            return $this->error($exception);
-        }
-
-        return response()->json([
-            'ok' => true,
-            'message' => 'Pembayaran demo telah selesai.',
-            'data' => $result,
-        ]);
     }
 
     public function show(Payment $payment, PaymentSessionStore $sessions, BuyerOrderQuery $orders): JsonResponse

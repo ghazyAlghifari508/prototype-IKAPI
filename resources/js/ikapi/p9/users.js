@@ -12,46 +12,12 @@ onReady(function () {
 
       var $ = function (id) { return document.getElementById(id); };
 
-      /* Demo dataset carried over from the existing page. No buyer accounts exist in the repo. */
       var SERVER = window.IKAPI_P9_DATA || {};
-      var serverBacked = SERVER.serverBacked === true;
       var endpoints = SERVER.endpoints || {};
 
-      var DEMO_USERS = [
-        {
-          key: 'mizan', reg: 'REG-2026-088', name: 'PT Mizan Pustaka Utama', role: 'penerbit',
-          pj: 'Ahmad Fuadi, M.Hum', email: 'ahmad.fuadi@mizan.co.id', phone: '+62 22 7834 1120',
-          address: 'Jl. Cinambo No. 135, Cisaranten Wetan, Bandung, Jawa Barat 40294',
-          ikapi: '042/JBA/2018', date: '2026-11-14', dateText: '14 Nov 2026, 09:30 WIB',
-          registration: 'pending', account: 'active', reason: ''
-        },
-        {
-          key: 'angkasa', reg: 'REG-2026-087', name: 'CV Angkasa Bandung', role: 'penerbit',
-          pj: 'Dra. Ratna Juwita', email: 'ratna.j@angkasabandung.com', phone: '+62 22 420 5450',
-          address: 'Jl. Merdeka No. 42, Babakan Ciamis, Sumur Bandung, Bandung 40117',
-          ikapi: '018/JBA/2012', date: '2026-11-13', dateText: '13 Nov 2026, 16:15 WIB',
-          registration: 'pending', account: 'active', reason: ''
-        },
-        {
-          key: 'kautsar', reg: 'REG-2026-079', name: 'Penerbit Al-Kautsar Grafika', role: 'penerbit',
-          pj: 'Ir. H. Syarif Hidayat', email: 'syarif@alkautsar.id', phone: '+62 21 8591 2244',
-          address: 'Jl. Cipinang Muara III No. 49, Jatinegara, Jakarta Timur 13420',
-          ikapi: '105/DKI/2005', date: '2026-11-11', dateText: '11 Nov 2026, 11:20 WIB',
-          registration: 'approved', account: 'active', reason: ''
-        },
-        {
-          key: 'pelangi', reg: 'REG-2026-064', name: 'CV Pelangi Aksara Digital', role: 'penerbit',
-          pj: 'Dedi Kurniawan', email: 'dedi@pelangiaksara.com', phone: '+62 274 553 118',
-          address: 'Jl. Gejayan No. 12A, Sleman, DI Yogyakarta 55281',
-          ikapi: '091/DIY/2021', date: '2026-11-08', dateText: '08 Nov 2026, 14:00 WIB',
-          registration: 'rejected', account: 'inactive', reason: 'Nomor anggota IKAPI belum sesuai dengan data keanggotaan.'
-        }
-      ];
-
-      var BASE_USERS = serverBacked ? (SERVER.users || []) : DEMO_USERS;
-
-      var users = BASE_USERS.map(function (u) { return Object.assign({}, u); });
-      var ui = { tab: 'pending', query: '', role: 'all', status: 'all', page: 1, pageSize: 10, demo: 'A' };
+      /* Local working copy of the server rows; every mutation is applied from the server response. */
+      var users = (SERVER.users || []).map(function (u) { return Object.assign({}, u); });
+      var ui = { tab: 'pending', query: '', role: 'all', status: 'all', page: 1, pageSize: 10 };
       var selectedKey = null;
       var lastTrigger = null;
 
@@ -182,7 +148,7 @@ onReady(function () {
         $('state-empty-title').textContent = ui.tab === 'pending' ? 'Tidak Ada Pendaftaran Menunggu' : 'Belum Ada Data Pengguna';
         $('state-empty-desc').textContent = ui.tab === 'pending'
           ? 'Belum ada pengajuan penerbit yang perlu ditinjau.'
-          : 'Belum ada data pengguna pada dataset prototype ini.';
+          : 'Belum ada data pengguna pada daftar ini.';
 
         $('result-summary').textContent = 'Menampilkan ' + visible.length + ' dari ' + list.length + ' pengguna';
         $('page-current').textContent = String(ui.page);
@@ -193,7 +159,6 @@ onReady(function () {
         $('btn-clear-search').classList.toggle('grid', !!ui.query);
 
         paintTabs();
-        syncDemoMenu();
       }
 
       /* ---------- drawer ---------- */
@@ -300,15 +265,6 @@ onReady(function () {
         var u = byKey(selectedKey);
         if (!u) return;
 
-        if (!serverBacked) {
-          u.registration = 'approved';
-          u.account = 'active';
-          $('modal-approve').classList.add('hidden');
-          refreshSelectedAndList(u);
-          toast('Pendaftaran disetujui pada state prototype ini.');
-          return;
-        }
-
         var button = $('btn-confirm-approve');
         button.disabled = true;
 
@@ -338,15 +294,6 @@ onReady(function () {
         var u = byKey(selectedKey);
         if (!u) return;
 
-        if (!serverBacked) {
-          u.registration = 'rejected';
-          u.reason = reason;
-          $('modal-reject').classList.add('hidden');
-          refreshSelectedAndList(u);
-          toast('Pendaftaran ditolak pada state prototype ini.');
-          return;
-        }
-
         var button = $('btn-confirm-reject');
         button.disabled = true;
 
@@ -368,14 +315,6 @@ onReady(function () {
       $('btn-confirm-deactivate').addEventListener('click', function () {
         var u = byKey(selectedKey);
         if (!u) return;
-
-        if (!serverBacked) {
-          u.account = 'inactive';
-          $('modal-deactivate').classList.add('hidden');
-          refreshSelectedAndList(u);
-          toast('Akun dinonaktifkan pada state prototype ini.');
-          return;
-        }
 
         var button = $('btn-confirm-deactivate');
         button.disabled = true;
@@ -440,80 +379,6 @@ onReady(function () {
       $('page-prev').addEventListener('click', function () { if (ui.page > 1) { ui.page--; render(); } });
       $('page-next').addEventListener('click', function () { ui.page++; render(); });
 
-      /* ---------- demo scenarios ---------- */
-      var demoToggle = $('demo-toggle'), demoMenu = $('demo-menu');
-
-      if (serverBacked) {
-        /* Real rows are authoritative: the demo scenarios are not offered. */
-        if (demoToggle) demoToggle.classList.add('hidden');
-        if (demoMenu) demoMenu.classList.add('hidden');
-      }
-
-      function closeDemo() { demoMenu.classList.add('hidden'); demoToggle.setAttribute('aria-expanded', 'false'); }
-      function syncDemoMenu() {
-        document.querySelectorAll('.demo-item').forEach(function (b) {
-          var on = b.getAttribute('data-demo') === ui.demo;
-          b.setAttribute('aria-checked', on ? 'true' : 'false');
-          b.classList.toggle('bg-soft', on);
-          var c = b.querySelector('.demo-check');
-          if (c) c.classList.toggle('hidden', !on);
-        });
-      }
-
-      function resetAll() {
-        closeDrawer();
-        ['modal-approve', 'modal-reject', 'modal-deactivate'].forEach(function (id) { $(id).classList.add('hidden'); });
-        $('toast').classList.add('hidden');
-        note('');
-        users = BASE_USERS.map(function (u) { return Object.assign({}, u); });
-        ui.query = ''; ui.role = 'all'; ui.status = 'all'; ui.page = 1;
-        $('user-search').value = ''; $('role-filter').value = 'all'; $('status-filter').value = 'all';
-      }
-
-      function applyDemo(s) {
-        ui.demo = s;
-        resetAll();
-
-        if (s === 'A') { ui.tab = 'pending'; render(); }
-        else if (s === 'B') { ui.tab = 'all'; render(); }
-        else if (s === 'C') { ui.tab = 'all'; render(); openDrawer(byKey('kautsar'), $('demo-toggle')); }
-        else if (s === 'D') {
-          ui.tab = 'pending'; render();
-          openDrawer(byKey('mizan'), $('demo-toggle'));
-          $('approve-name').textContent = 'PT Mizan Pustaka Utama';
-          $('approve-reg').textContent = 'REG-2026-088';
-          $('modal-approve').classList.remove('hidden');
-        } else if (s === 'E') {
-          ui.tab = 'pending'; render();
-          openDrawer(byKey('angkasa'), $('demo-toggle'));
-          paintRejectMeta('CV Angkasa Bandung', 'REG-2026-087');
-          $('reject-reason').value = '';
-          $('reject-error').classList.add('hidden');
-          $('modal-reject').classList.remove('hidden');
-          $('reject-reason').focus();
-        } else if (s === 'F') {
-          ui.tab = 'all'; render();
-          openDrawer(byKey('kautsar'), $('demo-toggle'));
-          $('deactivate-name').textContent = 'Penerbit Al-Kautsar Grafika';
-          $('modal-deactivate').classList.remove('hidden');
-        } else if (s === 'G') {
-          ui.tab = 'pending'; render();
-          toast('Pendaftaran disetujui pada state prototype ini.');
-        }
-      }
-
-      demoToggle.addEventListener('click', function () {
-        var open = demoMenu.classList.contains('hidden');
-        demoMenu.classList.toggle('hidden', !open);
-        demoToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      });
-      demoMenu.addEventListener('click', function (e) {
-        var btn = e.target.closest('.demo-item');
-        if (!btn) return;
-        closeDemo();
-        applyDemo(btn.getAttribute('data-demo'));
-      });
-
       /* ---------- notifications / sidebar / keyboard ---------- */
       var notifBtn = $('btn-notif') || document.createElement('button');
       var notifPanel = $('notif-panel') || document.createElement('div');
@@ -524,7 +389,6 @@ onReady(function () {
       });
 
       document.addEventListener('click', function (e) {
-        if (!demoMenu.contains(e.target) && !demoToggle.contains(e.target)) closeDemo();
         if (!notifPanel.contains(e.target) && !notifBtn.contains(e.target)) {
           notifPanel.classList.add('hidden');
           notifBtn.setAttribute('aria-expanded', 'false');
@@ -537,7 +401,6 @@ onReady(function () {
         if (!$('modal-reject').classList.contains('hidden')) { $('modal-reject').classList.add('hidden'); return; }
         if (!$('modal-approve').classList.contains('hidden')) { $('modal-approve').classList.add('hidden'); return; }
         if ($('user-drawer').classList.contains('is-open')) { closeDrawer(); return; }
-        closeDemo();
         notifPanel.classList.add('hidden');
         notifBtn.setAttribute('aria-expanded', 'false');
         closeSidebar();

@@ -1,12 +1,13 @@
-// Community core: ONE port of the prototype's two community <script> blocks (discovery/membership and
-// discussion). The source is a single-page app that switches views in place; here each view is its own Blade page,
-// so the only behavioural changes are (a) `showView` navigates for cross-page views and (b) the two boot handlers
-// run once with a tolerant `getElementById`, because no page contains every control the SPA had.
+// Community core: the ported prototype community screens (discovery, profile, discussion room, topic and the
+// reply-to-comment page). The source is a single-page app that switches views in place; here each view is its own
+// Blade page, so the behavioural changes are (a) `showView` navigates for cross-page views and (b) the two boot
+// handlers run once with a tolerant `getElementById`, because no page contains every control the SPA had.
 //
-// Ported from docs/design/prototype-copy/user/komunitas_literasi_desktop.html lines 1-3084. Nothing is retyped:
-// the data layer (localStorage keys), the reply graph normaliser, the renderers and the permission paint are the
-// prototype's own code, wrapped here.
+// Ported from docs/design/prototype-copy/user/komunitas_literasi_desktop.html lines 1-3084 (renderers, reply
+// graph, permission paint). Data comes from the server payload only: everything else was prototype state.
 import { onReady } from '../shared.js';
+import { requestJson } from '../shared/http.js';
+import { showFlash } from '../shared/flash.js';
 
 export function initCommunity(cfg) {
   // Boot once per page. The bundle carries one thin boot per community screen; a duplicated boot would
@@ -16,152 +17,128 @@ export function initCommunity(cfg) {
 
   var CORE = { page: cfg.page, booting: true, directoryUrl: cfg.directoryUrl };
 
-  /* ---------- source: discovery + membership ---------- */
+  /* ---------- server payload (the only data source) ---------- */
 
-    /* Community discovery + membership (prototype).
-       Boundary: the buyer session and the memberships live in localStorage for this
-       browser only. Nothing is posted to a server, so a reviewer sees demo state, not
-       a real account. Discussion publishing belongs to the next stage. */
-    var SESSION_KEY = 'ikapi_buyer_session_demo';
-    var MEMBERSHIP_KEY = 'ikapi_community_memberships_demo';
-    var DEMO_BUYER = { id: 'USR-PMB-0042', email: 'pembeli@demo.ikapi.id', name: 'Pembeli Demo', role: 'buyer' };
+  /* Blade injects window.IKAPI_P7_DATA on every community page. Without it there is nothing real to render, so
+     the module stops instead of falling back to a prototype dataset. */
+  var SERVER = window.IKAPI_P7_DATA && typeof window.IKAPI_P7_DATA === 'object' ? window.IKAPI_P7_DATA : null;
 
-    var communitiesData = [
-      {
-        id: 'community-filologi',
-        name: 'Komunitas Filologi Pasundan',
-        focus: 'filologi',
-        focusLabel: 'Filologi & Aksara Kuno',
-        location: 'Bandung, Jawa Barat',
-        shortDesc: 'Komunitas yang mempelajari dan melestarikan naskah serta aksara Sunda kuno.',
-        fullDesc: 'Komunitas Filologi Pasundan berakar dari lingkaran pegiat manuskrip, peneliti sastra daerah, dan generasi muda yang berikhtiar menyelamatkan lembaran naskah lontar dan daluwang di Jawa Barat agar dapat dipelajari secara luas.',
-        photo: '/assets/ikapi/events/event-community.jpg',
-        photoAlt: 'Foto kegiatan komunitas',
-        focusPoints: [
-          'Transliterasi naskah lontar dan aksara Sunda kuno',
-          'Kajian filologi dan penelusuran sejarah manuskrip Pasundan',
-          'Pelatihan pembacaan aksara kuno bagi pegiat literasi muda'
-        ]
-      },
-      {
-        id: 'community-klub-buku',
-        name: 'Klub Buku Priangan (KBP)',
-        focus: 'fiksi',
-        focusLabel: 'Klub Baca Fiksi',
-        location: 'Bandung & Cimahi, Jawa Barat',
-        shortDesc: 'Komunitas pembaca yang membahas novel dan karya sastra.',
-        fullDesc: 'Klub Buku Priangan adalah lingkar pembaca independen yang rutin mengadakan pertemuan diskusi karya sastra fiksi, bedah buku kurasi IKAPI, dan ruang bertukar bacaan di berbagai ruang publik terbuka.',
-        photo: '/assets/ikapi/events/event-children-story.jpg',
-        photoAlt: 'Foto kegiatan komunitas',
-        focusPoints: [
-          'Diskusi berkala novel dan antologi sastra Nusantara',
-          'Kegiatan bertukar buku dan apresiasi karya penulis lokal',
-          'Klub baca akhir pekan di taman literasi dan kedai buku'
-        ]
-      },
-      {
-        id: 'community-sejarah',
-        name: 'Masyarakat Sejarah & Budaya Sunda',
-        focus: 'sejarah',
-        focusLabel: 'Sejarah Priangan',
-        location: 'Sumedang & Garut, Jawa Barat',
-        shortDesc: 'Komunitas yang mempelajari sejarah dan kebudayaan Sunda melalui diskusi serta kegiatan literasi.',
-        fullDesc: 'Masyarakat Sejarah & Budaya Sunda mengkaji babad, sejarah geomorfologi Priangan, dan buku-buku kearifan lokal bersama para peneliti, pengarang daerah, serta pendidik dari berbagai institusi.',
-        photo: '/assets/ikapi/events/event-book-fair.jpg',
-        photoAlt: 'Foto kegiatan komunitas',
-        focusPoints: [
-          'Kajian sejarah lokal dan dokumentasi cerita rakyat',
-          'Diskusi buku geomorfologi dan bentang alam Bandung Purba',
-          'Penyelenggaraan ekspedisi literasi situs sejarah Pasundan'
-        ]
-      }
-    ];
+  if (!SERVER) {
+    console.error('[ikapi] window.IKAPI_P7_DATA tidak tersedia; halaman komunitas tidak dirender.');
+    return;
+  }
 
-    /* Community records are shared with the administrator pages through
-       localStorage. When nothing is stored yet, the built-in list below seeds it. */
-    var COMMUNITY_KEY = 'ikapi_communities_demo';
-  var SEED_VERSION_KEY = 'ikapi_community_seed_version';
-  var SEED_VERSION = '3';
+  /* The payload is fixed for the whole page load (every write reloads), so the rows are mapped once. */
+  var serverCommunities = (SERVER.communities || []).map(function (comm) {
+    return {
+      id: comm.id,
+      name: comm.name,
+      focus: comm.focus,
+      focusLabel: comm.focusLabel,
+      location: comm.location,
+      shortDesc: comm.shortDesc,
+      fullDesc: comm.fullDesc,
+      photo: comm.photo,
+      photoAlt: comm.photoAlt,
+      focusPoints: comm.focusPoints || [],
+      status: comm.status || 'active',
+      topicCount: comm.topicCount,
+      replyCount: comm.replyCount,
+      lastActivityAt: comm.lastActivityAt || null
+    };
+  });
 
-    var COMMUNITY_SEED = communitiesData.map(function (comm) {
-      var copy = {};
-      Object.keys(comm).forEach(function (key) { copy[key] = comm[key]; });
-      copy.status = 'active';
-      return copy;
+  var serverTopics = (SERVER.topics || []).map(function (topic) {
+    return {
+      id: topic.id || topic.reference,
+      reference: topic.reference,
+      communityId: topic.communityId,
+      title: topic.title,
+      body: topic.body,
+      authorName: topic.authorName,
+      createdAt: topic.createdAt,
+      dateText: topic.dateText || '',
+      replyCount: typeof topic.replyCount === 'number' ? topic.replyCount : null,
+      lastActivityAt: topic.lastActivityAt || null
+    };
+  });
+
+  var serverReplies = (SERVER.replies || []).map(function (reply) {
+    return {
+      id: reply.reference,
+      reference: reply.reference,
+      topicId: reply.topicId,
+      communityId: reply.communityId,
+      parentReplyId: reply.parentReference || null,
+      body: reply.body,
+      authorName: reply.authorName,
+      createdAt: reply.createdAt,
+      dateText: reply.dateText || ''
+    };
+  });
+
+  /* Endpoint templates carry __community__ / __topic__ / __reply__ placeholders. */
+  function endpoint(name, replacements) {
+    var templates = (SERVER && SERVER.endpoints) || {};
+    var url = templates[name];
+    if (!url) return null;
+
+    Object.keys(replacements || {}).forEach(function (key) {
+      url = url.split('__' + key + '__').join(encodeURIComponent(String(replacements[key])));
     });
 
-    function loadCommunityStore() {
-      var stored = readJSON(COMMUNITY_KEY, null);
-      if (Array.isArray(stored) && stored.length) return stored;
-      writeJSON(COMMUNITY_KEY, COMMUNITY_SEED);
-      return COMMUNITY_SEED.slice();
+    return url;
+  }
+
+  /* HttpError carries the server message plus, for a 422, the field errors. */
+  function errorText(error, fallback) {
+    if (error && error.errors) {
+      var keys = Object.keys(error.errors);
+      for (var i = 0; i < keys.length; i += 1) {
+        var value = error.errors[keys[i]];
+        var first = Array.isArray(value) ? value[0] : value;
+        if (first) return String(first);
+      }
     }
 
-    communitiesData = loadCommunityStore();
+    if (error && typeof error.message === 'string' && error.message !== '') return error.message;
 
-    function activeCommunities() {
-      return communitiesData.filter(function (comm) { return (comm.status || 'active') === 'active'; });
-    }
+    return fallback || 'Permintaan tidak dapat diproses.';
+  }
+
+  function announceServerMessage(payload, fallback) {
+    var message = payload && typeof payload.message === 'string' && payload.message !== '' ? payload.message : fallback;
+    announce(message);
+    showFlash(message, 'success');
+  }
+
+  /* Sign-in prompt for a guest: the endpoint stays the guard, the control just cannot fire. */
+  function signInPrompt(container, lead) {
+    container.textContent = '';
+    container.appendChild(document.createTextNode(lead + ' '));
+    var login = document.createElement('a');
+    login.href = loginUrlFor(null);
+    login.className = 'font-semibold text-primary hover:underline';
+    login.textContent = 'Masuk ke akun';
+    container.appendChild(login);
+  }
+
+  /* ---------- directory ---------- */
 
     var currentFilter = 'all';
     var searchQuery = '';
-    var currentView = 'explore';   // 'explore' | 'mine' | 'profile'
-    var currentMode = 'normal';    // 'normal' | 'detail' | 'noresults' | 'empty'
+    var currentView = 'explore';   // 'explore' | 'profile'
     var profileId = null;
-    var pendingLeaveId = null;
-    var lastFocusedBeforeModal = null;
 
-    /* ---------------- storage ---------------- */
-
-    function readJSON(key, fallback) {
-      try {
-        var raw = window.localStorage.getItem(key);
-        if (!raw) return fallback;
-        var parsed = JSON.parse(raw);
-        return parsed && typeof parsed === 'object' ? parsed : fallback;
-      } catch (e) { return fallback; }
+    function activeCommunities() {
+      return serverCommunities.filter(function (comm) { return (comm.status || 'active') === 'active'; });
     }
 
-    function writeJSON(key, value) {
-      try { window.localStorage.setItem(key, JSON.stringify(value)); return true; }
-      catch (e) { return false; }
-    }
-
-    function getSession() {
-      var session = readJSON(SESSION_KEY, null);
-      return session && session.role === 'buyer' && session.id ? session : null;
-    }
-
-    /* The prototype signs in a demo buyer automatically so every screen and action
-       can be reviewed without a login detour. The demo toggle can still sign out. */
-    function ensureDemoSession() {
-      if (getSession()) return;
-      writeJSON(SESSION_KEY, DEMO_BUYER);
-    }
-
-    function getMemberships() {
-      var all = readJSON(MEMBERSHIP_KEY, {});
-      return all && typeof all === 'object' ? all : {};
-    }
-
-    function myMemberships() {
-      var session = getSession();
-      if (!session) return [];
-      var all = getMemberships();
-      var mine = all[session.id];
-      return Array.isArray(mine) ? mine.slice() : [];
-    }
-
-    function isMember(communityId) {
-      return myMemberships().indexOf(communityId) !== -1;
-    }
-
-    function persistMembership(nextList) {
-      var session = getSession();
-      if (!session) return false;
-      var all = getMemberships();
-      all[session.id] = nextList;
-      return writeJSON(MEMBERSHIP_KEY, all);
+    /* The signed-in active account, straight from the server payload. */
+    function currentAccount() {
+      return SERVER.authenticated && SERVER.user
+        ? { id: SERVER.user.id, name: SERVER.user.name, role: 'buyer' }
+        : null;
     }
 
     function announce(message) {
@@ -177,7 +154,11 @@ export function initCommunity(cfg) {
     }
 
     function communityById(id) {
-      return communitiesData.find(function (item) { return item.id === id; }) || null;
+      for (var i = 0; i < serverCommunities.length; i += 1) {
+        if (serverCommunities[i].id === id) return serverCommunities[i];
+      }
+
+      return null;
     }
 
     /* ---------------- cards ---------------- */
@@ -205,13 +186,6 @@ export function initCommunity(cfg) {
       name.className = 'text-[16px] font-bold leading-snug text-ink-body';
       name.textContent = comm.name;
       head.appendChild(name);
-
-      if (isMember(comm.id)) {
-        var joined = document.createElement('span');
-        joined.className = 'shrink-0 text-[11px] font-bold uppercase tracking-wider text-primary';
-        joined.textContent = 'Anggota';
-        head.appendChild(joined);
-      }
 
       var place = document.createElement('p');
       place.className = 'mt-1 flex items-center gap-1.5 text-[12.5px] text-ink-muted';
@@ -288,21 +262,22 @@ export function initCommunity(cfg) {
       var empty = document.getElementById('view-empty');
       if (!grid) return;
 
-      if (currentMode === 'empty') {
+      var all = activeCommunities();
+      var list = filteredCommunities(all);
+
+      if (countEl) countEl.textContent = list.length + ' komunitas ditemukan';
+      grid.textContent = '';
+
+      /* No communities at all and no match are different states: the module owns both. */
+      if (!all.length) {
         emptyCard(grid);
-        if (countEl) countEl.textContent = '0 komunitas ditemukan';
         if (noResults) { noResults.classList.add('hidden'); noResults.classList.remove('flex'); }
         if (empty) { empty.classList.remove('hidden'); empty.classList.add('flex'); }
         return;
       }
 
-      var list = filteredCommunities(activeCommunities());
-
-      if (countEl) countEl.textContent = list.length + ' komunitas ditemukan';
-      grid.textContent = '';
-
       if (!list.length) {
-        grid.classList.add('hidden');
+        emptyCard(grid);
         if (empty) { empty.classList.add('hidden'); empty.classList.remove('flex'); }
         if (noResults) { noResults.classList.remove('hidden'); noResults.classList.add('flex'); }
         return;
@@ -326,31 +301,13 @@ export function initCommunity(cfg) {
       var wrap = document.getElementById('profile-actions');
       wrap.textContent = '';
 
-      var session = getSession();
-      var member = isMember(comm.id);
-
-      if (!session) {
-        ensureDemoSession();
-        session = getSession();
-      }
-
-      if (!session) {
-        var joinGuest = document.createElement('button');
-        joinGuest.type = 'button';
-        joinGuest.className = actionClass('primary');
-        joinGuest.textContent = 'Gabung Komunitas';
-        joinGuest.addEventListener('click', requestJoin);
-        wrap.appendChild(joinGuest);
-        return;
-      }
-
-      if (!member) {
-        var join = document.createElement('button');
-        join.type = 'button';
-        join.className = actionClass('primary');
-        join.textContent = 'Gabung Komunitas';
-        join.addEventListener('click', requestJoin);
-        wrap.appendChild(join);
+      if (!currentAccount()) {
+        /* The endpoint is the guard; a guest gets the real sign-in page. */
+        var signIn = document.createElement('a');
+        signIn.className = actionClass('primary');
+        signIn.href = loginUrlFor();
+        signIn.textContent = 'Masuk ke Akun';
+        wrap.appendChild(signIn);
         return;
       }
 
@@ -360,14 +317,6 @@ export function initCommunity(cfg) {
       open.textContent = 'Buka Ruang Diskusi';
       open.addEventListener('click', function () { openRoom(comm.id); });
       wrap.appendChild(open);
-
-      var leave = document.createElement('button');
-      leave.type = 'button';
-      leave.className = actionClass('secondary');
-      leave.textContent = 'Keluar Komunitas';
-      leave.addEventListener('click', function () { openLeaveModal(comm.id, leave); });
-      wrap.appendChild(leave);
-
     }
 
     function renderProfile(comm) {
@@ -380,11 +329,15 @@ export function initCommunity(cfg) {
       document.getElementById('profile-about').textContent = comm.fullDesc;
       document.getElementById('profile-info-location').textContent = comm.location;
       document.getElementById('profile-info-focus').textContent = comm.focusLabel;
-      document.getElementById('profile-info-status').textContent = isMember(comm.id) ? 'Anggota' : 'Belum bergabung';
 
       var list = document.getElementById('profile-focus-list');
       list.textContent = '';
-      (comm.focusPoints || []).forEach(function (point) {
+      var points = comm.focusPoints || [];
+      var pointsHeading = list.previousElementSibling;
+      if (pointsHeading && pointsHeading.tagName === 'H3') {
+        pointsHeading.classList.toggle('hidden', points.length === 0);
+      }
+      points.forEach(function (point) {
         var li = document.createElement('li');
         li.textContent = point;
         list.appendChild(li);
@@ -410,7 +363,7 @@ export function initCommunity(cfg) {
       paintTopBack(view);
     }
 
-    /* The navigation back-link lives in the top bar, aligned with the demo filter. */
+    /* The navigation back-link lives in the top bar. */
     function paintTopBack(view) {
       var hero = document.getElementById('hero-section');
       if (hero) hero.classList.toggle('hidden', view !== 'explore');
@@ -424,7 +377,7 @@ export function initCommunity(cfg) {
       if (topicBack) topicBack.classList.toggle('hidden', view !== 'topic');
     }
 
-    function openProfile(communityId, trigger) {
+    function openProfile(communityId) {
       var comm = communityById(communityId);
 
       if (!comm) {
@@ -451,8 +404,6 @@ export function initCommunity(cfg) {
       heading.setAttribute('tabindex', '-1');
       heading.focus({ preventScroll: true });
       window.scrollTo({ top: 0, behavior: 'auto' });
-
-      if (trigger) lastFocusedBeforeModal = trigger;
     }
 
     function closeProfile() {
@@ -475,107 +426,16 @@ export function initCommunity(cfg) {
       slot.focus({ preventScroll: true });
     }
 
-    /* ---------------- membership ---------------- */
+    /* ---------------- account ---------------- */
 
-    function loginUrlFor(communityId) {
-      var next = 'komunitas_literasi_desktop.html' + (communityId ? '?komunitas=' + encodeURIComponent(communityId) : '');
-      return 'masuk_login_desktop.html?role=buyer&next=' + encodeURIComponent(next);
+    function loginUrlFor() {
+      return SERVER.loginUrl || '/masuk';
     }
 
-    function requestJoin() {
-      var comm = communityById(profileId);
-      if (!comm) return;
-
-      var session = getSession();
-      if (!session) {
-        ensureDemoSession();
-        session = getSession();
-      }
-      if (!session) return;
-
-      if ((comm.status || 'active') !== 'active') {
-        announce('Komunitas ini sedang tidak aktif.');
-        return;
-      }
-
-      if (isMember(comm.id)) {
-        announce('Kamu sudah menjadi anggota ' + comm.name + '.');
-        return;
-      }
-
-      var next = myMemberships();
-      if (next.indexOf(comm.id) === -1) next.push(comm.id);
-
-      if (!persistMembership(next)) {
-        announce('Keanggotaan belum tersimpan. Coba lagi.');
-        return;
-      }
-
-      renderProfile(comm);
-      announce('Kamu bergabung dengan ' + comm.name + '.');
-    }
-
-    function openLeaveModal(communityId, trigger) {
-      var modal = document.getElementById('leave-modal');
-      if (!modal) return;
-      pendingLeaveId = communityId;
-      lastFocusedBeforeModal = trigger || null;
-      modal.classList.remove('hidden');
-      document.getElementById('leave-cancel').focus();
-    }
-
-    function closeLeaveModal() {
-      var modal = document.getElementById('leave-modal');
-      if (!modal || modal.classList.contains('hidden')) return;
-      modal.classList.add('hidden');
-      pendingLeaveId = null;
-      if (lastFocusedBeforeModal) lastFocusedBeforeModal.focus();
-    }
-
-    function confirmLeave() {
-      var comm = communityById(pendingLeaveId);
-      if (!comm) { closeLeaveModal(); return; }
-
-      var next = myMemberships().filter(function (id) { return id !== comm.id; });
-      if (!persistMembership(next)) {
-        announce('Perubahan keanggotaan belum tersimpan. Coba lagi.');
-        closeLeaveModal();
-        return;
-      }
-
-      closeLeaveModal();
-      renderProfile(comm);
-      announce('Kamu keluar dari ' + comm.name + '.');
-    }
-
-    function toggleDemoSession() {
-      var session = getSession();
-      if (session) {
-        try { window.localStorage.removeItem(SESSION_KEY); } catch (e) {}
-        announce('Sesi pembeli demo dinonaktifkan.');
-      } else {
-        if (!writeJSON(SESSION_KEY, DEMO_BUYER)) {
-          announce('Sesi demo tidak dapat disimpan pada browser ini.');
-          return;
-        }
-        announce('Sesi pembeli demo aktif.');
-      }
-      paintSessionButton();
-      if (currentView === 'profile' && profileId) renderProfile(communityById(profileId));
-      if (currentView === 'explore') renderDirectory();
-    }
-
-    function paintSessionButton() {
-      var btn = document.getElementById('demo-session-toggle');
-      if (!btn) return;
-      btn.textContent = getSession() ? 'Nonaktifkan sesi pembeli demo' : 'Aktifkan sesi pembeli demo';
-    }
-
-    /* ---------------- search / filter / simulator ---------------- */
+    /* ---------------- search / filter ---------------- */
 
     function handleSearchInput(event) {
       searchQuery = event.target.value.trim();
-      currentMode = 'normal';
       showNotice('');
       if (currentView !== 'explore') showView('explore');
       renderDirectory();
@@ -583,7 +443,6 @@ export function initCommunity(cfg) {
 
     function selectFilter(filterKey) {
       currentFilter = filterKey;
-      currentMode = 'normal';
       showNotice('');
 
       document.querySelectorAll('.filter-chip').forEach(function (chip) {
@@ -601,80 +460,15 @@ export function initCommunity(cfg) {
     function resetSearchState() {
       searchQuery = '';
       currentFilter = 'all';
-      currentMode = 'normal';
       var input = document.getElementById('community-search');
       if (input) input.value = '';
       selectFilter('all');
     }
 
-    function setSimState(state, communityId) {
-      currentMode = state;
-
-      ['normal', 'detail', 'noresults', 'empty'].forEach(function (name) {
-        var btn = document.getElementById('sim-' + name);
-        if (!btn) return;
-        btn.className = name === state
-          ? 'px-3 py-1 rounded-lg bg-primary text-white font-medium transition-all shadow-xs'
-          : 'px-3 py-1 rounded-lg bg-surface-neutral text-ink-body hover:bg-surface-soft hover:text-primary font-medium transition-all border border-border-subtle';
-      });
-
-      var input = document.getElementById('community-search');
-      showNotice('');
-
-      if (state === 'normal') {
-        searchQuery = '';
-        currentFilter = 'all';
-        if (input) input.value = '';
-        profileId = null;
-        document.querySelectorAll('.filter-chip').forEach(function (chip) {
-          var active = chip.getAttribute('data-filter') === 'all';
-          chip.className = active
-            ? 'filter-chip px-3.5 py-1.5 rounded-xl text-[13px] font-semibold transition-all bg-primary text-white shadow-xs shrink-0 cursor-pointer'
-            : 'filter-chip px-3.5 py-1.5 rounded-xl text-[13px] font-semibold transition-all bg-surface-neutral text-ink-body hover:bg-surface-soft hover:text-primary border border-border-subtle shrink-0 cursor-pointer';
-          chip.setAttribute('aria-pressed', active ? 'true' : 'false');
-        });
-        showView('explore');
-        return;
-      }
-
-      if (state === 'detail') {
-        openProfile(communityId || communitiesData[0].id);
-        return;
-      }
-
-      if (state === 'noresults') {
-        showView('explore');
-        searchQuery = 'Komunitas XYZ Tidak Ada';
-        if (input) input.value = searchQuery;
-        renderDirectory();
-        return;
-      }
-
-      if (state === 'empty') {
-        showView('explore');
-        renderDirectory();
-      }
-    }
-
     /* ---------------- wiring ---------------- */
 
-    document.addEventListener('click', function (event) {
-      var target = event.target;
-      if (!target || !target.closest) return;
-      if (target.closest('#leave-cancel') || target.closest('#leave-scrim')) closeLeaveModal();
-      else if (target.closest('#leave-confirm')) confirmLeave();
-    });
-
-    document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape') closeLeaveModal();
-    });
-
     function bootDiscovery() {
-      ensureDemoSession();
-
       document.getElementById('btn-back-to-directory').addEventListener('click', closeProfile);
-
-      paintSessionButton();
 
       var params = new URLSearchParams(window.location.search);
       var requested = params.get('komunitas');
@@ -686,16 +480,8 @@ export function initCommunity(cfg) {
     }
   
 
-  /* ---------- source: discussion (topics, replies, reports) ---------- */
+  /* ---------- discussion (topics, replies, reports) ---------- */
 
-  /* Discussion module: topics, replies, ownership actions, reporting.
-     Prototype boundary: topics, replies and reports live in localStorage for this
-     browser only. There is no server, so nothing is shared between devices or users
-     and no moderator receives these reports yet (admin review is a later stage). */
-  var TOPIC_KEY = 'ikapi_community_topics_demo';
-  var REPLY_KEY = 'ikapi_community_replies_demo';
-  var DISCUSSION_REPORT_KEY = 'ikapi_discussion_reports_demo';
-  var TITLE_LIMIT = 120;
   var BODY_LIMIT = 2000;
   var REPLY_LIMIT = 1200;
 
@@ -710,222 +496,49 @@ export function initCommunity(cfg) {
   var topicSort = 'newest';
   var activeCommunityId = null;
   var activeTopicId = null;
-  var composerMode = 'create';
-  var composingTopicId = null;
   var reportTarget = null;
-  var deleteTarget = null;
   var menuTarget = null;
   var discussionBusy = false;
   var composerLocked = false;
   var composerReturnFocus = null;
 
-  /* ---------------- storage ---------------- */
-
-  /* Demo seeds are restored whenever the stored list is missing or empty, so the
-     directory never looks broken after a storage cleanup. */
-  /* Older demo drafts stored in a reviewer's browser are replaced when the seed
-     content changes, while topics created by the reviewer are kept. */
-  function migrateDemoSeeds() {
-    var storedVersion = null;
-    try { storedVersion = window.localStorage.getItem(SEED_VERSION_KEY); } catch (e) {}
-    if (storedVersion === SEED_VERSION) return;
-
-    var topics = readJSON(TOPIC_KEY, []);
-    if (Array.isArray(topics)) {
-      writeJSON(TOPIC_KEY, topics.filter(function (topic) {
-        return topic && String(topic.authorId || '').indexOf('USR-DEMO-') !== 0;
-      }));
-    }
-
-    var replies = readJSON(REPLY_KEY, []);
-    if (Array.isArray(replies)) {
-      writeJSON(REPLY_KEY, replies.filter(function (reply) {
-        return reply && String(reply.authorId || '').indexOf('USR-DEMO-') !== 0;
-      }));
-    }
-
-    writeJSON(SEED_VERSION_KEY, SEED_VERSION);
-  }
-
-  function isDemoAuthor(record) {
-    return String((record && record.authorId) || '').indexOf('USR-DEMO-') === 0;
-  }
-
-  /* Seeds are merged in whenever the store holds no demo topic, so the demo
-     discussions always exist while content created by the reviewer is kept. */
-  function withSeeds(list, seeds, alwaysMerge) {
-    var base = Array.isArray(list) ? list : [];
-    var hasDemo = base.some(isDemoAuthor);
-    if (!hasDemo || alwaysMerge) {
-      var ids = base.map(function (record) { return record.id; });
-      seeds.forEach(function (seed) {
-        if (ids.indexOf(seed.id) === -1) base.push(seed);
-      });
-    }
-    return base;
-  }
-
-  function loadTopics() {
-    migrateDemoSeeds();
-    var list = withSeeds(readJSON(TOPIC_KEY, null), seedTopics());
-    writeJSON(TOPIC_KEY, list);
-    return list;
-  }
-
-  /* Normalises the reply graph: every reply carries parentReplyId, parents must exist
-     in the same topic, and accidental cycles are broken. Idempotent. */
-  function normalizeReplyGraph(list) {
-    var byId = {};
-    list.forEach(function (reply) { byId[reply.id] = reply; });
-
-    var changed = false;
-
-    list.forEach(function (reply) {
-      if (reply.parentReplyId === undefined) { reply.parentReplyId = null; changed = true; }
-      if (reply.parentReplyId) {
-        var parent = byId[reply.parentReplyId];
-        if (!parent || parent.topicId !== reply.topicId) { reply.parentReplyId = null; changed = true; }
-      }
-    });
-
-    list.forEach(function (reply) {
-      var seen = {};
-      var cursor = reply;
-      while (cursor && cursor.parentReplyId) {
-        if (seen[cursor.id]) { cursor.parentReplyId = null; changed = true; break; }
-        seen[cursor.id] = true;
-        cursor = byId[cursor.parentReplyId];
-      }
-    });
-
-    return changed;
-  }
-
-  function loadReplies() {
-    var list = withSeeds(readJSON(REPLY_KEY, null), seedReplies(), true);
-    normalizeReplyGraph(list);
-    writeJSON(REPLY_KEY, list);
-    return list;
-  }
-
-  function saveTopics(list) { return writeJSON(TOPIC_KEY, list); }
-  function saveReplies(list) { return writeJSON(REPLY_KEY, list); }
-  function loadReports() { return readJSON(DISCUSSION_REPORT_KEY, []) || []; }
-  function saveReports(list) { return writeJSON(DISCUSSION_REPORT_KEY, list); }
-
-  function hoursAgo(hours) {
-    return new Date(Date.now() - hours * 3600 * 1000).toISOString();
-  }
-
-  /* Sample discussion content for the demo communities (fictional authors). */
-  function seedTopics() {
-    return [
-      {
-        id: 'TPC-2026-101', communityId: 'community-klub-buku',
-        title: 'Novel apa yang menarik untuk dibahas bersama?',
-        body: 'Lagi cari novel dengan karakter dan konflik menarik untuk diskusi klub baca bulan ini. Boleh bagikan satu judul beserta alasan singkatnya.',
-        authorId: 'USR-DEMO-NADIA', authorName: 'Nadia', createdAt: hoursAgo(30), updatedAt: null, removed: false
-      },
-      {
-        id: 'TPC-2026-102', communityId: 'community-klub-buku',
-        title: 'Bagaimana kalian memilih buku berikutnya?',
-        body: 'Penasaran bagaimana anggota klub baca menentukan bacaan untuk diskusi bulanan. Apakah lewat voting, giliran, atau usulan bebas?',
-        authorId: 'USR-DEMO-RAKA', authorName: 'Raka', createdAt: hoursAgo(20), updatedAt: null, removed: false
-      },
-      {
-        id: 'TPC-2026-103', communityId: 'community-filologi',
-        title: 'E-book naskah kuno: versi digital atau cetak yang lebih nyaman?',
-        body: 'Untuk menelaah naskah panjang, saya lebih nyaman membaca e-book karena bisa memperbesar bagian tulisan. Bagaimana pengalaman anggota lain?',
-        authorId: 'USR-DEMO-DINA', authorName: 'Dina', createdAt: hoursAgo(70), updatedAt: null, removed: false
-      },
-      {
-        id: 'TPC-2026-104', communityId: 'community-filologi',
-        title: 'Rekomendasi buku pengantar filologi untuk pembaca baru',
-        body: 'Ada yang punya rekomendasi buku pengantar yang bahasanya ramah untuk pembaca yang baru mulai menekuni naskah lama?',
-        authorId: 'USR-DEMO-NADIA', authorName: 'Nadia', createdAt: hoursAgo(48), updatedAt: null, removed: false
-      },
-      {
-        id: 'TPC-2026-105', communityId: 'community-sejarah',
-        title: 'Buku sejarah lokal apa yang paling berkesan tahun ini?',
-        body: 'Bagikan satu judul buku sejarah Priangan yang menurutmu paling berkesan, sekalian alasan singkatnya.',
-        authorId: 'USR-DEMO-RAKA', authorName: 'Raka', createdAt: hoursAgo(26), updatedAt: null, removed: false
-      },
-      {
-        id: 'TPC-2026-106', communityId: 'community-sejarah',
-        title: 'Tips mengatur jadwal baca untuk buku yang tebal',
-        body: 'Buku sejarah biasanya tebal. Ada tips membagi waktu baca harian supaya tetap selesai tanpa kehilangan alur ceritanya?',
-        authorId: 'USR-DEMO-DINA', authorName: 'Dina', createdAt: hoursAgo(12), updatedAt: null, removed: false
-      }
-    ];
-  }
-
-  function seedReplies() {
-    return [
-      { id: 'RPL-2026-201', topicId: 'TPC-2026-101', communityId: 'community-klub-buku',
-        body: 'Menurutku novel dengan banyak sudut pandang akan menarik untuk dibahas bersama, karena tiap pembaca bisa memilih tokoh yang paling meyakinkan.',
-        authorId: 'USR-DEMO-DINA', authorName: 'Dina', createdAt: hoursAgo(28), updatedAt: null, removed: false },
-      { id: 'RPL-2026-202', topicId: 'TPC-2026-101', communityId: 'community-klub-buku',
-        body: 'Usulku novel yang latarnya dekat dengan kehidupan sehari-hari pembaca, supaya diskusinya tidak berhenti di ringkasan cerita.',
-        authorId: 'USR-DEMO-RAKA', authorName: 'Raka', createdAt: hoursAgo(26), updatedAt: null, removed: false },
-      { id: 'RPL-2026-203', topicId: 'TPC-2026-102', communityId: 'community-klub-buku',
-        body: 'Di klub kami pakai voting sederhana: tiga usulan, lalu dipilih yang paling banyak disebut anggota.',
-        authorId: 'USR-DEMO-NADIA', authorName: 'Nadia', createdAt: hoursAgo(14), updatedAt: null, removed: false },
-      { id: 'RPL-2026-204', topicId: 'TPC-2026-103', communityId: 'community-filologi',
-        body: 'Saya pakai e-book untuk membaca cepat, lalu versi cetak untuk mencatat. Kombinasi itu paling nyaman untuk naskah panjang.',
-        authorId: 'USR-DEMO-RAKA', authorName: 'Raka', createdAt: hoursAgo(60), updatedAt: null, removed: false },
-      { id: 'RPL-2026-205', topicId: 'TPC-2026-105', communityId: 'community-sejarah',
-        body: 'Bumi Parahyangan: Jejak Purba cukup berkesan karena penjelasannya menghubungkan bentang alam dengan cerita warga setempat.',
-        authorId: 'USR-DEMO-NADIA', authorName: 'Nadia', createdAt: hoursAgo(20), updatedAt: null, removed: false },
-      { id: 'RPL-2026-206', topicId: 'TPC-2026-106', communityId: 'community-sejarah',
-        body: 'Saya biasakan 20 halaman per hari sambil mencatat satu kutipan. Alurnya tetap terjaga walau bukunya tebal.',
-        authorId: 'USR-DEMO-RAKA', authorName: 'Raka', createdAt: hoursAgo(8), updatedAt: null, removed: false },
-      { id: 'RPL-2026-207', topicId: 'TPC-2026-101', communityId: 'community-klub-buku',
-        parentReplyId: 'RPL-2026-201',
-        body: 'Setuju soal sudut pandang. Novel dengan dua narator biasanya paling ramai dibahas di klub kami.',
-        authorId: 'USR-DEMO-RAKA', authorName: 'Raka', createdAt: hoursAgo(24), updatedAt: null, removed: false },
-      { id: 'RPL-2026-208', topicId: 'TPC-2026-101', communityId: 'community-klub-buku',
-        parentReplyId: 'RPL-2026-207',
-        body: 'Kalau dua narator, biasanya peserta terbelah jadi dua kubu. Itu yang bikin diskusinya hidup.',
-        authorId: 'USR-DEMO-DINA', authorName: 'Dina', createdAt: hoursAgo(22), updatedAt: null, removed: false }
-    ];
-  }
+  /* ---------------- rows ---------------- */
 
   function topicById(id) {
-    return loadTopics().filter(function (topic) { return topic.id === id; })[0] || null;
+    for (var i = 0; i < serverTopics.length; i += 1) {
+      if (serverTopics[i].id === id) return serverTopics[i];
+    }
+
+    return null;
   }
 
   function topicsFor(communityId) {
-    return loadTopics().filter(function (topic) {
-      return topic.communityId === communityId && !topic.removed;
-    });
+    return serverTopics.filter(function (topic) { return topic.communityId === communityId; });
   }
 
   function repliesOfTopic(topicId) {
-    /* Removed replies stay in the graph so their children keep a parent. */
-    return loadReplies().filter(function (reply) { return reply.topicId === topicId; });
+    return serverReplies.filter(function (reply) { return reply.topicId === topicId; });
   }
 
-  function repliesFor(topicId) {
-    return repliesOfTopic(topicId).filter(function (reply) { return !reply.removed; });
-  }
-
+  /* Reply counts come from the topic row: the room and the profile ship topics without their replies. */
   function visibleReplyCount(topicId) {
-    return repliesFor(topicId).length;
+    var topic = topicById(topicId);
+
+    return topic && typeof topic.replyCount === 'number'
+      ? topic.replyCount
+      : repliesOfTopic(topicId).length;
   }
 
   function lastActivityFor(topic) {
-    var list = repliesFor(topic.id);
-    var latest = topic.createdAt;
-    list.forEach(function (reply) {
-      if (new Date(reply.createdAt) > new Date(latest)) latest = reply.createdAt;
-    });
-    return latest;
+    return topic && topic.lastActivityAt ? topic.lastActivityAt : (topic ? topic.createdAt : '');
   }
 
   function canPostIn(communityId) {
     var comm = communityById(communityId);
     if (!comm || (comm.status || 'active') !== 'active') return false;
-    return !!(getSession() && isMember(communityId));
+
+    /* The write endpoints require an authenticated active account; this only paints the controls. */
+    return !!currentAccount();
   }
 
   function renderProfileUnavailable(comm) {
@@ -944,6 +557,13 @@ export function initCommunity(cfg) {
     if (identity) identity.classList.remove('hidden');
     var body = document.getElementById('profile-body');
     if (body) body.classList.remove('hidden');
+  }
+
+  /* Server rows carry both the ISO stamp and the Asia/Jakarta label; a payload-less page keeps relative text. */
+  function stamp(record) {
+    if (record && typeof record.dateText === 'string' && record.dateText !== '') return record.dateText;
+
+    return relativeTime(record ? record.createdAt : '');
   }
 
   function relativeTime(iso) {
@@ -999,7 +619,7 @@ export function initCommunity(cfg) {
 
       var meta = document.createElement('p');
       meta.className = 'text-[12px] text-ink-muted';
-      meta.textContent = topic.authorName + '  ' + relativeTime(topic.createdAt);
+      meta.textContent = topic.authorName + '  ' + stamp(topic);
 
       var replies = visibleReplyCount(topic.id);
       var replyLink = document.createElement('a');
@@ -1066,7 +686,6 @@ export function initCommunity(cfg) {
     ].filter(Boolean);
     var note = document.getElementById('room-permission-note');
     var comm = communityById(activeCommunityId);
-    var session = getSession();
     var allowed = canPostIn(activeCommunityId);
 
     buttons.forEach(function (button) {
@@ -1087,25 +706,25 @@ export function initCommunity(cfg) {
     }
 
     if (!note) return;
-    if (allowed) { note.textContent = ''; return; }
+    note.textContent = '';
+    if (allowed) return;
 
     if (comm && (comm.status || 'active') !== 'active') {
       note.textContent = 'Komunitas ini sedang tidak menerima diskusi baru.';
-    } else if (!session) {
-      note.textContent = 'Masuk dan gabung komunitas untuk membuat topik.';
-    } else {
-      note.textContent = 'Gabung komunitas untuk membuat topik.';
+      return;
     }
+
+    signInPrompt(note, 'Masuk ke akun untuk membuat topik diskusi.');
   }
 
   /* ---- Balas Komentar subview ---- */
   var activeReplyParentId = null;
 
   function openReplyView(replyId) {
-    var parent = loadReplies().filter(function (reply) { return reply.id === replyId; })[0] || null;
+    var parent = repliesOfTopic(activeTopicId).filter(function (reply) { return reply.id === replyId; })[0] || null;
     var topic = topicById(activeTopicId);
 
-    if (!parent || parent.removed || !topic || parent.topicId !== topic.id) {
+    if (!parent || !topic || parent.topicId !== topic.id) {
       activeReplyParentId = null;
       document.getElementById('reply-parent-card').classList.add('hidden');
       document.getElementById('reply-parent-unavailable').classList.remove('hidden');
@@ -1122,7 +741,7 @@ export function initCommunity(cfg) {
 
     document.getElementById('reply-parent-name').textContent = parent.authorName;
     document.getElementById('reply-parent-author').textContent = parent.authorName;
-    document.getElementById('reply-parent-time').textContent = relativeTime(parent.createdAt) + (parent.updatedAt ? '  (diedit)' : '');
+    document.getElementById('reply-parent-time').textContent = stamp(parent);
     document.getElementById('reply-parent-avatar').textContent = (parent.authorName || '?').trim().charAt(0).toUpperCase();
     document.getElementById('reply-parent-body').textContent = parent.body;
 
@@ -1145,7 +764,10 @@ export function initCommunity(cfg) {
 
     form.classList.toggle('hidden', !allowed);
     restricted.classList.toggle('hidden', allowed);
-    restricted.textContent = 'Gabung komunitas ini untuk membalas komentar.';
+
+    if (allowed) return;
+
+    signInPrompt(restricted, 'Masuk ke akun untuk membalas komentar.');
   }
 
   function closeReplyView() {
@@ -1161,7 +783,7 @@ export function initCommunity(cfg) {
 
     var topic = topicById(activeTopicId);
     var parent = activeReplyParentId
-      ? loadReplies().filter(function (reply) { return reply.id === activeReplyParentId; })[0]
+      ? repliesOfTopic(activeTopicId).filter(function (reply) { return reply.id === activeReplyParentId; })[0]
       : null;
     var input = document.getElementById('reply-view-input');
     var error = document.getElementById('reply-view-error');
@@ -1169,14 +791,14 @@ export function initCommunity(cfg) {
 
     error.classList.add('hidden');
 
-    if (!topic || !parent || parent.removed || parent.topicId !== topic.id) {
+    if (!topic || !parent || parent.topicId !== topic.id) {
       error.textContent = 'Komentar yang dibalas sudah tidak tersedia.';
       error.classList.remove('hidden');
       return;
     }
 
     if (!canPostIn(topic.communityId)) {
-      error.textContent = 'Kamu bukan anggota komunitas ini.';
+      error.textContent = 'Masuk ke akun untuk membalas komentar.';
       error.classList.remove('hidden');
       return;
     }
@@ -1187,50 +809,7 @@ export function initCommunity(cfg) {
       return;
     }
 
-    var session = getSession();
-    var list = loadReplies();
-    var newReply = {
-      id: 'RPL-' + Date.now().toString(36).toUpperCase(),
-      topicId: topic.id,
-      communityId: topic.communityId,
-      parentReplyId: parent.id,
-      body: text,
-      authorId: session.id,
-      authorName: session.name || (session.email ? session.email.split('@')[0] : 'Pembeli'),
-      createdAt: new Date().toISOString(),
-      updatedAt: null,
-      removed: false
-    };
-    list.push(newReply);
-
-    discussionBusy = true;
-    document.getElementById('reply-view-submit').disabled = true;
-
-    if (!saveReplies(list)) {
-      discussionBusy = false;
-      document.getElementById('reply-view-submit').disabled = false;
-      error.textContent = 'Balasan belum tersimpan. Coba lagi.';
-      error.classList.remove('hidden');
-      return;
-    }
-
-    discussionBusy = false;
-    document.getElementById('reply-view-submit').disabled = false;
-    activeReplyParentId = null;
-
-    openTopic(topic.id);
-    renderRoom();
-    renderProfilePreview(topic.communityId);
-
-    var created = document.querySelector('[data-reply-id="' + newReply.id + '"]');
-    if (created) {
-      created.classList.add('rounded-xl', 'bg-surface-soft');
-      created.scrollIntoView({ block: 'center' });
-      window.setTimeout(function () {
-        created.classList.remove('rounded-xl', 'bg-surface-soft');
-      }, 2000);
-    }
-    announce('Balasan terkirim.');
+    submitServerReply(topic, parent.id, text, error, document.getElementById('reply-view-submit'));
   }
 
   function renderRoom() {
@@ -1309,7 +888,7 @@ export function initCommunity(cfg) {
     var replies = visibleReplyCount(topic.id);
     var meta = document.createElement('p');
     meta.className = 'text-[12.5px] text-ink-muted';
-    meta.textContent = topic.authorName + '  ' + relativeTime(topic.createdAt) + (topic.updatedAt ? '  (diedit)' : '');
+    meta.textContent = topic.authorName + '  ' + stamp(topic);
 
     /* Icon + reply count is the explicit navigation link. */
     var replyLink = document.createElement('a');
@@ -1361,7 +940,7 @@ export function initCommunity(cfg) {
       if (draftCounter) draftCounter.textContent = '0/' + REPLY_LIMIT;
     }
 
-    if (!topic || topic.removed) {
+    if (!topic) {
       document.getElementById('topic-content').classList.add('hidden');
       document.getElementById('topic-unavailable').classList.remove('hidden');
       showView('topic');
@@ -1390,8 +969,8 @@ export function initCommunity(cfg) {
     var comm = communityById(topic.communityId);
     document.getElementById('topic-community').textContent = comm ? comm.name : '';
     document.getElementById('topic-title').textContent = topic.title;
-    document.getElementById('topic-meta').textContent = 'Diposting ' + relativeTime(topic.createdAt) + ' oleh ' + topic.authorName +
-      (topic.updatedAt ? ' (diedit ' + relativeTime(topic.updatedAt) + ')' : '');
+    document.getElementById('topic-meta').textContent =
+      'Diposting ' + stamp(topic) + ' oleh ' + topic.authorName;
     document.getElementById('topic-body').textContent = topic.body;
 
     var slot = document.getElementById('topic-menu-slot');
@@ -1471,9 +1050,7 @@ export function initCommunity(cfg) {
     node.className = 'thread-node';
     node.setAttribute('data-reply-id', reply.id);
 
-    node.appendChild(reply.removed
-      ? buildThreadRow(buildDeletedPlaceholder(reply), children.length > 0, parentAuthor)
-      : buildThreadRow(buildReplyBody(reply), children.length > 0, parentAuthor));
+    node.appendChild(buildThreadRow(buildReplyBody(reply), children.length > 0, parentAuthor));
 
     if (children.length) {
       var childrenWrap = document.createElement('div');
@@ -1519,18 +1096,7 @@ export function initCommunity(cfg) {
     var rail = document.createElement('div');
     rail.className = 'thread-rail';
 
-    if (content.getAttribute('data-neutral-avatar')) {
-      var neutral = document.createElement('span');
-      neutral.className = 'grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-neutral text-ink-muted';
-      neutral.setAttribute('aria-hidden', 'true');
-      var neutralIcon = document.createElement('span');
-      neutralIcon.className = 'material-symbols-outlined text-[16px]';
-      neutralIcon.textContent = 'speaker_notes_off';
-      neutral.appendChild(neutralIcon);
-      rail.appendChild(neutral);
-    } else {
-      rail.appendChild(avatarFor(content.getAttribute('data-author') || '', 'h-9 w-9 text-[12px]'));
-    }
+    rail.appendChild(avatarFor(content.getAttribute('data-author') || '', 'h-9 w-9 text-[12px]'));
 
     if (hasChildren) {
       var line = document.createElement('span');
@@ -1568,23 +1134,8 @@ export function initCommunity(cfg) {
     var node = document.createElement('div');
     node.className = 'thread-node';
     node.setAttribute('data-reply-id', reply.id);
-    node.appendChild(buildThreadRow(
-      reply.removed ? buildDeletedPlaceholder(reply) : buildReplyBody(reply),
-      false,
-      parentAuthor || null
-    ));
+    node.appendChild(buildThreadRow(buildReplyBody(reply), false, parentAuthor || null));
     return node;
-  }
-
-  function buildDeletedPlaceholder(reply) {
-    var row = document.createElement('div');
-    row.className = 'flex items-center gap-2.5 text-[13px] italic text-ink-muted';
-    row.setAttribute('data-neutral-avatar', '1');
-/* The rail already shows a neutral icon for removed authors. */
-    var label = document.createElement('span');
-    label.textContent = 'Komentar telah dihapus';
-    row.appendChild(label);
-    return row;
   }
 
   function buildReplyBody(reply) {
@@ -1602,7 +1153,7 @@ export function initCommunity(cfg) {
     name.textContent = reply.authorName;
     var time = document.createElement('p');
     time.className = 'text-[12px] text-ink-muted';
-    time.textContent = relativeTime(reply.createdAt) + (reply.updatedAt ? '  (diedit)' : '');
+    time.textContent = stamp(reply);
     whoText.appendChild(name);
     whoText.appendChild(time);
     who.appendChild(whoText);
@@ -1661,27 +1212,10 @@ export function initCommunity(cfg) {
     form.classList.remove('flex');
     restricted.classList.remove('hidden');
 
-    var session = getSession();
-    restricted.textContent = '';
-    if (!session) {
-      restricted.appendChild(document.createTextNode('Masuk sebagai pembeli dan gabung komunitas untuk membalas diskusi. '));
-      var login = document.createElement('a');
-      login.href = loginUrlFor(topic.communityId);
-      login.className = 'font-semibold text-primary hover:underline';
-      login.textContent = 'Masuk ke akun';
-      restricted.appendChild(login);
-    } else {
-      restricted.appendChild(document.createTextNode('Gabung komunitas ini untuk membalas diskusi. '));
-      var join = document.createElement('button');
-      join.type = 'button';
-      join.className = 'cursor-pointer font-semibold text-primary hover:underline';
-      join.textContent = 'Buka profil komunitas';
-      join.addEventListener('click', function () { openProfile(topic.communityId); });
-      restricted.appendChild(join);
-    }
+    signInPrompt(restricted, 'Masuk ke akun untuk membalas diskusi.');
   }
 
-  /* ---------------- menu (owner / report) ---------------- */
+  /* ---------------- report menu ---------------- */
 
   function buildMenuButton(item, kind) {
     var wrap = document.createElement('div');
@@ -1717,26 +1251,18 @@ export function initCommunity(cfg) {
 
   function openContentMenu(anchor, item, kind) {
     var menu = document.getElementById('content-menu');
-    var session = getSession();
-    var isOwner = session && session.id === item.authorId;
 
     menu.textContent = '';
     menuTarget = { item: item, kind: kind };
 
-    var actions = [];
-    if (isOwner) {
-      actions.push({ id: 'edit', icon: 'edit', label: kind === 'topic' ? 'Edit Topik' : 'Edit Balasan' });
-      actions.push({ id: 'delete', icon: 'delete', label: kind === 'topic' ? 'Hapus Topik' : 'Hapus Balasan', danger: true });
-    } else {
-      actions.push({ id: 'report', icon: 'flag', label: 'Laporkan' });
-    }
+    /* Reporting is the only action the server offers on community content. */
+    var actions = [{ id: 'report', icon: 'flag', label: 'Laporkan' }];
 
     actions.forEach(function (action) {
       var button = document.createElement('button');
       button.type = 'button';
       button.setAttribute('role', 'menuitem');
-      button.className = 'flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium transition-colors hover:bg-surface-neutral ' +
-        (action.danger ? 'text-[#B42318]' : 'text-ink-body');
+      button.className = 'flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium transition-colors hover:bg-surface-neutral text-ink-body';
       var actionIcon = document.createElement('span');
       actionIcon.className = 'material-symbols-outlined text-[17px]';
       actionIcon.setAttribute('aria-hidden', 'true');
@@ -1747,14 +1273,7 @@ export function initCommunity(cfg) {
       button.appendChild(actionLabel);
       button.addEventListener('click', function () {
         closeContentMenu();
-        if (action.id === 'edit') {
-          if (kind === 'topic') openComposer('edit', item);
-          else startEditReply(item);
-        } else if (action.id === 'delete') {
-          openDelete(item, kind);
-        } else {
-          openReport(item, kind);
-        }
+        openReport(item, kind);
       });
       menu.appendChild(button);
     });
@@ -1783,24 +1302,21 @@ export function initCommunity(cfg) {
 
   /* ---------------- composer ---------------- */
 
-  function openComposer(mode, topic) {
-    /* No demo login, no join, no navigation: an unauthorised click does nothing. */
+  function openComposer() {
+    /* No account, no composer: an unauthorised click does nothing and the endpoint stays the guard. */
     if (!canPostIn(activeCommunityId)) return;
 
-    composerMode = mode;
-    composingTopicId = topic ? topic.id : null;
     composerLocked = false;
     composerReturnFocus = document.activeElement && document.activeElement.focus ? document.activeElement : null;
 
     var comm = communityById(activeCommunityId);
-    document.getElementById('composer-title').textContent = mode === 'edit' ? 'Edit Topik Diskusi' : 'Buat Topik Diskusi';
-    document.getElementById('composer-desc').textContent = mode === 'edit'
-      ? 'Perbarui isi topikmu di ' + (comm ? comm.name : 'komunitas ini') + '.'
-      : 'Mulai pembahasan baru di ' + (comm ? comm.name : 'komunitas ini') + '.';
-    document.getElementById('composer-submit').textContent = mode === 'edit' ? 'Simpan Perubahan' : 'Terbitkan Topik';
+    document.getElementById('composer-title').textContent = 'Buat Topik Diskusi';
+    document.getElementById('composer-desc').textContent =
+      'Mulai pembahasan baru di ' + (comm ? comm.name : 'komunitas ini') + '.';
+    document.getElementById('composer-submit').textContent = 'Terbitkan Topik';
 
-    document.getElementById('topic-title-input').value = topic ? topic.title : '';
-    document.getElementById('topic-body-input').value = topic ? topic.body : '';
+    document.getElementById('topic-title-input').value = '';
+    document.getElementById('topic-body-input').value = '';
     document.getElementById('topic-title-error').classList.add('hidden');
     document.getElementById('topic-body-error').classList.add('hidden');
     document.getElementById('composer-error').classList.add('hidden');
@@ -1816,7 +1332,6 @@ export function initCommunity(cfg) {
     var modal = document.getElementById('composer-modal');
     if (!modal || modal.classList.contains('hidden')) return;
     modal.classList.add('hidden');
-    composingTopicId = null;
     discussionBusy = false;
 
     /* Focus returns to the control that opened the composer. */
@@ -1856,80 +1371,14 @@ export function initCommunity(cfg) {
 
     if (!canPostIn(activeCommunityId)) {
       composerLocked = false;
-      document.getElementById('composer-error').textContent = 'Kamu bukan anggota komunitas ini.';
+      document.getElementById('composer-error').textContent = 'Masuk ke akun untuk membuat topik.';
       document.getElementById('composer-error').classList.remove('hidden');
       return;
     }
 
-    var session = getSession();
     discussionBusy = true;
     document.getElementById('composer-submit').disabled = true;
-
-    if (composerMode === 'edit') {
-      var topics = loadTopics();
-      var target = topics.filter(function (item) { return item.id === composingTopicId; })[0];
-      if (!target || target.authorId !== session.id) {
-        discussionBusy = false;
-        composerLocked = false;
-        document.getElementById('composer-submit').disabled = false;
-        document.getElementById('composer-error').textContent = 'Topik ini tidak dapat diubah.';
-        document.getElementById('composer-error').classList.remove('hidden');
-        return;
-      }
-      target.title = title;
-      target.body = body;
-      target.updatedAt = new Date().toISOString();
-
-      if (!saveTopics(topics)) {
-        discussionBusy = false;
-        composerLocked = false;
-        document.getElementById('composer-submit').disabled = false;
-        document.getElementById('composer-error').textContent = 'Perubahan belum tersimpan. Coba lagi.';
-        document.getElementById('composer-error').classList.remove('hidden');
-        return;
-      }
-
-      discussionBusy = false;
-      document.getElementById('composer-submit').disabled = false;
-      closeComposer();
-      renderTopic(target);
-      renderRoom();
-      renderProfilePreview(activeCommunityId);
-      announce('Topik diperbarui.');
-      return;
-    }
-
-    var list = loadTopics();
-    var newTopic = {
-      id: 'TPC-' + Date.now().toString(36).toUpperCase(),
-      communityId: activeCommunityId,
-      title: title,
-      body: body,
-      authorId: session.id,
-      authorName: session.name || (session.email ? session.email.split('@')[0] : 'Pembeli'),
-      createdAt: new Date().toISOString(),
-      updatedAt: null,
-      removed: false
-    };
-
-    list.push(newTopic);
-
-    if (!saveTopics(list)) {
-      discussionBusy = false;
-      composerLocked = false;
-      document.getElementById('composer-submit').disabled = false;
-      document.getElementById('composer-error').textContent = 'Topik belum tersimpan. Coba lagi.';
-      document.getElementById('composer-error').classList.remove('hidden');
-      return;
-    }
-
-    discussionBusy = false;
-    document.getElementById('composer-submit').disabled = false;
-    closeComposer();
-    renderRoom();
-    renderProfilePreview(activeCommunityId);
-    announce('Topik baru diterbitkan.');
-    openTopic(newTopic.id);
+    submitServerTopic(title, body);
   }
 
   /* ---------------- replies ---------------- */
@@ -1951,178 +1400,76 @@ export function initCommunity(cfg) {
 
     var topic = topicById(activeTopicId);
     if (!topic || !canPostIn(topic.communityId)) {
-      error.textContent = 'Kamu tidak dapat membalas diskusi ini.';
+      error.textContent = 'Masuk ke akun untuk membalas diskusi ini.';
       error.classList.remove('hidden');
       return;
     }
 
-    var session = getSession();
-    var list = loadReplies();
-    var newReply = {
-      id: 'RPL-' + Date.now().toString(36).toUpperCase(),
-      topicId: topic.id,
-      communityId: topic.communityId,
-      parentReplyId: null,
-      body: text,
-      authorId: session.id,
-      authorName: session.name || (session.email ? session.email.split('@')[0] : 'Pembeli'),
-      createdAt: new Date().toISOString(),
-      updatedAt: null,
-      removed: false
-    };
-    list.push(newReply);
+    submitServerReply(topic, null, text, error, document.getElementById('reply-submit'));
+  }
+
+  /* ---------------- server writes ---------------- */
+
+  /* The endpoint returns the canonical URL of the new topic; the page navigates there instead of guessing it. */
+  function submitServerTopic(title, body) {
+    var url = endpoint('topicStore', { community: activeCommunityId });
+    var button = document.getElementById('composer-submit');
+    var error = document.getElementById('composer-error');
+
+    if (!url) {
+      discussionBusy = false;
+      composerLocked = false;
+      button.disabled = false;
+      error.textContent = 'Topik belum tersimpan. Coba lagi.';
+      error.classList.remove('hidden');
+      return;
+    }
+
+    requestJson(url, { method: 'POST', body: { title: title, body: body } })
+      .then(function (response) {
+        var target = response && response.data ? response.data.url : null;
+        closeComposer();
+        if (target) {
+          window.location.assign(target);
+          return;
+        }
+        window.location.reload();
+      })
+      .catch(function (failure) {
+        discussionBusy = false;
+        composerLocked = false;
+        button.disabled = false;
+        error.textContent = errorText(failure, 'Topik belum tersimpan. Coba lagi.');
+        error.classList.remove('hidden');
+      });
+  }
+
+  /* One reply or one comment reply. The page reloads on success so the server list stays authoritative. */
+  function submitServerReply(topic, parentReference, body, errorElement, button) {
+    var url = endpoint('replyStore', { community: topic.communityId, topic: topic.id });
+
+    if (!url) {
+      errorElement.textContent = 'Balasan belum terkirim. Coba lagi.';
+      errorElement.classList.remove('hidden');
+      return;
+    }
+
+    var payload = { body: body };
+    if (parentReference) payload.parent = parentReference;
 
     discussionBusy = true;
-    document.getElementById('reply-submit').disabled = true;
+    button.disabled = true;
 
-    if (!saveReplies(list)) {
-      discussionBusy = false;
-      document.getElementById('reply-submit').disabled = false;
-      error.textContent = 'Balasan belum tersimpan. Coba lagi.';
-      error.classList.remove('hidden');
-      return;
-    }
-
-    discussionBusy = false;
-    document.getElementById('reply-submit').disabled = false;
-    input.value = '';
-    document.getElementById('reply-counter').textContent = '0/' + REPLY_LIMIT;
-    renderReplies(topic);
-    renderRoom();
-    renderProfilePreview(topic.communityId);
-    announce('Balasan terkirim.');
-  }
-
-  function startEditReply(reply) {
-    var row = document.querySelector('[data-reply-id="' + reply.id + '"]');
-    if (!row || row.querySelector('textarea')) return;
-
-    var body = row.querySelector('p.mt-2');
-    if (body) body.classList.add('hidden');
-
-    var form = document.createElement('div');
-    form.className = 'mt-2 space-y-2';
-
-    var textarea = document.createElement('textarea');
-    textarea.rows = 3;
-    textarea.maxLength = REPLY_LIMIT;
-    textarea.className = 'w-full resize-none rounded-xl border border-border-subtle bg-white p-3 text-[14px] leading-relaxed text-ink-body focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20';
-    textarea.value = reply.body;
-
-    var error = document.createElement('p');
-    error.className = 'hidden text-[12.5px] font-medium text-[#B42318]';
-    error.setAttribute('role', 'alert');
-
-    var actions = document.createElement('div');
-    actions.className = 'flex items-center justify-end gap-2';
-
-    var cancel = document.createElement('button');
-    cancel.type = 'button';
-    cancel.className = 'h-9 cursor-pointer rounded-xl border border-border-subtle px-3 text-[13px] font-semibold text-ink-body hover:bg-surface-neutral';
-    cancel.textContent = 'Batal';
-    cancel.addEventListener('click', function () { form.remove(); if (body) body.classList.remove('hidden'); });
-
-    var save = document.createElement('button');
-    save.type = 'button';
-    save.className = 'h-9 cursor-pointer rounded-xl bg-primary px-3 text-[13px] font-bold text-white hover:bg-primary-hover';
-    save.textContent = 'Simpan';
-    save.addEventListener('click', function () {
-      var value = textarea.value.trim();
-      error.classList.add('hidden');
-      if (!value) {
-        error.textContent = 'Balasan tidak boleh kosong.';
-        error.classList.remove('hidden');
-        return;
-      }
-
-      var session = getSession();
-      var list = loadReplies();
-      var target = list.filter(function (item) { return item.id === reply.id; })[0];
-      if (!target || !session || target.authorId !== session.id) {
-        error.textContent = 'Balasan ini tidak dapat diubah.';
-        error.classList.remove('hidden');
-        return;
-      }
-
-      target.body = value;
-      target.updatedAt = new Date().toISOString();
-
-      if (!saveReplies(list)) {
-        error.textContent = 'Perubahan belum tersimpan. Coba lagi.';
-        error.classList.remove('hidden');
-        return;
-      }
-
-      var topic = topicById(target.topicId);
-      if (topic) renderReplies(topic);
-      announce('Balasan diperbarui.');
-    });
-
-    actions.appendChild(cancel);
-    actions.appendChild(save);
-
-    form.appendChild(textarea);
-    form.appendChild(error);
-    form.appendChild(actions);
-    row.appendChild(form);
-    textarea.focus();
-  }
-
-  /* ---------------- delete ---------------- */
-
-  function openDelete(item, kind) {
-    deleteTarget = { item: item, kind: kind };
-    document.getElementById('delete-title').textContent = kind === 'topic' ? 'Hapus topik ini?' : 'Hapus balasan ini?';
-    document.getElementById('delete-desc').textContent = kind === 'topic'
-      ? 'Topik ini tidak lagi ditampilkan kepada anggota komunitas.'
-      : 'Balasan ini tidak lagi ditampilkan pada topik diskusi.';
-    document.getElementById('delete-confirm').textContent = kind === 'topic' ? 'Hapus Topik' : 'Hapus Balasan';
-    document.getElementById('delete-modal').classList.remove('hidden');
-    document.getElementById('delete-cancel').focus();
-  }
-
-  function closeDelete() {
-    var modal = document.getElementById('delete-modal');
-    if (!modal || modal.classList.contains('hidden')) return;
-    modal.classList.add('hidden');
-    deleteTarget = null;
-  }
-
-  function confirmDelete() {
-    if (!deleteTarget) { closeDelete(); return; }
-
-    var session = getSession();
-    var item = deleteTarget.item;
-    var kind = deleteTarget.kind;
-
-    if (!session || item.authorId !== session.id) {
-      closeDelete();
-      return;
-    }
-
-    if (kind === 'topic') {
-      var topics = loadTopics();
-      var target = topics.filter(function (entry) { return entry.id === item.id; })[0];
-      if (!target) { closeDelete(); return; }
-      target.removed = true;
-      if (!saveTopics(topics)) { closeDelete(); announce('Penghapusan belum tersimpan. Coba lagi.'); return; }
-      closeDelete();
-      renderRoom();
-      renderProfilePreview(item.communityId);
-      openRoom(item.communityId);
-      announce('Topik dihapus.');
-      return;
-    }
-
-    var replies = loadReplies();
-    var reply = replies.filter(function (entry) { return entry.id === item.id; })[0];
-    if (!reply) { closeDelete(); return; }
-    reply.removed = true;
-    if (!saveReplies(replies)) { closeDelete(); announce('Penghapusan belum tersimpan. Coba lagi.'); return; }
-    closeDelete();
-    var topic = topicById(reply.topicId);
-    if (topic) { renderReplies(topic); renderRoom(); renderProfilePreview(topic.communityId); }
-    announce('Balasan dihapus.');
+    requestJson(url, { method: 'POST', body: payload })
+      .then(function () {
+        window.location.reload();
+      })
+      .catch(function (failure) {
+        discussionBusy = false;
+        button.disabled = false;
+        errorElement.textContent = errorText(failure, 'Balasan belum terkirim. Coba lagi.');
+        errorElement.classList.remove('hidden');
+      });
   }
 
   /* ---------------- reporting ---------------- */
@@ -2149,26 +1496,17 @@ export function initCommunity(cfg) {
   }
 
   function openReport(item, kind) {
-    var session = getSession();
-    if (!session) {
-      ensureDemoSession();
-      session = getSession();
+    if (!currentAccount()) {
+      showFlash('Masuk ke akun untuk melaporkan konten ini.', 'info');
+      return;
     }
-    if (!session) return;
 
     buildReportReasons();
     reportTarget = { item: item, kind: kind };
 
-    var existing = loadReports().filter(function (report) {
-      return report.reporterUserId === session.id &&
-        report.targetType === kind &&
-        report.targetId === item.id &&
-        report.status === 'pending';
-    });
-
     document.getElementById('discussion-report-target').textContent =
       (kind === 'topic' ? 'Topik: ' : 'Balasan dari ') + (kind === 'topic' ? item.title : item.authorName);
-    document.getElementById('discussion-report-excerpt').textContent = kind === 'topic' ? item.body : item.body;
+    document.getElementById('discussion-report-excerpt').textContent = item.body;
     document.getElementById('discussion-report-details').value = '';
     document.getElementById('discussion-report-counter').textContent = '0/500';
     document.getElementById('discussion-report-error').classList.add('hidden');
@@ -2177,12 +1515,7 @@ export function initCommunity(cfg) {
     var checked = document.querySelector('#discussion-report-reasons input:checked');
     if (checked) checked.checked = false;
 
-    var submit = document.getElementById('discussion-report-submit');
-    submit.disabled = existing.length > 0;
-    if (existing.length) {
-      document.getElementById('discussion-report-error').textContent = 'Kamu sudah melaporkan konten ini.';
-      document.getElementById('discussion-report-error').classList.remove('hidden');
-    }
+    document.getElementById('discussion-report-submit').disabled = false;
 
     document.getElementById('discussion-report-modal').classList.remove('hidden');
     var first = document.querySelector('#discussion-report-reasons input');
@@ -2198,9 +1531,6 @@ export function initCommunity(cfg) {
 
   function submitReport() {
     if (!reportTarget) { closeReport(); return; }
-
-    var session = getSession();
-    if (!session) { closeReport(); return; }
 
     var picked = document.querySelector('#discussion-report-reasons input:checked');
     var details = document.getElementById('discussion-report-details').value.trim();
@@ -2219,44 +1549,42 @@ export function initCommunity(cfg) {
       return;
     }
 
-    var reports = loadReports();
-    var duplicate = reports.some(function (report) {
-      return report.reporterUserId === session.id &&
-        report.targetType === reportTarget.kind &&
-        report.targetId === reportTarget.item.id &&
-        report.status === 'pending';
-    });
+    submitServerReport(picked.value, details, error);
+  }
 
-    if (duplicate) {
-      error.textContent = 'Kamu sudah melaporkan konten ini.';
-      error.classList.remove('hidden');
-      document.getElementById('discussion-report-submit').disabled = true;
+  /* ---------------- server writes ---------------- */
+
+  /* A report is the only write an account needs no membership for: the endpoint records it and returns the
+     message the page shows. */
+  function submitServerReport(reasonId, details, errorElement) {
+    var target = reportTarget;
+    var community = target.item.communityId || activeCommunityId;
+    var url = target.kind === 'topic'
+      ? endpoint('topicReport', { community: community, topic: target.item.id })
+      : endpoint('replyReport', { community: community, topic: target.item.topicId, reply: target.item.id });
+
+    if (!url) {
+      errorElement.textContent = 'Laporan tidak dapat dikirim.';
+      errorElement.classList.remove('hidden');
       return;
     }
 
-    var reason = DISCUSSION_REASONS.filter(function (item) { return item.id === picked.value; })[0];
+    var button = document.getElementById('discussion-report-submit');
+    var payload = { reason: reasonId };
+    if (details) payload.details = details;
 
-    reports.push({
-      id: 'DRPT-' + Date.now().toString(36).toUpperCase(),
-      targetType: reportTarget.kind,
-      targetId: reportTarget.item.id,
-      communityId: reportTarget.item.communityId || activeCommunityId,
-      reporterUserId: session.id,
-      reasonId: picked.value,
-      reasonLabel: reason ? reason.label : picked.value,
-      details: details,
-      createdAt: new Date().toISOString(),
-      status: 'pending'
-    });
+    button.disabled = true;
 
-    if (!saveReports(reports)) {
-      error.textContent = 'Laporan belum tersimpan. Coba lagi.';
-      error.classList.remove('hidden');
-      return;
-    }
-
-    closeReport();
-    announce('Laporan terkirim dan menunggu peninjauan moderator.');
+    requestJson(url, { method: 'POST', body: payload })
+      .then(function (response) {
+        closeReport();
+        announceServerMessage(response, 'Laporan terkirim dan menunggu peninjauan moderator.');
+      })
+      .catch(function (failure) {
+        button.disabled = false;
+        errorElement.textContent = errorText(failure, 'Laporan belum terkirim. Coba lagi.');
+        errorElement.classList.remove('hidden');
+      });
   }
 
   /* ---------------- wiring ---------------- */
@@ -2278,11 +1606,11 @@ export function initCommunity(cfg) {
     });
     document.getElementById('btn-new-topic').addEventListener('click', function () {
       if (this.disabled) return;
-      openComposer('create');
+      openComposer();
     });
     document.getElementById('btn-empty-new-topic').addEventListener('click', function () {
       if (this.disabled) return;
-      openComposer('create');
+      openComposer();
     });
     document.getElementById('btn-open-room-inline').addEventListener('click', function () {
       if (profileId) openRoom(profileId);
@@ -2301,10 +1629,6 @@ export function initCommunity(cfg) {
       document.getElementById('reply-counter').textContent = this.value.length + '/' + REPLY_LIMIT;
       document.getElementById('reply-error').classList.add('hidden');
     });
-
-    document.getElementById('delete-cancel').addEventListener('click', closeDelete);
-    document.getElementById('delete-scrim').addEventListener('click', closeDelete);
-    document.getElementById('delete-confirm').addEventListener('click', confirmDelete);
 
     document.getElementById('discussion-report-cancel').addEventListener('click', closeReport);
     document.getElementById('discussion-report-scrim').addEventListener('click', closeReport);
@@ -2330,7 +1654,6 @@ export function initCommunity(cfg) {
       if (event.key !== 'Escape') return;
       closeContentMenu();
       closeComposer();
-      closeDelete();
       closeReport();
     });
 
@@ -2340,10 +1663,10 @@ export function initCommunity(cfg) {
 
     if (replyParam) {
       /* Reply deep link: resolve the parent reply first so the right topic opens. */
-      var parentReply = loadReplies().filter(function (reply) { return reply.id === replyParam; })[0] || null;
+      var parentReply = serverReplies.filter(function (reply) { return reply.id === replyParam; })[0] || null;
       var parentTopic = parentReply ? topicById(parentReply.topicId) : null;
 
-      if (parentReply && parentTopic && !parentTopic.removed) {
+      if (parentReply && parentTopic) {
         activeCommunityId = parentTopic.communityId;
         openTopic(parentTopic.id);
         openReplyView(parentReply.id);
@@ -2357,7 +1680,7 @@ export function initCommunity(cfg) {
       }
     } else if (topicParam) {
       var topic = topicById(topicParam);
-      if (topic && !topic.removed) {
+      if (topic) {
         activeCommunityId = topic.communityId;
         openTopic(topic.id);
       } else {
@@ -2475,7 +1798,7 @@ export function initCommunity(cfg) {
   /* Re-navigating to the same view (e.g. Back to the topic you are already on) must still repaint, so the
      browse entries that call showView on a hidden target keep working after the boot flag is cleared. */
   /* The prototype markup calls these from inline handlers; ES modules are scoped, so publish them. */
-  Object.assign(window, { handleSearchInput: handleSearchInput, resetSearchState: resetSearchState, selectFilter: selectFilter, setSimState: setSimState, toggleDemoSession: toggleDemoSession });
+  Object.assign(window, { handleSearchInput: handleSearchInput, resetSearchState: resetSearchState, selectFilter: selectFilter });
 
   window.IkapiCommunity = {
     page: CORE.page,

@@ -1,5 +1,5 @@
 {{--
-  Dashboard penerbit: KPI, grafik 30 hari, transaksi terbaru, state demo (normal/kosong/gagal analitik).
+  Dashboard penerbit: KPI, grafik 30 hari, transaksi terbaru.
   Source: docs/design/prototype-copy/penerbit/dashboard_penerbit_desktop.html (workspace markup verbatim; shell from layouts.publisher).
   Routing/handlers: resources/js/ikapi/p8/dashboard.js
 --}}
@@ -53,70 +53,10 @@
         <span class="material-symbols-outlined text-[20px]">add</span>
         <span>Tambah Buku Baru</span>
       </a>
-      <div class="relative">
-        <button type="button" id="demo-toggle" aria-expanded="false" aria-haspopup="true" class="focus-ring inline-flex h-10 items-center gap-1.5 rounded-xl border border-dashed border-border px-3 text-[13px] font-semibold text-muted transition-colors hover:bg-neutral hover:text-ink">
-          <span class="material-symbols-outlined text-[17px]">tune</span>
-          <span>Mode Demo</span>
-          <span class="material-symbols-outlined text-[17px]">expand_more</span>
-        </button>
-        <div id="demo-menu" class="absolute right-0 top-12 z-30 hidden w-60 rounded-2xl border border-border bg-white p-1.5 shadow-[0_16px_40px_rgba(34,34,37,0.12)]" role="menu" aria-label="Pilih status data demo">
-          <button type="button" data-demo-state="state-a" role="menuitemradio" aria-checked="true" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral">
-            <span>Penerbit Baru (Kosong)</span>
-            <span class="material-symbols-outlined demo-check text-[17px] text-primary">check</span>
-          </button>
-          <button type="button" data-demo-state="state-b" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral">
-            <span>Penjualan Terisi</span>
-            <span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span>
-          </button>
-          <button type="button" data-demo-state="state-c" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral">
-            <span>Sedang Memuat</span>
-            <span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span>
-          </button>
-          <button type="button" data-demo-state="state-d" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral">
-            <span>Analitik Bermasalah</span>
-            <span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span>
-          </button>
-          <p class="px-3 pb-1.5 pt-2 text-[11px] leading-relaxed text-muted">Peralihan status hanya simulasi, tidak memuat data dari server.</p>
-        </div>
-      </div>
     </div>
   </div>
 
-  <!-- ========== STATE C: SKELETON ========== -->
-  <div id="view-state-c" class="hidden">
-    <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <div class="h-[132px] animate-pulse rounded-2xl border border-border bg-white p-5"><div class="h-3.5 w-24 rounded bg-neutral"></div><div class="mt-4 h-8 w-20 rounded bg-neutral"></div><div class="mt-4 h-3 w-40 rounded bg-neutral"></div></div>
-      <div class="h-[132px] animate-pulse rounded-2xl border border-border bg-white p-5"><div class="h-3.5 w-24 rounded bg-neutral"></div><div class="mt-4 h-8 w-16 rounded bg-neutral"></div><div class="mt-4 h-3 w-36 rounded bg-neutral"></div></div>
-      <div class="h-[132px] animate-pulse rounded-2xl border border-border bg-white p-5"><div class="h-3.5 w-32 rounded bg-neutral"></div><div class="mt-4 h-8 w-32 rounded bg-neutral"></div><div class="mt-4 h-3 w-44 rounded bg-neutral"></div></div>
-      <div class="h-[132px] animate-pulse rounded-2xl border border-border bg-white p-5"><div class="h-3.5 w-28 rounded bg-neutral"></div><div class="mt-4 h-8 w-28 rounded bg-neutral"></div><div class="mt-4 h-3 w-40 rounded bg-neutral"></div></div>
-    </div>
-    <div class="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
-      <div class="h-[340px] animate-pulse rounded-2xl border border-border bg-white p-5 lg:col-span-2">
-        <div class="h-4 w-44 rounded bg-neutral"></div>
-        <div class="mt-2 h-3 w-32 rounded bg-neutral"></div>
-        <div class="mt-8 h-[220px] rounded-xl bg-neutral"></div>
-      </div>
-      <div class="h-[340px] animate-pulse rounded-2xl border border-border bg-white p-5">
-        <div class="h-4 w-36 rounded bg-neutral"></div>
-        <div class="mt-2 h-3 w-46 rounded bg-neutral"></div>
-        <div class="mt-8 space-y-4">
-          <div class="h-3 w-full rounded bg-neutral"></div>
-          <div class="h-3 w-5/6 rounded bg-neutral"></div>
-          <div class="h-3 w-4/5 rounded bg-neutral"></div>
-          <div class="h-3 w-3/4 rounded bg-neutral"></div>
-        </div>
-      </div>
-    </div>
-    <div class="animate-pulse rounded-2xl border border-border bg-white p-5">
-      <div class="h-4 w-52 rounded bg-neutral"></div>
-      <div class="mt-5 h-9 w-full rounded bg-neutral"></div>
-      <div class="mt-2 h-11 w-full rounded bg-neutral"></div>
-      <div class="mt-2 h-11 w-full rounded bg-neutral"></div>
-      <div class="mt-2 h-11 w-full rounded bg-neutral"></div>
-    </div>
-  </div>
-
-  <!-- ========== MAIN DATA VIEW (STATE A / B, plus scoped error in STATE D) ========== -->
+  <!-- ========== MAIN DATA VIEW ========== -->
   <div id="view-data">
 
     <!-- KPI CARDS -->
@@ -154,9 +94,9 @@
             <p class="mt-0.5 text-[13px] text-muted">Jumlah eksemplar digital terjual per hari</p>
           </div>
           <div role="group" aria-label="Pilih periode grafik" class="flex shrink-0 items-center gap-1 rounded-xl border border-border bg-neutral p-1">
-            <button type="button" data-period="7" disabled="" aria-disabled="true" title="Data demo hanya tersedia untuk 30 hari" class="period-btn focus-ring cursor-not-allowed rounded-lg px-3 py-1.5 text-[12px] font-semibold text-muted/60">7 Hari</button>
+            <button type="button" data-period="7" disabled="" aria-disabled="true" title="Data tersedia untuk 30 hari terakhir" class="period-btn focus-ring cursor-not-allowed rounded-lg px-3 py-1.5 text-[12px] font-semibold text-muted/60">7 Hari</button>
             <button type="button" data-period="30" aria-pressed="true" class="period-btn focus-ring rounded-lg bg-white px-3 py-1.5 text-[12px] font-bold text-primary shadow-sm">30 Hari</button>
-            <button type="button" data-period="90" disabled="" aria-disabled="true" title="Data demo hanya tersedia untuk 30 hari" class="period-btn focus-ring cursor-not-allowed rounded-lg px-3 py-1.5 text-[12px] font-semibold text-muted/60">90 Hari</button>
+            <button type="button" data-period="90" disabled="" aria-disabled="true" title="Data tersedia untuk 30 hari terakhir" class="period-btn focus-ring cursor-not-allowed rounded-lg px-3 py-1.5 text-[12px] font-semibold text-muted/60">90 Hari</button>
           </div>
         </div>
 
@@ -170,7 +110,7 @@
         <div id="chart-state-b" class="hidden">
           <div class="relative">
             <svg id="sales-chart" viewBox="0 0 680 220" class="h-[240px] w-full" role="img" aria-labelledby="chart-title chart-desc">
-              <desc id="chart-desc">Grafik garis penjualan harian 30 hari data demo, total 148 eksemplar. Nilai tertinggi 11 eksemplar pada 26 November.</desc>
+              <desc id="chart-desc">Grafik garis penjualan harian 30 hari.</desc>
             </svg>
           </div>
           <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-divider pt-3">
@@ -178,7 +118,7 @@
               <span class="h-2 w-2.5 rounded-full bg-primary"></span>
               <span>Penjualan harian (eksemplar)</span>
             </span>
-            <span class="text-[12px] text-muted">Data demo, 14 Nov 2026, 15:30 WIB</span>
+            <span class="text-[12px] text-muted"></span>
           </div>
         </div>
       </section>
@@ -205,27 +145,7 @@
         </div>
       </section>
 
-      <!-- Scoped analytics error (State D) -->
-      <section id="analytics-error" class="hidden rounded-2xl border border-border bg-white p-6 lg:col-span-3">
-        <div class="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div class="flex items-start gap-3">
-            <span class="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border bg-neutral text-ink">
-              <span class="material-symbols-outlined text-[18px]">cloud_off</span>
-            </span>
-            <div>
-              <h2 class="text-[16px] font-bold text-ink">Analitik penjualan gagal dimuat</h2>
-              <p class="mt-1 max-w-xl text-[13px] leading-relaxed text-muted">Tren penjualan dan evaluasi pembeli tidak dapat diambil dari layanan analitik. Ringkasan buku, pendapatan, dan transaksi terakhir tetap ditampilkan.</p>
-            </div>
-          </div>
-          <button type="button" id="btn-retry" class="focus-ring inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-primary px-4 text-[14px] font-semibold text-white hover:bg-primary-hover">
-            <span class="material-symbols-outlined text-[18px]">refresh</span>
-            <span>Coba Muat Ulang</span>
-          </button>
-        </div>
-      </section>
-    </div>
-
-    <p id="retry-note" class="mb-6 -mt-2 hidden text-[12px] leading-relaxed text-muted">Pemuatan ulang disimulasikan: dashboard kembali menampilkan data demo, bukan data baru dari server.</p>
+      </div>
 
     <!-- TRANSACTIONS -->
     <section aria-labelledby="table-title" id="table-container" class="rounded-2xl border border-border bg-white">
@@ -248,7 +168,7 @@
       <!-- Filled -->
       <div id="table-state-b" class="hidden overflow-x-auto">
         <table class="w-full min-w-[820px] border-collapse text-left">
-          <caption class="sr-only">Empat transaksi penjualan terbaru pada data demo</caption>
+          <caption class="sr-only">Transaksi penjualan terbaru pada katalog penerbit</caption>
           <thead>
             <tr class="border-b border-border bg-neutral text-[11px] uppercase tracking-[0.1em] text-muted">
               <th scope="col" class="whitespace-nowrap px-5 py-3 font-bold lg:px-6">No. Pesanan</th>
@@ -259,48 +179,7 @@
               <th scope="col" class="whitespace-nowrap px-4 py-3 pr-5 text-right font-bold lg:pr-6">Status Transaksi</th>
             </tr>
           </thead>
-          <tbody class="text-[13px]">
-            <tr class="border-b border-divider transition-colors hover:bg-soft">
-              <td class="num whitespace-nowrap px-5 py-3.5 font-semibold text-primary lg:px-6">#ORD-2026-11082</td>
-              <td class="num whitespace-nowrap px-4 py-3.5 text-muted">14 Nov 2026, 14:25</td>
-              <td class="px-4 py-3.5"><span class="block font-semibold text-ink">Laskar Aksara Pasundan</span><span class="block text-[12px] text-muted">Ayi R. Kurnia</span></td>
-              <td class="whitespace-nowrap px-4 py-3.5"><span class="text-[12px] text-ink">E-Book</span></td>
-              <td class="num whitespace-nowrap px-4 py-3.5 text-right font-semibold text-ink">Rp 241.200</td>
-              <td class="whitespace-nowrap px-4 py-3.5 pr-5 text-right lg:pr-6"><span class="text-[12px] font-semibold text-[#0F7B4F]">Lunas</span></td>
-            </tr>
-            <tr class="border-b border-divider transition-colors hover:bg-soft">
-              <td class="num whitespace-nowrap px-5 py-3.5 font-semibold text-primary lg:px-6">#ORD-2026-11045</td>
-              <td class="num whitespace-nowrap px-4 py-3.5 text-muted">13 Nov 2026, 10:12</td>
-              <td class="px-4 py-3.5"><span class="block font-semibold text-ink">Pendidikan Karakter Sunda</span><span class="block text-[12px] text-muted">Dr. Cecep Hidayat</span></td>
-              <td class="whitespace-nowrap px-4 py-3.5"><span class="text-[12px] text-ink">E-Book</span></td>
-              <td class="num whitespace-nowrap px-4 py-3.5 text-right font-semibold text-ink">Rp 52.000</td>
-              <td class="whitespace-nowrap px-4 py-3.5 pr-5 text-right lg:pr-6"><span class="text-[12px] font-semibold text-[#0F7B4F]">Lunas</span></td>
-            </tr>
-            <tr class="border-b border-divider transition-colors hover:bg-soft">
-              <td class="num whitespace-nowrap px-5 py-3.5 font-semibold text-primary lg:px-6">#ORD-2026-10991</td>
-              <td class="num whitespace-nowrap px-4 py-3.5 text-muted">11 Nov 2026, 16:40</td>
-              <td class="px-4 py-3.5"><span class="block font-semibold text-ink">Bumi Parahyangan: Jejak Purba</span><span class="block text-[12px] text-muted">T. Bachtiar</span></td>
-              <td class="whitespace-nowrap px-4 py-3.5"><span class="text-[12px] text-ink">E-Book</span></td>
-              <td class="num whitespace-nowrap px-4 py-3.5 text-right font-semibold text-ink">Rp 58.500</td>
-              <td class="whitespace-nowrap px-4 py-3.5 pr-5 text-right lg:pr-6"><span class="text-[12px] font-semibold text-[#0F7B4F]">Lunas</span></td>
-            </tr>
-            <tr class="border-b border-divider transition-colors hover:bg-soft">
-              <td class="num whitespace-nowrap px-5 py-3.5 font-semibold text-primary lg:px-6">#ORD-2026-10820</td>
-              <td class="num whitespace-nowrap px-4 py-3.5 text-muted">09 Nov 2026, 09:05</td>
-              <td class="px-4 py-3.5"><span class="block font-semibold text-ink">Flora Priangan: Arsip Hayati</span><span class="block text-[12px] text-muted">Dr. Encep Kosasih</span></td>
-              <td class="whitespace-nowrap px-4 py-3.5"><span class="text-[12px] text-ink">E-Book</span></td>
-              <td class="num whitespace-nowrap px-4 py-3.5 text-right font-semibold text-ink">Rp 48.000</td>
-              <td class="whitespace-nowrap px-4 py-3.5 pr-5 text-right lg:pr-6"><span class="text-[12px] font-semibold text-[#0F7B4F]">Lunas</span></td>
-            </tr>
-            <tr class="transition-colors hover:bg-soft">
-              <td class="num whitespace-nowrap px-5 py-3.5 font-semibold text-primary lg:px-6">#ORD-2026-10764</td>
-              <td class="num whitespace-nowrap px-4 py-3.5 text-muted">07 Nov 2026, 19:32</td>
-              <td class="px-4 py-3.5"><span class="block font-semibold text-ink">Laskar Aksara Pasundan</span><span class="block text-[12px] text-muted">Ayi R. Kurnia</span></td>
-              <td class="whitespace-nowrap px-4 py-3.5"><span class="text-[12px] text-ink">E-Book</span></td>
-              <td class="num whitespace-nowrap px-4 py-3.5 text-right font-semibold text-ink">Rp 40.500</td>
-              <td class="whitespace-nowrap px-4 py-3.5 pr-5 text-right lg:pr-6"><span class="text-[12px] font-semibold text-[#0F7B4F]">Lunas</span></td>
-            </tr>
-          </tbody>
+          <tbody class="text-[13px]"></tbody>
         </table>
       </div>
     </section>

@@ -1,6 +1,6 @@
 // reviews - Portal Penerbit
 // Ported verbatim from docs/design/prototype-copy/penerbit/ulasan_pembeli_desktop.html (inline <script>, 448 lines).
-// Only this wrapper is new: module scope, the demo fixture injection and the app route names.
+// Only this wrapper is new: module scope and the app route names.
 import { onReady } from '../shared.js';
 import { requestJson } from '../shared/http.js';
 
@@ -12,64 +12,17 @@ onReady(function () {
 
       var $ = function (id) { return document.getElementById(id); };
 
-      /* Real reviews are rendered from the server payload; the demo fixture is only a fallback. */
-      var SERVER = window.IKAPI_P8_DATA || null;
-      var serverBacked = SERVER !== null;
-      var endpoints = (SERVER && SERVER.endpoints) || {};
+      /* Real reviews are rendered from the server payload. */
+      var SERVER = window.IKAPI_P8_DATA || {};
+      var endpoints = SERVER.endpoints || {};
 
-      /* Review dataset (seeded demo data, e-book relevant). */
-      var DEMO_REVIEWS = [
-        {
-          id: 1,
-          book: 'Laskar Aksara Pasundan',
-          bookAuthor: 'Ayi R. Kurnia',
-          cover: '/assets/ikapi/covers/laskar-aksara-pasundan.jpg',
-          reviewer: 'Dian Nugraha',
-          date: '14 November 2026',
-          content: 'Uraian sejarah aksara dan kearifan Sunda disajikan sangat hidup dan mudah dipahami. Namun di bab 4 terkait aksara rarangken rasanya butuh glosarium tambahan agar pembaca pemula tidak tersendat.',
-          reply: null
-        },
-        {
-          id: 2,
-          book: 'Pendidikan Karakter Sunda',
-          bookAuthor: 'Dr. Cecep Hidayat',
-          cover: '/assets/ikapi/covers/B02.jpg',
-          reviewer: 'Siti Rahmawati',
-          date: '12 November 2026',
-          content: 'Buku yang sangat komprehensif untuk pengajaran nilai budi pekerti di sekolah. Format e-book di web reader sangat nyaman dibaca, baik di laptop maupun saat dibuka dari ponsel.',
-          reply: { content: 'Terima kasih Ibu Siti atas apresiasi dan masukannya. Kami berkomitmen menghadirkan karya literasi pendidikan yang mendalam bagi generasi muda Jawa Barat.', date: '13 November 2026' }
-        },
-        {
-          id: 3,
-          book: 'Bumi Parahyangan: Jejak Purba',
-          bookAuthor: 'T. Bachtiar',
-          cover: '/assets/ikapi/covers/B03.jpg',
-          reviewer: 'Hendra Wijaya',
-          date: '10 November 2026',
-          content: 'Ilustrasi geologi purba yang disertakan sangat informatif dan tajam saat dibuka di web reader. Sangat membuka wawasan tentang Bandung purba dan pembentukan bentang alam Priangan.',
-          reply: null
-        },
-        {
-          id: 4,
-          book: 'Flora Priangan: Arsip Hayati',
-          bookAuthor: 'Dr. Encep Kosasih',
-          cover: '/assets/ikapi/covers/B05.jpg',
-          reviewer: 'Maya Lestari',
-          date: '08 November 2026',
-          content: 'Dokumentasi taksonomi tanaman endemik yang sangat langka dan berharga. Penyajian gambar digitalnya jernih, dan struktur babnya memudahkan saya menelusuri spesies tertentu.',
-          reply: { content: 'Terima kasih banyak atas dukungannya! Suplemen botani pegunungan sedang kami siapkan untuk edisi digital berikutnya.', date: '09 November 2026' }
-        }
-      ];
-
-      var BASE_REVIEWS = serverBacked ? (SERVER.reviews || []) : DEMO_REVIEWS;
+      var BASE_REVIEWS = SERVER.reviews || [];
 
       var reviews = BASE_REVIEWS.map(function (r) { return Object.assign({}, r); });
-      var ui = { query: '', filter: 'all', demo: 'A' };
+      var ui = { query: '', filter: 'all' };
       var editorOpenFor = null;
       var draftReply = {};
       var sendingFor = null;
-      var requestId = 0;
-      var lastTrigger = null;
 
       /* ---------- helpers ---------- */
       function hasReply(r) { return !!(r.reply && r.reply.content); }
@@ -89,8 +42,6 @@ onReady(function () {
         window.clearTimeout(showToast.t);
         showToast.t = window.setTimeout(function () { $('toast').classList.add('hidden'); }, 2800);
       }
-      function note(text) { var el = $('page-note'); el.textContent = text || ''; el.classList.toggle('hidden', !text); }
-
       function paintSummary() {
         var c = counts();
         var rateText = c.rate === null ? 'belum ada data' : c.rate + '% respons';
@@ -236,7 +187,6 @@ onReady(function () {
             var ta = ed.querySelector('[data-textarea]');
             if (ta) {
               ta.value = draftReply[editorOpenFor] || '';
-              if (ui.demo === 'C') ed.querySelector('[data-error]').classList.remove('hidden');
               if (sendingFor === editorOpenFor) {
                 var sendBtn = ed.querySelector('[data-send]');
                 sendBtn.disabled = true;
@@ -245,7 +195,6 @@ onReady(function () {
             }
           }
         }
-        syncDemoMenu();
       }
 
       /* ---------- interactions ---------- */
@@ -254,7 +203,6 @@ onReady(function () {
         if (reply) {
           var id = Number(reply.getAttribute('data-reply'));
           editorOpenFor = (editorOpenFor === id) ? null : id;
-          lastTrigger = reply;
           if (!editorOpenFor) draftReply = {};
           render();
           var ta = document.querySelector('[data-textarea="' + id + '"]');
@@ -275,8 +223,6 @@ onReady(function () {
 
         var send = e.target.closest('[data-send]');
         if (send) { submitReply(Number(send.getAttribute('data-send'))); return; }
-
-        if (!e.target.closest('#demo-menu') && !e.target.closest('#demo-toggle')) closeDemo();
       });
 
       document.addEventListener('input', function (e) {
@@ -306,33 +252,17 @@ onReady(function () {
 
         sendingFor = id;
         editorOpenFor = id;
-        var myRequest = ++requestId;
         render();
 
-        if (serverBacked) { postReply(id, value, myRequest); return; }
-
-        window.setTimeout(function () {
-          if (myRequest !== requestId) return;   /* demo state changed meanwhile */
-          sendingFor = null;
-
-          var target = reviews.filter(function (r) { return r.id === id; })[0];
-          if (target) {
-            target.reply = { content: value, date: '16 November 2026' };
-          }
-          delete draftReply[id];
-          editorOpenFor = null;
-          render();
-          showToast('Balasan tersimpan dalam simulasi prototype ini.');
-        }, 700);
+        postReply(id, value);
       }
 
       /* Persist the reply for real; the server keeps exactly one reply per review. */
-      function postReply(id, value, myRequest) {
+      function postReply(id, value) {
         var url = String(endpoints.reply || '').replace('__ID__', id);
 
         requestJson(url, { method: 'POST', body: { body: value } })
           .then(function (payload) {
-            if (myRequest !== requestId) return;
             sendingFor = null;
 
             var data = (payload && payload.data && payload.data.reply) || {};
@@ -350,7 +280,6 @@ onReady(function () {
             showToast((payload && payload.message) || 'Balasan tersimpan.');
           })
           .catch(function (error) {
-            if (myRequest !== requestId) return;
             sendingFor = null;
             editorOpenFor = id;
             draftReply[id] = value;
@@ -389,80 +318,8 @@ onReady(function () {
         ui.query = '';
         ui.filter = 'all';
         $('review-search').value = '';
-        ui.demo = 'A';
         render();
       });
-
-      /* ---------- demo states A–G ---------- */
-      var demoToggle = $('demo-toggle'), demoMenu = $('demo-menu');
-      if (serverBacked) {
-        /* Real data is authoritative: the demo affordance is not offered. */
-        if (demoToggle) demoToggle.classList.add('hidden');
-        if (demoMenu) demoMenu.classList.add('hidden');
-      }
-      function closeDemo() {
-        if (demoMenu) demoMenu.classList.add('hidden');
-        if (demoToggle) demoToggle.setAttribute('aria-expanded', 'false');
-      }
-      function syncDemoMenu() {
-        document.querySelectorAll('.demo-item').forEach(function (b) {
-          var on = b.getAttribute('data-demo') === ui.demo;
-          b.setAttribute('aria-checked', on ? 'true' : 'false');
-          b.classList.toggle('bg-soft', on);
-          var c = b.querySelector('.demo-check');
-          if (c) c.classList.toggle('hidden', !on);
-        });
-      }
-
-      function applyDemo(s) {
-        ui.demo = s;
-        requestId++;              /* invalidate any in-flight submission */
-        sendingFor = null;
-        editorOpenFor = null;
-        draftReply = {};
-        ui.filter = 'all';
-        ui.query = '';
-        $('review-search').value = '';
-        note('');
-        $('toast').classList.add('hidden');
-        reviews = BASE_REVIEWS.map(function (r) { return Object.assign({}, r); });
-
-        if (s === 'B') {
-          editorOpenFor = 1;
-        } else if (s === 'C') {
-          editorOpenFor = 1;
-        } else if (s === 'D') {
-          editorOpenFor = 1;
-          draftReply[1] = 'Terima kasih atas masukannya, glosarium akan kami tambahkan.';
-          sendingFor = 1;
-        } else if (s === 'E') {
-          reviews[0].reply = { content: 'Terima kasih atas masukannya, glosarium akan kami tambahkan pada pembaruan berikutnya.', date: '16 November 2026' };
-          showToast('Balasan tersimpan dalam simulasi prototype ini.');
-        } else if (s === 'F') {
-          reviews = [];
-        } else if (s === 'G') {
-          ui.query = 'Babad Tanah Siluman';
-          $('review-search').value = ui.query;
-        }
-
-        render();
-      }
-
-      if (demoToggle) {
-        demoToggle.addEventListener('click', function () {
-          var open = demoMenu.classList.contains('hidden');
-          demoMenu.classList.toggle('hidden', !open);
-          demoToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-        });
-      }
-      if (demoMenu) {
-        demoMenu.addEventListener('click', function (e) {
-          var btn = e.target.closest('.demo-item');
-          if (!btn) return;
-          closeDemo();
-          applyDemo(btn.getAttribute('data-demo'));
-        });
-      }
 
       /* ---------- notifications / sidebar / keyboard ---------- */
       var notifBtn = $('btn-notif'), notifPanel = $('notif-panel');
@@ -480,7 +337,6 @@ onReady(function () {
 
       document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
-        closeDemo();
         notifPanel.classList.add('hidden');
         notifBtn.setAttribute('aria-expanded', 'false');
         if (editorOpenFor) {
@@ -516,6 +372,6 @@ onReady(function () {
       scrim.addEventListener('click', closeSidebar);
       sidebar.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', closeSidebar); });
 
-      /* ---------- init (State A always) ---------- */
+      /* ---------- init ---------- */
       render();
     })();});

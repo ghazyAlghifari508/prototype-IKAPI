@@ -1,5 +1,5 @@
 {{--
-  Moderasi diskusi komunitas: laporan topik/balasan (state buyer), drawer konteks induk, aksi moderasi.
+  Moderasi diskusi komunitas: laporan topik/balasan, drawer konteks induk, aksi moderasi.
   Source: docs/design/prototype-copy/admin/moderasi_diskusi_komunitas_desktop.html (workspace markup verbatim; shell from layouts.admin).
 --}}
 
@@ -42,18 +42,6 @@
     <div class="min-w-0">
       <h1 class="text-[26px] font-bold leading-tight tracking-tight text-ink lg:text-[30px]">Moderasi Diskusi Komunitas</h1>
       <p class="mt-1 text-[14px] text-muted">Tinjau laporan topik dan balasan diskusi komunitas literasi.</p>
-    </div>
-    <div class="relative">
-      <button type="button" id="demo-toggle" aria-expanded="false" aria-haspopup="true" class="focus-ring inline-flex h-10 items-center gap-1.5 rounded-xl border border-dashed border-border px-3 text-[13px] font-semibold text-muted transition-colors hover:bg-neutral hover:text-ink">
-        <span class="material-symbols-outlined text-[17px]">tune</span>
-        <span>Mode Demo</span>
-        <span class="material-symbols-outlined text-[17px]">expand_more</span>
-      </button>
-      <div id="demo-menu" class="absolute right-0 top-12 z-30 hidden w-72 rounded-2xl border border-border bg-white p-1.5 shadow-[0_16px_40px_rgba(34,34,37,0.12)]" role="menu" aria-label="Pilih skenario demo">
-        <button type="button" data-demo="seed" role="menuitem" class="focus-ring flex w-full items-center rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral">Muat contoh laporan demo</button>
-        <button type="button" data-demo="clear" role="menuitem" class="focus-ring flex w-full items-center rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral">Kosongkan laporan demo</button>
-        <p class="px-3 pb-1.5 pt-2 text-[11px] leading-relaxed text-muted">Laporan asli dari halaman komunitas muncul di sini karena data demo disimpan di browser ini.</p>
-      </div>
     </div>
   </div>
 

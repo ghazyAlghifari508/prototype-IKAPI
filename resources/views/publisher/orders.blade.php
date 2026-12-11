@@ -43,22 +43,6 @@
       <h1 class="text-[26px] font-bold leading-tight tracking-tight text-ink lg:text-[30px]">Pesanan Masuk</h1>
       <p class="mt-1 text-[14px] text-muted">Pantau transaksi penjualan e-book dan detail pesanan.</p>
     </div>
-    <div class="relative">
-      <button type="button" id="demo-toggle" aria-expanded="false" aria-haspopup="true" class="focus-ring inline-flex h-10 items-center gap-1.5 rounded-xl border border-dashed border-border px-3 text-[13px] font-semibold text-muted transition-colors hover:bg-neutral hover:text-ink">
-        <span class="material-symbols-outlined text-[17px]">tune</span>
-        <span>Mode Demo</span>
-        <span class="material-symbols-outlined text-[17px]">expand_more</span>
-      </button>
-      <div id="demo-menu" class="absolute right-0 top-12 z-30 hidden w-64 rounded-2xl border border-border bg-white p-1.5 shadow-[0_16px_40px_rgba(34,34,37,0.12)]" role="menu" aria-label="Pilih skenario demo">
-        <button type="button" data-demo="A" role="menuitemradio" aria-checked="true" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl bg-soft px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Pesanan Berisi</span><span class="material-symbols-outlined demo-check text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="B" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Belum Ada Pesanan</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="C" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Pencarian Nihil</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="D" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Menyiapkan Invoice</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="E" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Gagal Mengunduh Invoice</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="F" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Sedang Memuat</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <p class="px-3 pb-1.5 pt-2 text-[11px] leading-relaxed text-muted">Peralihan status hanya simulasi prototype.</p>
-      </div>
-    </div>
   </div>
 
   <p id="page-note" role="status" class="mb-3 hidden text-[12.5px] text-muted"></p>
@@ -80,18 +64,6 @@
         <option value="30d">30 Hari Terakhir</option>
         <option value="month">Bulan Ini</option>
       </select>
-    </div>
-  </div>
-
-  <!-- Loading skeleton (State F) -->
-  <div id="view-loading" class="hidden" aria-hidden="true">
-    <div class="overflow-hidden rounded-2xl border border-border">
-      <div class="h-11 animate-pulse border-b border-border"></div>
-      <div class="divide-y divide-divider">
-        <div class="flex items-center gap-4 p-4"><div class="h-3.5 w-32 animate-pulse rounded bg-neutral"></div><div class="h-14 w-10 animate-pulse rounded bg-neutral"></div><div class="flex-1 space-y-2"><div class="h-3.5 w-48 animate-pulse rounded bg-neutral"></div><div class="h-3 w-28 animate-pulse rounded bg-neutral"></div></div><div class="h-3.5 w-16 animate-pulse rounded bg-neutral"></div><div class="h-8 w-24 animate-pulse rounded bg-neutral"></div></div>
-        <div class="flex items-center gap-4 p-4"><div class="h-3.5 w-32 animate-pulse rounded bg-neutral"></div><div class="h-14 w-10 animate-pulse rounded bg-neutral"></div><div class="flex-1 space-y-2"><div class="h-3.5 w-56 animate-pulse rounded bg-neutral"></div><div class="h-3 w-32 animate-pulse rounded bg-neutral"></div></div><div class="h-3.5 w-16 animate-pulse rounded bg-neutral"></div><div class="h-8 w-24 animate-pulse rounded bg-neutral"></div></div>
-        <div class="flex items-center gap-4 p-4"><div class="h-3.5 w-32 animate-pulse rounded bg-neutral"></div><div class="h-14 w-10 animate-pulse rounded bg-neutral"></div><div class="flex-1 space-y-2"><div class="h-3.5 w-44 animate-pulse rounded bg-neutral"></div><div class="h-3 w-24 animate-pulse rounded bg-neutral"></div></div><div class="h-3.5 w-16 animate-pulse rounded bg-neutral"></div><div class="h-8 w-24 animate-pulse rounded bg-neutral"></div></div>
-      </div>
     </div>
   </div>
 
@@ -163,7 +135,7 @@
 
       <p class="text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Buku dalam pesanan</p>
       <ul id="detail-items" class="mt-2 space-y-2"></ul>
-      <p id="detail-items-note" class="mt-2 hidden text-[12px] leading-relaxed text-muted">Daftar judul lengkap belum tersedia pada dataset prototype ini.</p>
+      <p id="detail-items-note" class="mt-2 hidden text-[12px] leading-relaxed text-muted">Rincian judul lengkap tidak tersedia untuk pesanan ini.</p>
 
       <dl class="mt-4 space-y-2.5 border-t border-divider pt-4 text-[13px]">
         <div class="flex items-baseline justify-between gap-4"><dt class="text-muted">Total buku</dt><dd class="num font-semibold text-ink" id="detail-qty">-</dd></div>

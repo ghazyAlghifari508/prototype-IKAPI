@@ -5,8 +5,7 @@
 
 {{--
   Payment overlay + cart toast - owner: Ghazy. Extracted from buyer/checkout/cart.blade.php.
-  In prototype mode the backend persists orders/payments and completes demo payments atomically;
-  in midtrans mode the actual Snap token flow is used. QA controls render only when explicitly enabled.
+  The overlay renders the server payment state; the Snap token flow is the only payment path.
 --}}
 @php
     if (! isset($links)) {
@@ -159,32 +158,6 @@
 
             </div>
 
-            <!-- Developer-only QA controls; hidden in the normal prototype flow. -->
-            @if (config('frontend-transition.qa_tools'))
-            <details class="group bg-surface-neutral rounded-2xl border border-border-subtle text-[12px] select-none">
-              <summary class="px-3.5 py-2 cursor-pointer font-semibold text-ink-muted hover:text-ink-body flex items-center justify-between list-none">
-                <span class="flex items-center gap-1.5 text-primary">
-                  <span class="material-symbols-outlined text-[16px]">tune</span>
-                  <span>Mode Pengujian Status (QA)</span>
-                </span>
-                <span class="material-symbols-outlined text-[16px] transition-transform group-open:rotate-180">expand_more</span>
-              </summary>
-              <div class="p-3 pt-1 border-t border-border-subtle flex flex-wrap gap-1.5 bg-white rounded-b-2xl">
-                <button type="button" class="px-3 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold border border-emerald-200 hover:bg-emerald-100 transition-colors" onclick="setDemoPaymentStatus('berhasil')">
-                  ✓ Berhasil
-                </button>
-                <button type="button" class="px-3 py-1 rounded-lg bg-amber-50 text-amber-700 font-bold border border-amber-200 hover:bg-amber-100 transition-colors" onclick="setDemoPaymentStatus('menunggu')">
-                  ⏳ Menunggu
-                </button>
-                <button type="button" class="px-3 py-1 rounded-lg bg-red-50 text-red-700 font-bold border border-red-200 hover:bg-red-100 transition-colors" onclick="setDemoPaymentStatus('gagal')">
-                  ✕ Gagal
-                </button>
-                <button type="button" class="px-3 py-1 rounded-lg bg-gray-100 text-gray-700 font-bold border border-gray-200 hover:bg-gray-200 transition-colors" onclick="setDemoPaymentStatus('kedaluwarsa')">
-                  ⏰ Kedaluwarsa
-                </button>
-              </div>
-            </details>
-            @endif
 
           </div>
 
@@ -195,14 +168,8 @@
             </div>
             <div class="space-y-1">
               <h4 class="text-[20px] font-bold text-ink-body tracking-tight">Pembayaran Berhasil</h4>
-              @if (\App\Support\Payments\PrototypePaymentMode::enabled())
-                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-soft text-primary border border-[#673de633] text-[11px] font-bold">
-                  <span class="material-symbols-outlined text-[13px]">science</span>
-                  <span>Mode Simulasi</span>
-                </span>
-              @endif
               <p class="text-[14px] text-ink-muted max-w-sm">
-                Pembayaran demo telah selesai. Buku yang dibeli kini tersedia di perpustakaan demo kamu.
+                Pembayaran berhasil. Buku yang dibeli kini tersedia di Perpustakaan Saya.
               </p>
             </div>
             <div class="w-full bg-surface-neutral p-4 rounded-2xl border border-border-subtle text-left text-[13.5px] space-y-2">
@@ -246,7 +213,7 @@
             <div class="space-y-1">
               <h4 class="text-[20px] font-bold text-ink-body tracking-tight">Menunggu Pembayaran</h4>
               <p class="text-[14px] text-ink-muted max-w-sm">
-                Selesaikan simulasi pembayaran sebelum batas waktu berakhir.
+                Selesaikan pembayaran sebelum batas waktu berakhir.
               </p>
             </div>
             <div class="w-full bg-amber-50/60 p-4 rounded-2xl border border-amber-200 text-left text-[13.5px] space-y-2">
@@ -282,7 +249,7 @@
             <div class="space-y-1">
               <h4 class="text-[20px] font-bold text-ink-body tracking-tight">Pembayaran Gagal</h4>
               <p class="text-[14px] text-ink-muted max-w-sm">
-                Pembayaran simulasi tidak berhasil diproses. Silakan coba metode lain.
+                Pembayaran tidak berhasil diproses. Silakan coba metode lain.
               </p>
             </div>
             <div class="w-full bg-surface-neutral p-4 rounded-2xl border border-border-subtle text-left text-[13.5px] space-y-2">
@@ -314,7 +281,7 @@
             <div class="space-y-1">
               <h4 class="text-[20px] font-bold text-ink-body tracking-tight">Pembayaran Kedaluwarsa</h4>
               <p class="text-[14px] text-ink-muted max-w-sm">
-                Waktu simulasi pembayaran untuk pesanan ini telah berakhir.
+                Waktu pembayaran untuk pesanan ini telah berakhir.
               </p>
             </div>
             <div class="w-full bg-surface-neutral p-4 rounded-2xl border border-border-subtle text-left text-[13.5px] space-y-2">

@@ -19,9 +19,6 @@ Route::middleware(['auth', 'active', 'role:buyer'])->group(function () {
     Route::post('/keranjang/pembayaran/{payment}/refresh', [PaymentController::class, 'refresh'])
         ->middleware('throttle:6,1')
         ->name('payment.refresh');
-    Route::post('/keranjang/pembayaran/{payment}/simulasi-selesai', [PaymentController::class, 'completePrototype'])
-        ->middleware('throttle:12,1')
-        ->name('payment.prototype.complete');
 });
 
 // Provider webhook: no buyer session, authenticated by signature + Status API.

@@ -13,43 +13,15 @@ onReady(function () {
       var $ = function (id) { return document.getElementById(id); };
       var rupiah = function (n) { return 'Rp ' + Number(n).toLocaleString('id-ID'); };
 
-      /* Server payload injected by admin/catalog.blade.php. Without it the module keeps the
-         prototype dataset below (demo scenarios only). */
+      /* Server payload injected by admin/catalog.blade.php. */
       var SERVER = window.IKAPI_P9_DATA || null;
       var serverBacked = SERVER !== null;
       var endpoints = (SERVER && SERVER.endpoints) || {};
 
-      /* Demo dataset carried over from the existing page. Titles are not present in the
-         local asset folder, so covers render as a neutral placeholder. */
-      var DEMO_REPORTS = [
-        {
-          id: 'LPR-2026-041', book: 'Sang Pemimpi', author: 'Andrea Hirata', isbn: '978-602-291-001-5',
-          publisher: 'PT Mizan Pustaka Utama', publisherMeta: 'Anggota IKAPI Jawa Barat',
-          type: 'Berkas PDF Rusak', date: '2026-11-14', dateText: '14 Nov 2026', format: 'PDF - 14.2 MB',
-          notes: 'Beberapa halaman tidak dapat dimuat dan berkas terasa berat saat dibuka di web reader.',
-          section: 'Halaman 42-48',
-          pubStatus: 'terbit', reportStatus: 'baru', decision: ''
-        },
-        {
-          id: 'LPR-2026-042', book: 'Aroma Karsa', author: 'Dee Lestari', isbn: '978-602-424-694-5',
-          publisher: 'CV Angkasa Publishing', publisherMeta: 'Kota Bandung, Jawa Barat',
-          type: 'Dugaan Hak Cipta', date: '2026-11-13', dateText: '13 Nov 2026', format: 'EPUB - 8.6 MB',
-          notes: 'Berkas diduga disebarkan tanpa izin pemegang hak cipta. Mohon diperiksa kelengkapan lisensinya.',
-          pubStatus: 'terbit', reportStatus: 'baru', decision: ''
-        }
-      ];
-
-      var DEMO_CATALOG = [
-        { id: 'BK-101', book: 'Pulang', author: 'Leila S. Chudori', publisher: 'Kepustakaan Populer Gramedia', format: 'EPUB - 5.1 MB', price: 89000, sold: 842, status: 'terbit' },
-        { id: 'BK-102', book: 'Cantik Itu Luka', author: 'Eka Kurniawan', publisher: 'Gramedia Pustaka Utama', format: 'PDF - 18.4 MB', price: 105000, sold: 1412, status: 'terbit' }
-      ];
-
-      var BASE_REPORTS = serverBacked ? (SERVER.reports || []) : DEMO_REPORTS;
-      var BASE_CATALOG = serverBacked ? (SERVER.catalog || []) : DEMO_CATALOG;
-
-      var reports = BASE_REPORTS.map(function (r) { return Object.assign({}, r); });
-      var catalog = BASE_CATALOG.map(function (c) { return Object.assign({}, c); });
-      var ui = { tab: 'reports', query: '', type: 'all', publisher: 'all', sort: 'newest', repPage: 1, catPage: 1, pageSize: 5, demo: 'A' };
+      /* Local working copies of the server rows; every mutation is applied from the server response. */
+      var reports = ((SERVER && SERVER.reports) || []).map(function (r) { return Object.assign({}, r); });
+      var catalog = ((SERVER && SERVER.catalog) || []).map(function (c) { return Object.assign({}, c); });
+      var ui = { tab: 'reports', query: '', type: 'all', publisher: 'all', sort: 'newest', repPage: 1, catPage: 1, pageSize: 5 };
       var selectedId = null;
       var lastTrigger = null;
       var takedownBusy = false;
@@ -338,7 +310,6 @@ onReady(function () {
         paintTabs();
         $('btn-clear-search').classList.toggle('hidden', !ui.query);
         $('btn-clear-search').classList.toggle('grid', !!ui.query);
-        syncDemoMenu();
       }
 
       /* ---------- drawer ---------- */
@@ -511,19 +482,6 @@ onReady(function () {
 
         var entry = pendingTakedown;
 
-        if (!serverBacked) {
-          var local = entry.kind === 'report' ? byId(selectedId) : byCatalogId(entry.id);
-          if (local) {
-            if (entry.kind === 'report') { local.pubStatus = 'nonaktif'; local.reportStatus = 'ditutup'; local.decision = 'Buku dinonaktifkan. Alasan: ' + reason; }
-            else local.status = 'nonaktif';
-          }
-          closeTakedownModal();
-          render();
-          closeDrawer();
-          toast('Status publikasi buku diperbarui pada state prototype ini.');
-          return;
-        }
-
         takedownBusy = true;
         var btn = $('btn-confirm-takedown');
         btn.disabled = true;
@@ -585,16 +543,6 @@ onReady(function () {
         var r = byId(selectedId);
         if (!r) { $('modal-close-report').classList.add('hidden'); return; }
 
-        if (!serverBacked) {
-          r.reportStatus = 'ditutup';
-          r.decision = 'Laporan ditutup tanpa perubahan status publikasi.';
-          $('modal-close-report').classList.add('hidden');
-          render();
-          closeDrawer();
-          toast('Laporan ditandai selesai pada state prototype ini.');
-          return;
-        }
-
         var button = $('btn-confirm-close-report');
         button.disabled = true;
         note('');
@@ -651,88 +599,6 @@ onReady(function () {
       $('cat-next').addEventListener('click', function () { ui.catPage++; render(); });
 
 
-      /* ---------- demo scenarios ---------- */
-      var demoToggle = $('demo-toggle'), demoMenu = $('demo-menu');
-
-      if (serverBacked) {
-        demoToggle.classList.add('hidden');
-        demoMenu.classList.add('hidden');
-      }
-      function closeDemo() { demoMenu.classList.add('hidden'); demoToggle.setAttribute('aria-expanded', 'false'); }
-      function syncDemoMenu() {
-        document.querySelectorAll('.demo-item').forEach(function (b) {
-          var on = b.getAttribute('data-demo') === ui.demo;
-          b.setAttribute('aria-checked', on ? 'true' : 'false');
-          b.classList.toggle('bg-soft', on);
-          var c = b.querySelector('.demo-check');
-          if (c) c.classList.toggle('hidden', !on);
-        });
-      }
-
-      function resetAll() {
-        closeDrawer();
-        $('modal-takedown').classList.add('hidden');
-        $('modal-close-report').classList.add('hidden');
-        $('toast').classList.add('hidden');
-        note('');
-        reports = BASE_REPORTS.map(function (r) { return Object.assign({}, r); });
-        catalog = BASE_CATALOG.map(function (c) { return Object.assign({}, c); });
-        ui.query = ''; ui.type = 'all'; ui.publisher = 'all'; ui.sort = 'newest'; ui.repPage = 1; ui.catPage = 1;
-        $('cat-search').value = ''; $('sort-order').value = 'newest';
-        paintOptions();
-      }
-
-      function showTab(tab) {
-        ui.tab = tab;
-        $('view-reports').classList.toggle('hidden', tab !== 'reports');
-        $('view-catalog').classList.toggle('hidden', tab !== 'catalog');
-      }
-
-      function applyDemo(s) {
-        if (serverBacked) return;
-
-        ui.demo = s;
-        resetAll();
-
-        if (s === 'A') { showTab('reports'); render(); }
-        else if (s === 'B') { showTab('catalog'); render(); }
-        else if (s === 'C') { showTab('reports'); render(); openReportDrawer(byId('LPR-2026-041'), $('demo-toggle')); }
-        else if (s === 'D') {
-          showTab('reports'); render();
-          openReportDrawer(byId('LPR-2026-041'), $('demo-toggle'));
-          $('takedown-book').textContent = 'Sang Pemimpi';
-          $('takedown-publisher').textContent = 'PT Mizan Pustaka Utama';
-          $('takedown-reason').value = '';
-          $('takedown-error').classList.add('hidden');
-          $('modal-takedown').classList.remove('hidden');
-        } else if (s === 'E') {
-          showTab('reports'); render();
-          openReportDrawer(byId('LPR-2026-042'), $('demo-toggle'));
-          $('close-book').textContent = 'Aroma Karsa';
-          $('close-reg').textContent = 'LPR-2026-042';
-          $('modal-close-report').classList.remove('hidden');
-        } else if (s === 'F') {
-          showTab('reports'); render();
-          toast('Status publikasi buku diperbarui pada state prototype ini.');
-        } else if (s === 'G') {
-          reports.forEach(function (r) { r.reportStatus = 'ditutup'; r.decision = 'Laporan ditutup tanpa perubahan status publikasi.'; });
-          showTab('reports');
-          render();
-        }
-      }
-
-      demoToggle.addEventListener('click', function () {
-        var open = demoMenu.classList.contains('hidden');
-        demoMenu.classList.toggle('hidden', !open);
-        demoToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      });
-      demoMenu.addEventListener('click', function (e) {
-        var btn = e.target.closest('.demo-item');
-        if (!btn) return;
-        closeDemo();
-        applyDemo(btn.getAttribute('data-demo'));
-      });
-
       /* ---------- notifications / sidebar / keyboard ---------- */
       var notifBtn = $('btn-notif') || document.createElement('button');
       var notifPanel = $('notif-panel') || document.createElement('div');
@@ -743,7 +609,6 @@ onReady(function () {
       });
 
       document.addEventListener('click', function (e) {
-        if (!demoMenu.contains(e.target) && !demoToggle.contains(e.target)) closeDemo();
         if (!notifPanel.contains(e.target) && !notifBtn.contains(e.target)) {
           notifPanel.classList.add('hidden');
           notifBtn.setAttribute('aria-expanded', 'false');
@@ -755,7 +620,6 @@ onReady(function () {
         if (!$('modal-close-report').classList.contains('hidden')) { $('modal-close-report').classList.add('hidden'); return; }
         if (!$('modal-takedown').classList.contains('hidden')) { $('modal-takedown').classList.add('hidden'); return; }
         if ($('catalog-drawer').classList.contains('is-open')) { closeDrawer(); return; }
-        closeDemo();
         notifPanel.classList.add('hidden');
         notifBtn.setAttribute('aria-expanded', 'false');
         closeSidebar();

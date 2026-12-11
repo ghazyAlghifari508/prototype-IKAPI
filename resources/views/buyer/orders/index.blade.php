@@ -103,9 +103,6 @@
                     <span class="text-ink-muted">{{ $order['date'] }}</span>
                   </div>
                   <div class="flex items-center gap-2">
-                    @if ($order['is_simulated'])
-                      <span class="px-2 py-0.5 rounded-full bg-surface-soft text-primary border border-[#673de633] text-[10px] font-bold">Mode Simulasi</span>
-                    @endif
                     <span class="px-3 py-1 rounded-full text-[12px] font-bold {{ $badgeClass($order['status']) }}">{{ $order['statusLabel'] }}</span>
                   </div>
                 </div>

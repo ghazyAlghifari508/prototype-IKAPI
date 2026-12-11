@@ -1,17 +1,14 @@
 /*
-| Catalog pipeline. Port of the prototype's katalog_buku_desktop.html script:
-|   runCatalogPipeline() -> search, category, publisher, price filter, sort -> renderCatalogDOM()
-|   handleCategoryCheckbox / handlePublisherCheckbox / applyPriceFilter / handleSortChange /
-|   setViewMode / resetAllFilters / changeCatalogPage (no-op in the prototype: 12 books fit one page)
+| Catalog listing pipeline over the rows Blade rendered.
 |
-| Differences from the prototype, both deliberate and documented in docs/migration/p5-buyer-core.md:
-|   1. card links use the app route /buku/<slug> (the prototype linked every card to the same page without an id)
-|   2. interpolated text is escaped (the prototype injects titles straight into innerHTML)
-|   3. translucent utility classes use the literal hex-alpha form so Tailwind 4 does not route them through
-|      color-mix(in oklab, ...) (P04 finding P4-2)
-| Everything else - class strings, DOM structure, ordering and messages - is copied from the reference.
+| The payload (`#catalog-data`) is the same server result the initial DOM was built from, so search,
+| category/publisher filters, the price range, sorting and paging are real interactions on real books -
+| there is no local dataset and no simulated state. Cards are re-rendered from that payload so the grid
+| and the list view stay one source of truth; the cart button posts to the canonical endpoint.
 */
-import { onReady, showToast, addToCart, setCartBadge } from './shared.js';
+import { onReady } from '../shared.js';
+import { showToast, addToCart, setCartBadge } from '../buyer/shared.js';
+import '../buyer/toast.js';
 
 onReady(function () {
     var dataEl = document.getElementById('catalog-data');
@@ -19,9 +16,8 @@ onReady(function () {
 
     var data = JSON.parse(dataEl.textContent);
     var defaults = data.defaults;
-    // fixtures store covers relative to the published asset root (covers/B02.jpg)
-    var books = data.books.map(function (b) {
-        return Object.assign({}, b, { coverUrl: '/assets/ikapi/' + b.cover });
+    var books = (data.books || []).map(function (book) {
+        return Object.assign({}, book, { coverUrl: '/assets/ikapi/' + book.cover });
     });
 
     var state = {
@@ -33,12 +29,16 @@ onReady(function () {
         sortBy: defaults.sort,
         viewMode: defaults.viewMode,
         pageSize: defaults.pageSize,
+        page: 1,
     };
 
     var container = document.getElementById('catalog-products-container');
     var emptyState = document.getElementById('catalog-empty-state');
     var paginationBar = document.getElementById('catalog-pagination-bar');
+    var paginationControls = document.getElementById('pagination-controls');
     var summaryText = document.getElementById('pagination-summary-text');
+    var btnPrev = document.getElementById('btn-page-prev');
+    var btnNext = document.getElementById('btn-page-next');
 
     function escapeHtml(value) {
         return String(value)
@@ -87,7 +87,7 @@ onReady(function () {
                 <span class="text-[17px] text-ink-body font-bold font-sans">${formatRupiah(book.price)}</span>
               </div>
               <div class="flex items-center gap-1.5">
-                <button class="btn-add-to-cart w-9 h-9 rounded-xl bg-surface-neutral hover:bg-surface-soft text-ink-muted hover:text-primary flex items-center justify-center transition-colors border border-border-subtle cursor-pointer" title="Tambah ke Keranjang" type="button" data-book-id="${escapeHtml(book.id)}" data-book-title="${escapeHtml(book.title)}" data-book-price="${book.price}">
+                <button class="btn-add-to-cart w-9 h-9 rounded-xl bg-surface-neutral hover:bg-surface-soft text-ink-muted hover:text-primary flex items-center justify-center transition-colors border border-border-subtle cursor-pointer" title="Tambah ke Keranjang" type="button" data-book-id="${escapeHtml(book.id)}" data-book-title="${escapeHtml(book.title)}">
                   <span class="material-symbols-outlined text-[18px]">shopping_bag</span>
                 </button>
                 <a href="${detailUrl(book)}" data-path="detail-buku" class="h-9 px-3.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-[13px] font-bold flex items-center transition-colors shadow-xs">
@@ -104,7 +104,7 @@ onReady(function () {
             <div class="flex items-center gap-4 min-w-0 flex-1">
               <a href="${detailUrl(book)}" data-path="detail-buku" class="shrink-0">
                 <div class="w-20 aspect-[2/3] rounded-xl overflow-hidden bg-surface-neutral border border-border-subtle shadow-xs">
-                  <img src="${escapeHtml(book.coverUrl)}" alt="Sampul ${escapeHtml(book.title)}" class="w-full h-full object-cover">
+                  <img src="${escapeHtml(book.coverUrl)}" alt="Sampul ${escapeHtml(book.title)}" class="w-full h-full object-cover" loading="lazy">
                 </div>
               </a>
               <div class="flex flex-col min-w-0">
@@ -140,6 +140,42 @@ onReady(function () {
 
     var menu = { grid: gridCard, list: listCard };
 
+    function cardMarkup(book) {
+        return (menu[state.viewMode] || gridCard)(book);
+    }
+
+    function renderPagination(total) {
+        var pageCount = Math.max(1, Math.ceil(total / state.pageSize));
+        state.page = Math.min(Math.max(1, state.page), pageCount);
+
+        if (btnPrev) btnPrev.disabled = state.page <= 1;
+        if (btnNext) btnNext.disabled = state.page >= pageCount;
+
+        if (!paginationControls) return;
+
+        paginationControls.querySelectorAll('[data-catalog-page-number]').forEach(function (button) {
+            button.remove();
+        });
+
+        for (var page = 1; page <= pageCount; page++) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.setAttribute('data-catalog-page-number', String(page));
+            button.textContent = String(page);
+            button.className = page === state.page
+                ? 'w-9 h-9 rounded-xl bg-primary text-white font-bold text-[13.5px] flex items-center justify-center shadow-xs cursor-pointer'
+                : 'w-9 h-9 rounded-xl bg-white text-ink-muted hover:text-ink-body hover:bg-surface-soft font-semibold text-[13.5px] flex items-center justify-center border border-border-subtle transition-colors cursor-pointer';
+            button.addEventListener('click', function () { changeCatalogPage(Number(this.getAttribute('data-catalog-page-number'))); });
+            if (btnNext) paginationControls.insertBefore(button, btnNext);
+            else paginationControls.appendChild(button);
+        }
+    }
+
+    function changeCatalogPage(page) {
+        state.page = page;
+        pipeline();
+    }
+
     function render(filteredBooks) {
         if (!container || !emptyState) return;
 
@@ -158,8 +194,15 @@ onReady(function () {
         container.classList.remove('hidden');
         if (paginationBar) paginationBar.classList.remove('hidden');
 
+        renderPagination(totalCount);
+
+        var start = (state.page - 1) * state.pageSize;
+        var pageBooks = filteredBooks.slice(start, start + state.pageSize);
+
         if (summaryText) {
-            summaryText.innerHTML = 'Menampilkan <strong class="text-ink-body font-bold">1 – ' + totalCount + '</strong> dari <strong class="text-ink-body font-bold">' + totalCount + '</strong> buku';
+            summaryText.innerHTML = 'Menampilkan <strong class="text-ink-body font-bold">' + (start + 1) + ' – '
+                + (start + pageBooks.length) + '</strong> dari <strong class="text-ink-body font-bold">'
+                + totalCount + '</strong> buku';
         }
 
         if (state.viewMode === 'grid') {
@@ -167,7 +210,8 @@ onReady(function () {
         } else {
             container.className = 'flex flex-col gap-4';
         }
-        container.innerHTML = filteredBooks.map(menu[state.viewMode]).join('');
+
+        container.innerHTML = pageBooks.map(cardMarkup).join('');
         wireCartButtons();
     }
 
@@ -175,21 +219,28 @@ onReady(function () {
         var result = books.slice();
 
         if (state.searchQuery) {
-            var q = state.searchQuery.toLowerCase();
-            result = result.filter(function (b) {
-                return b.title.toLowerCase().indexOf(q) !== -1 || b.author.toLowerCase().indexOf(q) !== -1;
+            var query = state.searchQuery.toLowerCase();
+            result = result.filter(function (book) {
+                return book.title.toLowerCase().indexOf(query) !== -1
+                    || book.author.toLowerCase().indexOf(query) !== -1;
             });
         }
 
         if (state.selectedCategories.length > 0) {
-            result = result.filter(function (b) { return state.selectedCategories.indexOf(b.category) !== -1; });
+            result = result.filter(function (book) {
+                return state.selectedCategories.indexOf(book.category) !== -1;
+            });
         }
 
         if (state.selectedPublishers.length > 0) {
-            result = result.filter(function (b) { return state.selectedPublishers.indexOf(b.publisher) !== -1; });
+            result = result.filter(function (book) {
+                return state.selectedPublishers.indexOf(book.publisher) !== -1;
+            });
         }
 
-        result = result.filter(function (b) { return b.price >= state.minPrice && b.price <= state.maxPrice; });
+        result = result.filter(function (book) {
+            return book.price >= state.minPrice && book.price <= state.maxPrice;
+        });
 
         result.sort(function (a, b) {
             if (state.sortBy === 'az') return a.title.localeCompare(b.title);
@@ -203,15 +254,15 @@ onReady(function () {
         render(result);
     }
 
-    /* ---------------- cart ---------------- */
     function wireCartButtons() {
+        if (!container) return;
+
         container.querySelectorAll('.btn-add-to-cart').forEach(function (btn) {
             btn.addEventListener('click', async function (event) {
                 event.preventDefault();
 
                 var bookId = btn.getAttribute('data-book-id');
                 var title = btn.getAttribute('data-book-title') || 'Buku';
-
                 if (!bookId) return;
 
                 btn.disabled = true;
@@ -237,56 +288,64 @@ onReady(function () {
 
     /* ---------------- filters ---------------- */
     var allCb = document.getElementById('cat-all');
-    var catCbs = Array.prototype.slice.call(document.querySelectorAll('.cat-filter-checkbox'));
-    var pubCbs = Array.prototype.slice.call(document.querySelectorAll('.pub-filter-checkbox'));
+    var categoryCbs = Array.prototype.slice.call(document.querySelectorAll('.cat-filter-checkbox'));
+    var publisherCbs = Array.prototype.slice.call(document.querySelectorAll('.pub-filter-checkbox'));
+
+    function cellsToState(cbs, attribute) {
+        return cbs.filter(function (cb) { return cb.checked; }).map(function (cb) { return cb.getAttribute(attribute); });
+    }
 
     function handleCategoryCheckbox(type) {
         if (type === 'all') {
             if (allCb && allCb.checked) {
-                catCbs.forEach(function (cb) { cb.checked = false; });
+                categoryCbs.forEach(function (cb) { cb.checked = false; });
                 state.selectedCategories = [];
             }
         } else {
-            var checked = catCbs.filter(function (cb) { return cb.checked; }).map(function (cb) { return cb.getAttribute('data-category'); });
-            if (checked.length > 0) {
-                if (allCb) allCb.checked = false;
-                state.selectedCategories = checked;
-            } else {
-                if (allCb) allCb.checked = true;
-                state.selectedCategories = [];
-            }
+            var checked = cellsToState(categoryCbs, 'data-category');
+            state.selectedCategories = checked;
+            if (allCb) allCb.checked = checked.length === 0;
         }
+
+        state.page = 1;
         pipeline();
     }
 
     function handlePublisherCheckbox() {
-        state.selectedPublishers = pubCbs.filter(function (cb) { return cb.checked; }).map(function (cb) { return cb.getAttribute('data-publisher'); });
+        state.selectedPublishers = cellsToState(publisherCbs, 'data-publisher');
+        state.page = 1;
         pipeline();
     }
 
     function applyPriceFilter() {
         var minInput = document.getElementById('price-min-input');
         var maxInput = document.getElementById('price-max-input');
-        var minVal = parseInt(minInput ? minInput.value : '0', 10) || 0;
-        var maxVal = parseInt(maxInput ? maxInput.value : '100000', 10) || 100000;
+        var minValue = parseInt(minInput ? minInput.value : '', 10);
+        var maxValue = parseInt(maxInput ? maxInput.value : '', 10);
 
-        if (minVal < 0 || maxVal < minVal) {
+        if (!Number.isFinite(minValue)) minValue = defaults.minPrice;
+        if (!Number.isFinite(maxValue)) maxValue = defaults.maxPrice;
+
+        if (maxValue < minValue) {
             showToast('Rentang harga tidak valid. Periksa nilai minimum dan maksimum.');
             return;
         }
 
-        state.minPrice = minVal;
-        state.maxPrice = maxVal;
+        state.minPrice = minValue;
+        state.maxPrice = maxValue;
+        state.page = 1;
         pipeline();
-        showToast('Rentang harga ' + formatRupiah(minVal) + ' – ' + formatRupiah(maxVal) + ' diterapkan');
+        showToast('Rentang harga ' + formatRupiah(minValue) + ' – ' + formatRupiah(maxValue) + ' diterapkan');
     }
 
     function setViewMode(mode) {
         state.viewMode = mode;
         var btnGrid = document.getElementById('btn-view-grid');
         var btnList = document.getElementById('btn-view-list');
+
         if (btnGrid) btnGrid.className = 'w-9 h-9 rounded-lg flex items-center justify-center transition-colors cursor-pointer ' + (mode === 'grid' ? 'bg-primary text-white shadow-xs' : 'text-ink-muted hover:text-ink-body hover:bg-white');
         if (btnList) btnList.className = 'w-9 h-9 rounded-lg flex items-center justify-center transition-colors cursor-pointer ' + (mode === 'list' ? 'bg-primary text-white shadow-xs' : 'text-ink-muted hover:text-ink-body hover:bg-white');
+
         pipeline();
     }
 
@@ -294,35 +353,34 @@ onReady(function () {
         state.searchQuery = '';
         state.selectedCategories = [];
         state.selectedPublishers = [];
-        state.minPrice = 20000;
-        state.maxPrice = 100000;
-        state.sortBy = 'az';
+        state.minPrice = defaults.minPrice;
+        state.maxPrice = defaults.maxPrice;
+        state.sortBy = defaults.sort;
+        state.page = 1;
 
         var searchInput = document.getElementById('catalog-search-input');
-        var headerSearchInput = document.querySelector('header input[type="text"]');
         if (searchInput) searchInput.value = '';
-        if (headerSearchInput) headerSearchInput.value = '';
 
         if (allCb) allCb.checked = true;
-        catCbs.forEach(function (cb) { cb.checked = false; });
-        pubCbs.forEach(function (cb) { cb.checked = false; });
+        categoryCbs.forEach(function (cb) { cb.checked = false; });
+        publisherCbs.forEach(function (cb) { cb.checked = false; });
 
         var minInput = document.getElementById('price-min-input');
         var maxInput = document.getElementById('price-max-input');
-        if (minInput) minInput.value = '20000';
-        if (maxInput) maxInput.value = '100000';
+        if (minInput) minInput.value = String(defaults.minPrice);
+        if (maxInput) maxInput.value = String(defaults.maxPrice);
 
         var sortSelect = document.getElementById('catalog-sort-select');
-        if (sortSelect) sortSelect.value = 'az';
+        if (sortSelect) sortSelect.value = defaults.sort;
 
-        pipeline();
+        setViewMode(defaults.viewMode);
         showToast('Seluruh filter katalog dikembalikan ke awal');
     }
 
     /* ---------------- wiring ---------------- */
     if (allCb) allCb.addEventListener('change', function () { handleCategoryCheckbox('all'); });
-    catCbs.forEach(function (cb) { cb.addEventListener('change', function () { handleCategoryCheckbox('specific'); }); });
-    pubCbs.forEach(function (cb) { cb.addEventListener('change', handlePublisherCheckbox); });
+    categoryCbs.forEach(function (cb) { cb.addEventListener('change', function () { handleCategoryCheckbox('specific'); }); });
+    publisherCbs.forEach(function (cb) { cb.addEventListener('change', handlePublisherCheckbox); });
 
     document.querySelectorAll('[data-catalog-apply-price]').forEach(function (btn) { btn.addEventListener('click', applyPriceFilter); });
     document.querySelectorAll('[data-catalog-reset]').forEach(function (btn) { btn.addEventListener('click', resetAllFilters); });
@@ -331,6 +389,7 @@ onReady(function () {
     if (sortSelect) {
         sortSelect.addEventListener('change', function () {
             state.sortBy = sortSelect.value;
+            state.page = 1;
             pipeline();
         });
     }
@@ -341,30 +400,17 @@ onReady(function () {
 
     var searchInput = document.getElementById('catalog-search-input');
     if (searchInput) {
-        searchInput.addEventListener('input', function (e) {
-            state.searchQuery = e.target.value.trim();
+        searchInput.addEventListener('input', function (event) {
+            state.searchQuery = event.target.value.trim();
+            state.page = 1;
             pipeline();
         });
     }
 
-    // The catalog page's header search feeds the same state. The prototype gives that input an id; the shared
-    // header (P04) does not carry one, so it is addressed by position to avoid changing every page's DOM.
-    var headerSearch = document.querySelector('header input[type="text"]');
-    if (headerSearch) {
-        headerSearch.addEventListener('input', function (e) {
-            state.searchQuery = e.target.value.trim();
-            if (searchInput) searchInput.value = state.searchQuery;
-            pipeline();
-        });
-    }
+    if (btnPrev) btnPrev.addEventListener('click', function () { changeCatalogPage(state.page - 1); });
+    if (btnNext) btnNext.addEventListener('click', function () { changeCatalogPage(state.page + 1); });
 
-    // Pagination is a no-op in the prototype (12 books fit the single page), so the buttons stay disabled.
-    // Kept here so the DOM/behaviour matches the reference and P11 can swap in real paging.
-    document.querySelectorAll('[data-catalog-page]').forEach(function (btn) {
-        btn.addEventListener('click', function () { /* changeCatalogPage(step): nothing to page through */ });
-    });
-
-    // The prototype runs runCatalogPipeline() on DOMContentLoaded, so the first paint is the A-Z sorted view
-    // (and the default price range is applied). Blade renders the unsorted fixture order as the no-JS fallback.
-    pipeline();
+    /* First paint is the A-Z sorted first page, matching the server payload default. */
+    if (sortSelect) sortSelect.value = defaults.sort;
+    setViewMode(defaults.viewMode);
 });

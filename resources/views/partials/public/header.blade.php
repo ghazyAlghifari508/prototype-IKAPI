@@ -14,11 +14,11 @@
     $z         'z-50'|'z-40'
     $container 'wide' (1360) | 'narrow' (1240)
     $account   'guest' | 'member'
-    $cartCount int|null     fixture/demo state, never a made-up statistic
+    $cartCount int|null     server cart count, never a made-up statistic
     $cartActive bool        marks the cart link as the current page
     $currentRoute       optional menu route this page stands for (default: derived from the current route name)
     $searchPlaceholder  copy differs per page in the prototype (3 texts: books | community | agenda/news)
-    $accountName, $accountInitials, $accountEmail   member dropdown identity (demo fixture)
+    $accountName, $accountInitials, $accountEmail   member dropdown identity (server session)
     $identityIds bool       emit the ids the account/publisher page scripts sync (P06): header-avatar,
                             header-avatar-initials, header-user-name, dropdown-user-name, dropdown-user-email,
                             header-cart-badge, toggle-dropdown-btn, header-user-dropdown. Default false keeps the

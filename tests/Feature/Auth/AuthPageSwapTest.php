@@ -72,10 +72,9 @@ it('only intercepts plain same-site clicks and never leaves a page half faded', 
         ->and($js)->toContain('HINT_TTL_MS');                                    // a stale hint never replays an entrance
 });
 
-it('loads the page swap script on every page, outside the demo preview', function () {
+it('loads the page swap script on every page, with no preview gate', function () {
     $entry = file_get_contents(base_path('resources/js/app.js'));
-    $demoStart = strpos($entry, 'async function bootDemoPreview');
 
-    expect(substr($entry, 0, $demoStart))->toContain('./ikapi/shared/auth-swap.js')
-        ->and(substr($entry, $demoStart))->not->toContain('auth-swap.js');
+    expect($entry)->toContain("import './ikapi/shared/auth-swap.js';")
+        ->and($entry)->not->toContain('bootDemoPreview');
 });

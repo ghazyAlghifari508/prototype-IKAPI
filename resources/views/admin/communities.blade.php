@@ -1,5 +1,5 @@
 {{--
-  Kelola komunitas: tabel komunitas (state buyer), drawer tambah/ubah, visibilitas (simulasi admin).
+  Kelola komunitas: tabel komunitas, drawer tambah/ubah, visibilitas.
   Source: docs/design/prototype-copy/admin/kelola_komunitas_desktop.html (workspace markup verbatim; shell from layouts.admin).
 --}}
 
@@ -42,23 +42,6 @@
     <div class="min-w-0">
       <h1 class="text-[26px] font-bold leading-tight tracking-tight text-ink lg:text-[30px]">Kelola Komunitas</h1>
       <p class="mt-1 text-[14px] text-muted">Atur komunitas yang tersedia di direktori IKAPI Store.</p>
-    </div>
-    <div class="flex items-center gap-2">
-      <div class="relative">
-        <button type="button" id="demo-toggle" aria-expanded="false" aria-haspopup="true" class="focus-ring inline-flex h-10 items-center gap-1.5 rounded-xl border border-dashed border-border px-3 text-[13px] font-semibold text-muted transition-colors hover:bg-neutral hover:text-ink">
-          <span class="material-symbols-outlined text-[17px]">tune</span>
-          <span>Mode Demo</span>
-          <span class="material-symbols-outlined text-[17px]">expand_more</span>
-        </button>
-        <div id="demo-menu" class="absolute right-0 top-12 z-30 hidden w-72 rounded-2xl border border-border bg-white p-1.5 shadow-[0_16px_40px_rgba(34,34,37,0.12)]" role="menu" aria-label="Pilih skenario demo">
-          <button type="button" data-demo="reset" role="menuitem" class="focus-ring flex w-full items-center rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral">Kembalikan data komunitas awal</button>
-          <p class="px-3 pb-1.5 pt-2 text-[11px] leading-relaxed text-muted">Data komunitas disimpan di browser ini untuk keperluan prototype.</p>
-        </div>
-      </div>
-      <button type="button" id="btn-add" class="focus-ring inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-[13.5px] font-semibold text-white hover:bg-primary-hover">
-        <span class="material-symbols-outlined text-[18px]">add</span>
-        <span>Tambah Komunitas</span>
-      </button>
     </div>
   </div>
 
@@ -144,62 +127,10 @@
           <p class="mt-1.5 text-[13.5px] leading-relaxed text-ink" id="view-full">-</p>
         </section>
       </div>
-
-      <!-- form mode -->
-      <form id="drawer-form" class="hidden space-y-4" novalidate="">
-        <div>
-          <label for="form-name" class="text-[12.5px] font-semibold text-ink">Nama komunitas</label>
-          <input id="form-name" type="text" maxlength="80" class="mt-1 h-10 w-full rounded-xl border border-border px-3 text-[13.5px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/15">
-          <p class="mt-1 hidden text-[12px] text-[#B42318]" id="err-name">Nama komunitas wajib diisi.</p>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label for="form-focus" class="text-[12.5px] font-semibold text-ink">Fokus</label>
-            <select id="form-focus" class="mt-1 h-10 w-full rounded-xl border border-border bg-white px-3 text-[13.5px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/15">
-              <option value="filologi">Filologi &amp; Aksara Kuno</option>
-              <option value="fiksi">Klub Baca Fiksi</option>
-              <option value="sejarah">Sejarah Priangan</option>
-            </select>
-          </div>
-          <div>
-            <label for="form-status" class="text-[12.5px] font-semibold text-ink">Status</label>
-            <select id="form-status" class="mt-1 h-10 w-full rounded-xl border border-border bg-white px-3 text-[13.5px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/15">
-              <option value="active">Aktif</option>
-              <option value="inactive">Nonaktif</option>
-            </select>
-          </div>
-        </div>
-        <div>
-          <label for="form-location" class="text-[12.5px] font-semibold text-ink">Wilayah</label>
-          <input id="form-location" type="text" maxlength="80" class="mt-1 h-10 w-full rounded-xl border border-border px-3 text-[13.5px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/15">
-          <p class="mt-1 hidden text-[12px] text-[#B42318]" id="err-location">Wilayah wajib diisi.</p>
-        </div>
-        <div>
-          <label for="form-short" class="text-[12.5px] font-semibold text-ink">Deskripsi singkat</label>
-          <textarea id="form-short" rows="2" maxlength="180" class="mt-1 w-full resize-none rounded-xl border border-border p-3 text-[13.5px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"></textarea>
-          <p class="mt-1 hidden text-[12px] text-[#B42318]" id="err-short">Deskripsi singkat wajib diisi.</p>
-        </div>
-        <div>
-          <label for="form-full" class="text-[12.5px] font-semibold text-ink">Deskripsi lengkap</label>
-          <textarea id="form-full" rows="4" maxlength="600" class="mt-1 w-full resize-none rounded-xl border border-border p-3 text-[13.5px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"></textarea>
-        </div>
-        <div>
-          <label for="form-photo" class="text-[12.5px] font-semibold text-ink">Foto komunitas</label>
-          <select id="form-photo" class="mt-1 h-10 w-full rounded-xl border border-border bg-white px-3 text-[13.5px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"></select>
-          <img id="form-photo-preview" src="" alt="" class="mt-2 h-24 w-36 rounded-lg border border-border object-cover">
-          <p class="mt-1 text-[11.5px] leading-relaxed text-muted">Pilih dari aset ilustrasi yang tersedia. Unggah berkas belum didukung pada prototype ini.</p>
-        </div>
-        <p id="form-error" role="alert" class="hidden text-[12.5px] font-medium text-[#B42318]"></p>
-      </form>
     </div>
 
-    <footer class="flex items-center justify-between gap-2 border-t border-divider px-5 py-3.5">
-      <button type="button" id="btn-toggle-status" class="focus-ring hidden h-10 items-center rounded-xl border border-border px-4 text-[13.5px] font-semibold text-ink hover:bg-neutral">Nonaktifkan</button>
-      <div class="ml-auto flex items-center gap-2">
-        <button type="button" id="btn-edit" class="focus-ring hidden h-10 items-center rounded-xl border border-border px-4 text-[13.5px] font-semibold text-ink hover:bg-neutral">Edit</button>
-        <button type="button" id="btn-cancel-form" class="focus-ring hidden h-10 items-center rounded-xl border border-border px-4 text-[13.5px] font-semibold text-ink hover:bg-neutral">Batal</button>
-        <button type="button" id="btn-save" class="focus-ring hidden h-10 items-center rounded-xl bg-primary px-4 text-[13.5px] font-semibold text-white hover:bg-primary-hover">Simpan</button>
-      </div>
+    <footer class="flex items-center justify-end gap-2 border-t border-divider px-5 py-3.5">
+      <button type="button" id="btn-toggle-status" class="focus-ring inline-flex h-10 items-center rounded-xl border border-border px-4 text-[13.5px] font-semibold text-ink hover:bg-neutral">Nonaktifkan</button>
     </footer>
   </aside>
 

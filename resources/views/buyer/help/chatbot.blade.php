@@ -1,5 +1,5 @@
 {{--
-  Help chatbot page: scripted demo conversation, no AI backend, no network request.
+  Help chatbot page: scripted conversation over local copy, no AI backend, no network request.
   Source: docs/design/prototype-copy/user/chatbot_bantuan_rekomendasi_desktop.html (944 lines). Markup, classes, ids and copy are verbatim; only links,
   asset URLs and the shell come from the app. See docs/migration/p6-buyer-flows.md.
 --}}
@@ -96,33 +96,6 @@
           <span class="text-ink-subtle">/</span>
           <span class="text-ink-body font-semibold">Katalog Buku Digital</span>
         </nav>
-
-        <!-- Collapsible Compact Reviewer Panel (Preserved in Same HTML) -->
-        <details id="qa-simulation-panel" class="group bg-surface-neutral border border-border-subtle rounded-xl text-[12px] select-none transition-all">
-          <summary class="px-3.5 py-1.5 cursor-pointer font-medium text-ink-muted hover:text-ink-body flex items-center gap-2 list-none">
-            <span class="material-symbols-outlined text-[16px] text-primary">smart_toy</span>
-            <span>Panel Simulasi Chatbot (4 Mode)</span>
-            <span class="material-symbols-outlined text-[16px] text-ink-muted transition-transform group-open:rotate-180">expand_more</span>
-          </summary>
-          <div class="p-2.5 pt-1.5 flex flex-wrap items-center gap-1.5 border-t border-border-subtle bg-white rounded-b-xl">
-            <button id="btn-state-rekomendasi" type="button" class="px-3 py-1 rounded-lg bg-primary text-white font-medium transition-all shadow-xs" onclick="setDemoScenario('rekomendasi')">
-              Rekomendasi Buku
-            </button>
-            <button id="btn-state-pembayaran" type="button" class="px-3 py-1 rounded-lg bg-surface-neutral text-ink-body hover:bg-surface-soft hover:text-primary font-medium transition-all border border-border-subtle" onclick="setDemoScenario('pembayaran')">
-              Bantuan Pembayaran &amp; Reader
-            </button>
-            <button id="btn-state-eskalasi" type="button" class="px-3 py-1 rounded-lg bg-surface-neutral text-ink-body hover:bg-surface-soft hover:text-primary font-medium transition-all border border-border-subtle" onclick="setDemoScenario('eskalasi')">
-              Layanan CS / Luar Lingkup
-            </button>
-            <button id="btn-state-loading" type="button" class="px-3 py-1 rounded-lg bg-surface-neutral text-ink-body hover:bg-surface-soft hover:text-primary font-medium transition-all border border-border-subtle" onclick="setDemoScenario('loading')">
-              Status Memuat...
-            </button>
-            <button id="btn-state-toggle" type="button" class="px-3 py-1 rounded-lg bg-surface-soft text-primary font-bold hover:bg-surface-neutral transition-all flex items-center gap-1 border border-[#673de633]" onclick="toggleWidgetPanel()">
-              <span class="material-symbols-outlined text-[15px]">visibility</span>
-              <span id="toggle-label-text">Tutup Jendela Chat</span>
-            </button>
-          </div>
-        </details>
       </div>
 
       <!-- Section Header -->

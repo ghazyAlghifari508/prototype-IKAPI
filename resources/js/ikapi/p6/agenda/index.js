@@ -4,7 +4,7 @@
 import { onReady } from '../../shared.js';
 
 onReady(function () {
-    if (!document.querySelector('#btn-state-nov18')) return;
+    if (!document.querySelector('#calendar-days-grid')) return;
 
     // Events Dataset for November 2026
         const eventsData = window.IKAPI_P6_DATA.eventsData;;
@@ -305,81 +305,11 @@ onReady(function () {
           }
         });
 
-        // Reviewer Simulation State Switches (Preserved in Same HTML)
-        function setViewState(state) {
-          const btnNormal = document.getElementById('btn-state-normal');
-          const btnNov18 = document.getElementById('btn-state-nov18');
-          const btnEmptyEvents = document.getElementById('btn-state-empty-events');
-          const btnEmptyNews = document.getElementById('btn-state-empty-news');
-
-          const neutralStyle = "px-3 py-1 rounded-lg bg-surface-neutral text-ink-body hover:bg-surface-soft hover:text-primary font-medium transition-all border border-border-subtle";
-          const activeStyle = "px-3 py-1 rounded-lg bg-primary text-white font-medium transition-all shadow-xs";
-
-          [btnNormal, btnNov18, btnEmptyEvents, btnEmptyNews].forEach(btn => {
-            if (btn) btn.className = neutralStyle;
-          });
-
-          const eventsContainer = document.getElementById('events-container');
-          const eventsEmptyState = document.getElementById('events-empty-state');
-          const articlesContainer = document.getElementById('articles-container');
-          const articlesEmptyState = document.getElementById('articles-empty-state');
-
-          // Reset DOM containers
-          if (eventsContainer) eventsContainer.classList.remove('hidden');
-          if (eventsEmptyState) {
-            eventsEmptyState.classList.add('hidden');
-            eventsEmptyState.classList.remove('flex');
-          }
-          if (articlesContainer) articlesContainer.classList.remove('hidden');
-          if (articlesEmptyState) {
-            articlesEmptyState.classList.add('hidden');
-            articlesEmptyState.classList.remove('flex');
-          }
-
-          if (state === 'normal') {
-            if (btnNormal) btnNormal.className = activeStyle;
-            currentYear = 2026;
-            currentMonth = 10;
-            selectedDateStr = null;
-            renderCalendar();
-            renderFilteredEvents();
-            showToast('Tampilan normal dipulihkan', 'refresh');
-          } else if (state === 'nov18') {
-            if (btnNov18) btnNov18.className = activeStyle;
-            currentYear = 2026;
-            currentMonth = 10;
-            selectedDateStr = '2026-11-18';
-            renderCalendar();
-            renderFilteredEvents();
-            showToast('Tanggal 18 November 2026 dipilih', 'event');
-          } else if (state === 'empty-events') {
-            if (btnEmptyEvents) btnEmptyEvents.className = activeStyle;
-            if (eventsContainer) eventsContainer.classList.add('hidden');
-            if (eventsEmptyState) {
-              eventsEmptyState.classList.remove('hidden');
-              eventsEmptyState.classList.add('flex');
-            }
-            const headline = document.getElementById('event-list-headline');
-            const badge = document.getElementById('event-count-badge');
-            if (headline) headline.textContent = "Agenda Terpilih";
-            if (badge) badge.textContent = "0 Kegiatan";
-            showToast('Simulasi jadwal kegiatan kosong aktif', 'visibility');
-          } else if (state === 'empty-news') {
-            if (btnEmptyNews) btnEmptyNews.className = activeStyle;
-            if (articlesContainer) articlesContainer.classList.add('hidden');
-            if (articlesEmptyState) {
-              articlesEmptyState.classList.remove('hidden');
-              articlesEmptyState.classList.add('flex');
-            }
-            showToast('Simulasi artikel dan berita kosong aktif', 'visibility');
-          }
-        }
-
         (() => {
           renderCalendar();
           renderFilteredEvents();
         })();
 
     // Prototype markup calls these from inline handlers; ES modules are scoped, so publish them.
-    Object.assign(window, { closeArticleModal, closeFeaturedEventModal, downloadIcsFile, nextCalendarMonth, openArticleModal, openFeaturedEventModal, prevCalendarMonth, resetCalendarSelection, setViewState, shareArticle });
+    Object.assign(window, { closeArticleModal, closeFeaturedEventModal, downloadIcsFile, nextCalendarMonth, openArticleModal, openFeaturedEventModal, prevCalendarMonth, resetCalendarSelection, shareArticle });
 });

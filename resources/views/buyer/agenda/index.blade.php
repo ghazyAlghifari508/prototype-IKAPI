@@ -78,32 +78,6 @@
   <div class="flex flex-col w-full">
     <div class="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-20 w-full flex flex-col gap-10">
 
-      <!-- Top Row: Collapsible Reviewer Simulator Panel (Zero Breadcrumb) -->
-      <div class="flex justify-end">
-        <!-- Collapsible Compact Reviewer Panel (Preserved in Same HTML) -->
-        <details id="qa-simulation-panel" class="group bg-surface-neutral border border-border-subtle rounded-xl text-[12px] select-none transition-all">
-          <summary class="px-3.5 py-1.5 cursor-pointer font-medium text-ink-muted hover:text-ink-body flex items-center gap-2 list-none">
-            <span class="material-symbols-outlined text-[16px] text-primary">tune</span>
-            <span>Panel Simulasi QA (4 Mode)</span>
-            <span class="material-symbols-outlined text-[16px] text-ink-muted transition-transform group-open:rotate-180">expand_more</span>
-          </summary>
-          <div class="p-2.5 pt-1.5 flex flex-wrap items-center gap-1.5 border-t border-border-subtle bg-white rounded-b-xl">
-            <button id="btn-state-normal" type="button" class="px-3 py-1 rounded-lg bg-primary text-white font-medium transition-all shadow-xs" onclick="setViewState('normal')">
-              Tampilan Normal
-            </button>
-            <button id="btn-state-nov18" type="button" class="px-3 py-1 rounded-lg bg-surface-neutral text-ink-body hover:bg-surface-soft hover:text-primary font-medium transition-all border border-border-subtle" onclick="setViewState('nov18')">
-              Pilih Tgl 18 Nov
-            </button>
-            <button id="btn-state-empty-events" type="button" class="px-3 py-1 rounded-lg bg-surface-neutral text-ink-body hover:bg-surface-soft hover:text-primary font-medium transition-all border border-border-subtle" onclick="setViewState('empty-events')">
-              Mode Jadwal Kosong
-            </button>
-            <button id="btn-state-empty-news" type="button" class="px-3 py-1 rounded-lg bg-surface-neutral text-ink-body hover:bg-surface-soft hover:text-primary font-medium transition-all border border-border-subtle" onclick="setViewState('empty-news')">
-              Mode Berita Kosong
-            </button>
-          </div>
-        </details>
-      </div>
-
       <!-- FEATURED HERO PROMOTIONAL CARD (Hostinger-inspired Bold Rounded Composition) -->
       <section class="w-full rounded-3xl bg-gradient-to-br from-[#2f1c6a] via-[#28175d] to-[#1e1047] text-white overflow-hidden shadow-xl border border-[#2f1c6a66]">
         <div class="grid grid-cols-1 lg:grid-cols-12 items-stretch min-h-[420px]">
@@ -328,7 +302,7 @@
 
             </div>
 
-            <!-- Empty State for Events (Filtered or Simulated) -->
+            <!-- Empty State for Events (no match for the selected date or month) -->
             <div id="events-empty-state" class="hidden p-8 sm:p-12 rounded-2xl bg-white border border-border-subtle shadow-sm text-center flex-col items-center justify-center gap-3">
               <div class="w-36 sm:w-44 aspect-square flex items-center justify-center mb-1">
                 <img src="{{ asset('assets/ikapi/ilustration/notfoundil.png') }}" alt="Tidak Ada Kegiatan" class="w-full h-full object-contain">
@@ -365,35 +339,40 @@
         </div>
 
         <!-- Articles Grid (7 Cols Leading Feature, 5 Cols Secondary Articles) -->
-        <div id="articles-container" class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+        @php($articles = $agenda['articles'])
+        <div id="articles-container" class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch{{ $articles === [] ? ' hidden' : '' }}">
+
+          @if ($articles !== [])
+            @php($leadSlug = array_key_first($articles))
+            @php($lead = $articles[$leadSlug])
 
           <!-- Leading Featured Article (7 Cols) -->
           <article class="lg:col-span-7 bg-white rounded-2xl overflow-hidden border border-border-subtle shadow-sm flex flex-col justify-between group hover:border-[#673de666] transition-colors">
             <div class="w-full h-64 sm:h-80 relative overflow-hidden bg-surface-neutral">
-              <img src="{{ asset('assets/ikapi/events/article-digital-classic.jpg') }}" alt="Transformasi Digital Buku Klasik Sunda" class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500">
+              <img src="{{ $lead['image'] }}" alt="{{ $lead['title'] }}" class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500">
             </div>
             <div class="p-6 sm:p-8 flex flex-col justify-between flex-1 gap-4">
               <div class="space-y-2.5">
                 <div class="flex items-center gap-2 text-[12px] text-ink-muted">
-                  <span class="px-2.5 py-0.5 rounded-md bg-surface-soft text-primary font-bold uppercase tracking-wider text-[11px]">Warta Utama</span>
+                  <span class="px-2.5 py-0.5 rounded-md bg-surface-soft text-primary font-bold uppercase tracking-wider text-[11px]">{{ $lead['category'] }}</span>
                   <span>•</span>
-                  <span>12 November 2026</span>
+                  <span>{{ $lead['date'] }}</span>
                   <span>•</span>
-                  <span>Redaksi IKAPI Jabar</span>
+                  <span>{{ $lead['author'] }}</span>
                 </div>
-                <h3 class="text-[20px] sm:text-[24px] font-bold text-ink-body leading-snug group-hover:text-primary transition-colors cursor-pointer" onclick="openArticleModal('art-1')">
-                  Transformasi Digital Buku Klasik Sunda: Menjangkau Generasi Muda Lewat Web Reader
+                <h3 class="text-[20px] sm:text-[24px] font-bold text-ink-body leading-snug group-hover:text-primary transition-colors cursor-pointer" onclick="openArticleModal('{{ $leadSlug }}')">
+                  {{ $lead['title'] }}
                 </h3>
                 <p class="text-[14px] sm:text-[15px] text-ink-muted leading-relaxed line-clamp-3">
-                  Upaya digitalisasi naskah dan buku sejarah tatar Sunda kini mulai menuai apresiasi luas. Penerbit anggota IKAPI Jawa Barat memperkuat akses baca interaktif tanpa mengorbankan perlindungan hak cipta pengarang.
+                  {{ Str::limit(implode(' ', array_slice($lead['paragraphs'], 0, 1)), 220) }}
                 </p>
               </div>
               <div class="pt-4 flex items-center justify-between border-t border-border-subtle">
-                <button type="button" onclick="openArticleModal('art-1')" class="text-[14px] text-primary hover:text-primary-hover font-bold flex items-center gap-1.5 transition-colors">
+                <button type="button" onclick="openArticleModal('{{ $leadSlug }}')" class="text-[14px] text-primary hover:text-primary-hover font-bold flex items-center gap-1.5 transition-colors">
                   <span>Baca Artikel</span>
                   <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
                 </button>
-                <button type="button" aria-label="Bagikan Artikel" class="w-9 h-9 rounded-xl hover:bg-surface-soft text-ink-muted hover:text-primary flex items-center justify-center transition-colors border border-transparent hover:border-border-subtle" onclick="shareArticle('Transformasi Digital Buku Klasik Sunda')">
+                <button type="button" aria-label="Bagikan Artikel" class="w-9 h-9 rounded-xl hover:bg-surface-soft text-ink-muted hover:text-primary flex items-center justify-center transition-colors border border-transparent hover:border-border-subtle" onclick="shareArticle('{{ $lead['title'] }}')">
                   <span class="material-symbols-outlined text-[18px]">share</span>
                 </button>
               </div>
@@ -402,61 +381,40 @@
 
           <!-- Secondary Articles Stack (5 Cols) -->
           <div class="lg:col-span-5 flex flex-col gap-4">
+            @foreach (array_slice($articles, 1, 4, true) as $slug => $article)
 
-            <!-- Secondary Article 1 (Interview Author) -->
+            <!-- Secondary Article -->
             <article class="p-4 sm:p-5 rounded-2xl bg-white border border-border-subtle shadow-sm hover:border-[#673de666] hover:bg-[#f5f6ff4c] transition-all flex gap-4 group">
               <div class="w-24 sm:w-28 aspect-square rounded-xl overflow-hidden bg-surface-neutral shrink-0 border border-border-subtle">
-                <img src="{{ asset('assets/ikapi/events/article-interview-author.jpg') }}" alt="Wawancara Ayi R. Kurnia" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                <img src="{{ $article['image'] }}" alt="{{ $article['title'] }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
               </div>
               <div class="flex-1 min-w-0 flex flex-col justify-between py-0.5">
                 <div>
-                  <span class="text-[12px] text-ink-muted block mb-1">10 November 2026 • Wawancara Khusus</span>
-                  <h4 class="text-[15px] sm:text-[16px] font-bold text-ink-body leading-snug line-clamp-2 group-hover:text-primary transition-colors cursor-pointer" onclick="openArticleModal('art-2')">
-                    Wawancara Ayi R. Kurnia: Dari Naskah Kuno Cimanuk Menuju Novel Sejarah
+                  <span class="text-[12px] text-ink-muted block mb-1">{{ $article['date'] }} • {{ $article['category'] }}</span>
+                  <h4 class="text-[15px] sm:text-[16px] font-bold text-ink-body leading-snug line-clamp-2 group-hover:text-primary transition-colors cursor-pointer" onclick="openArticleModal('{{ $slug }}')">
+                    {{ $article['title'] }}
                   </h4>
                 </div>
                 <div class="pt-2 flex items-center justify-between">
-                  <button type="button" onclick="openArticleModal('art-2')" class="text-[13px] text-primary hover:text-primary-hover font-semibold flex items-center gap-1">
+                  <button type="button" onclick="openArticleModal('{{ $slug }}')" class="text-[13px] text-primary hover:text-primary-hover font-semibold flex items-center gap-1">
                     <span>Baca Selengkapnya</span>
                     <span class="material-symbols-outlined text-[16px]">chevron_right</span>
                   </button>
-                  <button type="button" aria-label="Bagikan Artikel" class="w-7 h-7 rounded-lg text-ink-muted hover:text-primary hover:bg-white flex items-center justify-center transition-colors" onclick="shareArticle('Wawancara Ayi R. Kurnia')">
+                  <button type="button" aria-label="Bagikan Artikel" class="w-7 h-7 rounded-lg text-ink-muted hover:text-primary hover:bg-white flex items-center justify-center transition-colors" onclick="shareArticle('{{ $article['title'] }}')">
                     <span class="material-symbols-outlined text-[16px]">share</span>
                   </button>
                 </div>
               </div>
             </article>
-
-            <!-- Secondary Article 2 (School Literacy) -->
-            <article class="p-4 sm:p-5 rounded-2xl bg-white border border-border-subtle shadow-sm hover:border-[#673de666] hover:bg-[#f5f6ff4c] transition-all flex gap-4 group">
-              <div class="w-24 sm:w-28 aspect-square rounded-xl overflow-hidden bg-surface-neutral shrink-0 border border-border-subtle">
-                <img src="{{ asset('assets/ikapi/events/article-school-literacy.jpg') }}" alt="Literasi Aksara Nusantara" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-              </div>
-              <div class="flex-1 min-w-0 flex flex-col justify-between py-0.5">
-                <div>
-                  <span class="text-[12px] text-ink-muted block mb-1">08 November 2026 • Edukasi &amp; Budaya</span>
-                  <h4 class="text-[15px] sm:text-[16px] font-bold text-ink-body leading-snug line-clamp-2 group-hover:text-primary transition-colors cursor-pointer" onclick="openArticleModal('art-3')">
-                    Pentingnya Pembiasaan Literasi Aksara Nusantara di Sekolah Menengah
-                  </h4>
-                </div>
-                <div class="pt-2 flex items-center justify-between">
-                  <button type="button" onclick="openArticleModal('art-3')" class="text-[13px] text-primary hover:text-primary-hover font-semibold flex items-center gap-1">
-                    <span>Baca Selengkapnya</span>
-                    <span class="material-symbols-outlined text-[16px]">chevron_right</span>
-                  </button>
-                  <button type="button" aria-label="Bagikan Artikel" class="w-7 h-7 rounded-lg text-ink-muted hover:text-primary hover:bg-white flex items-center justify-center transition-colors" onclick="shareArticle('Literasi Aksara Nusantara')">
-                    <span class="material-symbols-outlined text-[16px]">share</span>
-                  </button>
-                </div>
-              </div>
-            </article>
+            @endforeach
 
           </div>
+          @endif
 
         </div>
 
-        <!-- Empty State for Articles (Hidden by default, shown in empty-news simulation) -->
-        <div id="articles-empty-state" class="hidden p-8 sm:p-12 rounded-2xl bg-white border border-border-subtle shadow-sm text-center flex-col items-center justify-center gap-3">
+        <!-- Empty State for Articles (rendered only when the server sends no articles) -->
+        <div id="articles-empty-state" class="{{ $articles === [] ? 'flex' : 'hidden' }} p-8 sm:p-12 rounded-2xl bg-white border border-border-subtle shadow-sm text-center flex-col items-center justify-center gap-3">
           <div class="w-36 sm:w-44 aspect-square flex items-center justify-center mb-1">
             <img src="{{ asset('assets/ikapi/ilustration/notfoundil.png') }}" alt="Belum Ada Artikel" class="w-full h-full object-contain">
           </div>

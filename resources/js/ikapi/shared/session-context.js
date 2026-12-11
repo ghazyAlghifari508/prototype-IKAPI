@@ -1,37 +1,22 @@
 /*
 | Shared client context reader (B9).
 |
-| The server renders a minimal JSON identity context and a runtime config flag in every product shell
-| (components/ikapi/session-context.blade.php). This module is the ONLY place demo modules ask whether
-| the development preview is allowed to run.
+| The server renders a minimal JSON identity context and a few named routes in every product shell
+| (components/ikapi/session-context.blade.php).
 |
 | Safety rules:
-|   - default is DISABLED when the context is missing, so a page without the component never starts
-|     legacy simulation automatically;
+|   - a missing context yields empty defaults instead of throwing;
 |   - the context carries presentation data only, never authorization;
 |   - nothing here writes to localStorage or changes identity.
 */
 
-const DEFAULT_RUNTIME = Object.freeze({ demoPreview: false, routes: {} });
+const DEFAULT_RUNTIME = Object.freeze({ routes: {} });
 
 export function runtimeConfig() {
     if (window.IKAPI_RUNTIME && typeof window.IKAPI_RUNTIME === 'object') {
         return window.IKAPI_RUNTIME;
     }
     return DEFAULT_RUNTIME;
-}
-
-/* Server-controlled flag. `=== true` keeps a missing/undefined context fail-safe. */
-export function demoPreviewEnabled() {
-    return runtimeConfig().demoPreview === true;
-}
-
-export function paymentPrototypeEnabled() {
-    return runtimeConfig().paymentPrototype === true;
-}
-
-export function qaToolsEnabled() {
-    return runtimeConfig().qaTools === true;
 }
 
 export function routeUrl(name) {

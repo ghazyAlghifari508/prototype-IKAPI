@@ -50,33 +50,6 @@
         <span class="material-symbols-outlined text-[20px]">add</span>
         <span>Tambah Buku Baru</span>
       </button>
-      <div class="relative">
-        <button type="button" id="demo-toggle" aria-expanded="false" aria-haspopup="true" class="focus-ring inline-flex h-10 items-center gap-1.5 rounded-xl border border-dashed border-border px-3 text-[13px] font-semibold text-muted transition-colors hover:bg-neutral hover:text-ink">
-          <span class="material-symbols-outlined text-[17px]">tune</span>
-          <span>Mode Demo</span>
-          <span class="material-symbols-outlined text-[17px]">expand_more</span>
-        </button>
-        <div id="demo-menu" class="absolute right-0 top-12 z-30 hidden w-60 rounded-2xl border border-border bg-white p-1.5 shadow-[0_16px_40px_rgba(34,34,37,0.12)]" role="menu" aria-label="Pilih skenario demo">
-          <button type="button" data-demo="filled" role="menuitemradio" aria-checked="true" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl bg-soft px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral">
-            <span>Katalog Berisi</span><span class="material-symbols-outlined demo-check text-[17px] text-primary">check</span>
-          </button>
-          <button type="button" data-demo="empty" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral">
-            <span>Katalog Kosong</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span>
-          </button>
-          <button type="button" data-demo="noresults" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral">
-            <span>Pencarian Nihil</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span>
-          </button>
-          <button type="button" data-demo="draft" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral">
-            <span>Filter Draft</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span>
-          </button>
-          <button type="button" data-demo="unpublish" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral">
-            <span>Modal Hentikan Publikasi</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span>
-          </button>
-          <button type="button" data-demo="loading" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral">
-            <span>Sedang Memuat</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span>
-          </button>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -106,18 +79,7 @@
 
   <p id="page-note" role="status" class="mb-3 hidden text-[12.5px] text-muted"></p>
 
-  <!-- Loading skeleton -->
-  <div id="view-loading" class="hidden" aria-hidden="true">
-    <div class="overflow-hidden rounded-2xl border border-border">
-      <div class="h-11 animate-pulse border-b border-border bg-neutral"></div>
-      <div class="divide-y divide-divider">
-        <div class="flex items-center gap-4 p-4"><div class="h-14 w-10 animate-pulse rounded bg-neutral"></div><div class="flex-1 space-y-2"><div class="h-3.5 w-48 animate-pulse rounded bg-neutral"></div><div class="h-3 w-28 animate-pulse rounded bg-neutral"></div></div><div class="h-3.5 w-16 animate-pulse rounded bg-neutral"></div><div class="h-3.5 w-12 animate-pulse rounded bg-neutral"></div></div>
-        <div class="flex items-center gap-4 p-4"><div class="h-14 w-10 animate-pulse rounded bg-neutral"></div><div class="flex-1 space-y-2"><div class="h-3.5 w-56 animate-pulse rounded bg-neutral"></div><div class="h-3 w-28 animate-pulse rounded bg-neutral"></div></div><div class="h-3.5 w-16 animate-pulse rounded bg-neutral"></div><div class="h-3.5 w-12 animate-pulse rounded bg-neutral"></div></div>
-        <div class="flex items-center gap-4 p-4"><div class="h-14 w-10 animate-pulse rounded bg-neutral"></div><div class="flex-1 space-y-2"><div class="h-3.5 w-44 animate-pulse rounded bg-neutral"></div><div class="h-3 w-28 animate-pulse rounded bg-neutral"></div></div><div class="h-3.5 w-16 animate-pulse rounded bg-neutral"></div><div class="h-3.5 w-12 animate-pulse rounded bg-neutral"></div></div>
-        <div class="flex items-center gap-4 p-4"><div class="h-14 w-10 animate-pulse rounded bg-neutral"></div><div class="flex-1 space-y-2"><div class="h-3.5 w-52 animate-pulse rounded bg-neutral"></div><div class="h-3 w-28 animate-pulse rounded bg-neutral"></div></div><div class="h-3.5 w-16 animate-pulse rounded bg-neutral"></div><div class="h-3.5 w-12 animate-pulse rounded bg-neutral"></div></div>
-      </div>
-    </div>
-  </div>
+  
 
   <!-- Table -->
   <div id="view-table" class="overflow-hidden rounded-2xl border border-border">

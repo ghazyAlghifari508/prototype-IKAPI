@@ -113,6 +113,7 @@ class Navigation
                 ['type' => 'link', 'route' => 'admin.dashboard', 'label' => 'Dashboard', 'icon' => 'space_dashboard'],
                 ['type' => 'heading', 'label' => 'Manajemen'],
                 ['type' => 'link', 'route' => 'admin.users', 'label' => 'Kelola Pengguna', 'icon' => 'group'],
+                ['type' => 'link', 'route' => 'admin.news', 'label' => 'Kelola Berita', 'icon' => 'newspaper'],
                 ['type' => 'link', 'route' => 'admin.catalog', 'label' => 'Pengawasan Katalog', 'icon' => 'menu_book'],
                 ['type' => 'link', 'route' => 'admin.review-moderation', 'label' => 'Moderasi Ulasan', 'icon' => 'reviews'],
                 ['type' => 'link', 'route' => 'admin.communities', 'label' => 'Kelola Komunitas', 'icon' => 'groups'],

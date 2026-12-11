@@ -41,21 +41,6 @@
       <h1 class="text-[26px] font-bold leading-tight tracking-tight text-ink lg:text-[30px]">Monitoring Global</h1>
       <p class="mt-1 text-[14px] text-muted">Pantau omzet, transaksi, dan aktivitas penerbit IKAPI Store.</p>
     </div>
-    <div class="relative">
-      <button type="button" id="demo-toggle" aria-expanded="false" aria-haspopup="true" class="focus-ring inline-flex h-10 items-center gap-1.5 rounded-xl border border-dashed border-border px-3 text-[13px] font-semibold text-muted transition-colors hover:bg-neutral hover:text-ink">
-        <span class="material-symbols-outlined text-[17px]">tune</span>
-        <span>Mode Demo</span>
-        <span class="material-symbols-outlined text-[17px]">expand_more</span>
-      </button>
-      <div id="demo-menu" class="absolute right-0 top-12 z-30 hidden w-64 rounded-2xl border border-border bg-white p-1.5 shadow-[0_16px_40px_rgba(34,34,37,0.12)]" role="menu" aria-label="Pilih skenario demo">
-        <button type="button" data-demo="A" role="menuitemradio" aria-checked="true" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl bg-soft px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Default: 14 Hari</span><span class="material-symbols-outlined demo-check text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="B" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Filter: 7 Hari</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="C" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Filter: PT Mizan</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="D" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Data Kosong</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <button type="button" data-demo="E" role="menuitemradio" aria-checked="false" class="demo-item focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-ink hover:bg-neutral"><span>Gagal Memuat</span><span class="material-symbols-outlined demo-check hidden text-[17px] text-primary">check</span></button>
-        <p class="px-3 pb-1.5 pt-2 text-[11px] leading-relaxed text-muted">Peralihan status hanya simulasi prototype.</p>
-      </div>
-    </div>
   </div>
 
   <p id="page-note" role="status" class="mb-3 hidden text-[12.5px] text-muted"></p>
@@ -114,7 +99,7 @@
       <div class="rounded-2xl border border-border bg-white p-5">
         <p class="text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Omzet</p>
         <p class="num mt-3 whitespace-nowrap text-[24px] font-bold leading-none tracking-tight text-ink" id="kpi-revenue">Rp 0</p>
-        <p class="mt-3 text-[13px] text-muted" id="kpi-revenue-sub">Dari transaksi demo terfilter</p>
+        <p class="mt-3 text-[13px] text-muted" id="kpi-revenue-sub">Dari transaksi pada periode terpilih</p>
       </div>
       <div class="rounded-2xl border border-border bg-white p-5">
         <p class="text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Transaksi</p>
@@ -161,7 +146,7 @@
       <div class="flex flex-col gap-2 border-b border-divider p-5 sm:flex-row sm:items-center sm:justify-between lg:px-6">
         <div>
           <h2 id="table-title" class="text-[17px] font-bold tracking-tight text-ink">Monitoring Transaksi Terakhir</h2>
-          <p class="mt-0.5 text-[13px] text-muted" id="table-sub">Transaksi demo yang tersedia</p>
+          <p class="mt-0.5 text-[13px] text-muted" id="table-sub">Transaksi pada periode terpilih</p>
         </div>
         <button type="button" id="btn-export" class="focus-ring inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-[13.5px] font-semibold text-ink transition-colors hover:bg-neutral">
           <span class="material-symbols-outlined text-[18px]">download</span>

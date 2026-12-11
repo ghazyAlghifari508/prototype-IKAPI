@@ -1,12 +1,15 @@
 /*
-| Beranda interactions. Ported from user/beranda_desktop.html (script block at the end of the page):
-|   - hero carousel: 3 slides, autoplay every 6000ms, prev/next/dots, stops on hover/focus, honours reduced motion
-|   - agenda strip: scroll by 340px, smooth
-|   - share event: clipboard write of origin+pathname+#agenda, toast with the event title
-|   - add to cart (shelf + agenda cards): bump the header badge, toast like the prototype
-| Hooks: the carousel keeps the prototype ids; cart buttons keep .btn-add-to-cart / data-book-* attributes.
+| Beranda interactions - real page behaviour only.
+|
+|   - hero carousel: 3 slides, 6s autoplay, prev/next/dots, pauses on hover/focus, honours reduced motion
+|   - add to cart on the shelf cards: the canonical endpoint, then repaint the header badge from the
+|     server summary and confirm with the page toast
+|
+| The slides come from the server payload Blade rendered; nothing is stored on the client.
 */
-import { onReady, showToast, addToCart, setCartBadge } from './shared.js';
+import { onReady } from '../shared.js';
+import { showToast, addToCart, setCartBadge } from '../buyer/shared.js';
+import '../buyer/toast.js';
 
 onReady(function () {
     /* ---------------- Hero carousel ---------------- */
@@ -22,6 +25,7 @@ onReady(function () {
     function updateSlide(index) {
         if (!slides.length) return;
         current = (index + slides.length) % slides.length;
+
         slides.forEach(function (slide, i) {
             var active = i === current;
             slide.classList.toggle('opacity-100', active);
@@ -31,6 +35,7 @@ onReady(function () {
             slide.classList.toggle('pointer-events-none', !active);
             slide.setAttribute('aria-hidden', active ? 'false' : 'true');
         });
+
         dots.forEach(function (dot, i) {
             var active = i === current;
             dot.classList.toggle('w-7', active);
@@ -49,7 +54,10 @@ onReady(function () {
     }
 
     function stopAutoplay() {
-        if (autoplay) { window.clearInterval(autoplay); autoplay = null; }
+        if (autoplay) {
+            window.clearInterval(autoplay);
+            autoplay = null;
+        }
     }
 
     if (carousel && slides.length) {
@@ -62,47 +70,21 @@ onReady(function () {
         carousel.addEventListener('mouseleave', startAutoplay);
         carousel.addEventListener('focusin', stopAutoplay);
         carousel.addEventListener('focusout', startAutoplay);
-        document.addEventListener('keydown', function (e) {
-            if (e.key === 'ArrowLeft' && document.activeElement && carousel.contains(document.activeElement)) updateSlide(current - 1);
-            if (e.key === 'ArrowRight' && document.activeElement && carousel.contains(document.activeElement)) updateSlide(current + 1);
+        document.addEventListener('keydown', function (event) {
+            if (!document.activeElement || !carousel.contains(document.activeElement)) return;
+            if (event.key === 'ArrowLeft') updateSlide(current - 1);
+            if (event.key === 'ArrowRight') updateSlide(current + 1);
         });
         startAutoplay();
     }
 
-    /* ---------------- Agenda strip ---------------- */
-    var agenda = document.getElementById('agenda-scroll-container');
-    var agendaPrev = document.getElementById('agenda-scroll-prev');
-    var agendaNext = document.getElementById('agenda-scroll-next');
-    if (agenda && agendaPrev && agendaNext) {
-        agendaPrev.addEventListener('click', function () { agenda.scrollBy({ left: -340, behavior: 'smooth' }); });
-        agendaNext.addEventListener('click', function () { agenda.scrollBy({ left: 340, behavior: 'smooth' }); });
-    }
-
-    /* ---------------- Share event ---------------- */
-    document.querySelectorAll('.btn-share-event').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            var title = btn.getAttribute('data-title') || 'Agenda Literasi IKAPI';
-            var url = window.location.origin + window.location.pathname + '#agenda';
-            if (navigator.clipboard) {
-                navigator.clipboard.writeText(url).then(function () {
-                    showToast('Tautan "' + title + '" berhasil disalin');
-                }).catch(function () {
-                    showToast('Tautan "' + title + '" siap dibagikan');
-                });
-            } else {
-                showToast('Tautan "' + title + '" siap dibagikan');
-            }
-        });
-    });
-
     /* ---------------- Add to cart (shelf cards) ---------------- */
-    document.querySelectorAll('.btn-add-to-cart').forEach(function (btn) {
+    document.querySelectorAll('.btn-add-to-cart[data-book-id]').forEach(function (btn) {
         btn.addEventListener('click', async function (event) {
             event.preventDefault();
 
             var bookId = btn.getAttribute('data-book-id');
             var title = btn.getAttribute('data-book-title') || 'Buku';
-
             if (!bookId) return;
 
             btn.disabled = true;

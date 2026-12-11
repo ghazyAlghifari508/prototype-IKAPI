@@ -7,60 +7,9 @@ import { requestJson } from '../../shared/http.js';
 onReady(function () {
     if (!document.querySelector('#librarySearch')) return;
 
-    const STORAGE_KEY = 'ikapi_user_profile';
-        const DEFAULT_PROFILE = {
-          fullName: 'Ahmad Hidayat',
-          email: 'ahmad.hidayat@literasi.id'
-        };
-
-        function getStoredProfile() {
-          try {
-            const raw = localStorage.getItem(STORAGE_KEY);
-            if (raw) return JSON.parse(raw);
-          } catch (e) {}
-          return Object.assign({}, DEFAULT_PROFILE);
-        }
-
-        function getInitials(name) {
-          if (!name) return 'AH';
-          const parts = name.trim().split(/\s+/);
-          if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-          return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-        }
-
-        function syncGlobalIdentity(profile) {
-          const initials = getInitials(profile.fullName);
-
-          ['header-user-name', 'dropdown-user-name', 'sidebar-user-name'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.textContent = profile.fullName;
-          });
-
-          ['dropdown-user-email', 'sidebar-user-email'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.textContent = profile.email;
-          });
-
-          const avatarContainers = [
-            { id: 'header-avatar', initialsId: 'header-avatar-initials' },
-            { id: 'sidebar-avatar', initialsId: 'sidebar-avatar-initials' }
-          ];
-
-          avatarContainers.forEach(t => {
-            const container = document.getElementById(t.id);
-            if (!container) return;
-            if (profile.avatarUrl) {
-              container.innerHTML = `<img src="${profile.avatarUrl}" alt="Avatar" class="w-full h-full object-cover">`;
-            } else {
-              container.innerHTML = `<span id="${t.initialsId}">${initials}</span>`;
-            }
-          });
-        }
-
         let currentTab = 'all'; // 'all' | 'reading' | 'unread' | 'favorite'
         let currentSearchTerm = '';
         let isViewGrid = true;
-        let isSimulatingEmpty = false;
         let toastTimer = null;
 
         function showToast(message, icon = 'info') {
@@ -83,13 +32,6 @@ onReady(function () {
 
         function updateTabCounts() {
           const cards = Array.from(document.querySelectorAll('.book-card'));
-          if (isSimulatingEmpty) {
-            document.getElementById('count-all').textContent = '(0)';
-            document.getElementById('count-reading').textContent = '(0)';
-            document.getElementById('count-unread').textContent = '(0)';
-            document.getElementById('count-favorite').textContent = '(0)';
-            return;
-          }
 
           const allPurchased = cards.filter(c => c.dataset.purchased === 'true');
           const reading = cards.filter(c => c.dataset.status === 'reading' && c.dataset.purchased === 'true');
@@ -104,7 +46,6 @@ onReady(function () {
 
         function switchTab(tabKey) {
           currentTab = tabKey;
-          isSimulatingEmpty = false;
 
           const tabs = ['all', 'reading', 'unread', 'favorite'];
           tabs.forEach(t => {
@@ -234,20 +175,6 @@ onReady(function () {
 
           const cards = Array.from(document.querySelectorAll('.book-card'));
           const term = currentSearchTerm.toLowerCase();
-
-          if (isSimulatingEmpty) {
-            grid.classList.add('hidden');
-            emptySearch.classList.add('hidden');
-            emptyCat.classList.remove('hidden');
-            emptyCat.classList.add('flex');
-            if (emptyTitle) emptyTitle.textContent = 'Belum Ada Buku';
-            if (emptyDesc) emptyDesc.textContent = 'Buku yang kamu beli akan muncul di sini.';
-            if (emptyCta) {
-              emptyCta.href = '/katalog';
-              emptyCtaText.textContent = 'Jelajahi Katalog Buku';
-            }
-            return;
-          }
 
           let visibleCount = 0;
           cards.forEach(card => {
@@ -383,51 +310,6 @@ onReady(function () {
           showToast(`Koleksi diurutkan berdasarkan ${sortVal === 'title' ? 'Judul (A–Z)' : sortVal === 'progress' ? 'Kemajuan Baca' : 'Terakhir Diakses'}`);
         }
 
-        // Simulator Controls (Preserved in Same HTML)
-        function simulateEmptyLibrary() {
-          isSimulatingEmpty = true;
-          updateTabCounts();
-          renderBooks();
-          showToast('Menampilkan simulasi koleksi kosong');
-        }
-
-        function simulateNoSearchResult() {
-          const searchInput = document.getElementById('librarySearch');
-          const clearBtn = document.getElementById('clearSearchBtn');
-          if (searchInput) {
-            searchInput.value = 'Naskah Kuno 1890 Tidak Ada';
-            currentSearchTerm = searchInput.value;
-            if (clearBtn) clearBtn.classList.remove('hidden');
-            isSimulatingEmpty = false;
-            renderBooks();
-            showToast('Menampilkan simulasi hasil pencarian nihil');
-          }
-        }
-
-        function resetLibraryState() {
-          clearSearchInput();
-          isSimulatingEmpty = false;
-          const card1 = document.querySelector('.book-card[data-book-id="1"]');
-          if (card1) {
-            card1.dataset.status = 'reading';
-            card1.dataset.progress = '16';
-            card1.dataset.currentPage = '42';
-            const bar = card1.querySelector('.card-progress-bar');
-            const text = card1.querySelector('.card-progress-text');
-            if (bar) bar.style.width = '16%';
-            if (text) text.textContent = 'Halaman 42 / 268 • 16%';
-          }
-          const continueSec = document.getElementById('continue-reading-section');
-          if (continueSec) {
-            continueSec.style.opacity = '1';
-            continueSec.classList.remove('hidden');
-          }
-          switchTab('all');
-          toggleViewMode('grid');
-          updateTabCounts();
-          showToast('Koleksi perpustakaan dikembalikan ke status awal');
-        }
-
         function clearSearchInput() {
           const searchInput = document.getElementById('librarySearch');
           const clearBtn = document.getElementById('clearSearchBtn');
@@ -438,9 +320,6 @@ onReady(function () {
         }
 
         (() => {
-          const profile = getStoredProfile();
-          syncGlobalIdentity(profile);
-
           // Account Dropdown Setup
           const toggleBtn = document.getElementById('toggle-dropdown-btn');
           const dropdownMenu = document.getElementById('header-user-dropdown');
@@ -503,5 +382,5 @@ onReady(function () {
         })();
 
     // Prototype markup calls these from inline handlers; ES modules are scoped, so publish them.
-    Object.assign(window, { applySorting, clearSearchInput, markAsFinished, resetLibraryState, simulateEmptyLibrary, simulateNoSearchResult, switchTab, toggleFavorite, toggleViewMode });
+    Object.assign(window, { applySorting, clearSearchInput, markAsFinished, switchTab, toggleFavorite, toggleViewMode });
 });

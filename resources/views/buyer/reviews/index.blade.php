@@ -1,5 +1,5 @@
 {{--
-  Review history: list, sort, edit modal, delete confirmation (demo localStorage reviews).
+  Review history: the buyer's own reviews from MySQL, with sort over the rendered rows.
   Source: docs/design/prototype-copy/user/riwayat_ulasan_desktop.html (819 lines). Markup, classes, ids and copy are verbatim; only links,
   asset URLs and the shell come from the app. See docs/migration/p6-buyer-flows.md.
 --}}
@@ -49,14 +49,6 @@
     .scrollbar-none {
       -ms-overflow-style: none;
       scrollbar-width: none;
-    }
-    /* Star rating interactive styling */
-    .edit-star-btn {
-      color: #d1d5db;
-      transition: color 0.15s ease, transform 0.15s ease;
-    }
-    .edit-star-btn.is-active {
-      color: #f59e0b;
     }
 }
 </style>
@@ -214,91 +206,6 @@
 @endsection
 
 @push('overlays')
-  <div id="modal-edit-review" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-[#00000099] backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="edit-review-modal-title">
-      <div class="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-border-subtle flex flex-col animate-in fade-in zoom-in-95 duration-200">
-
-        <!-- Modal Header -->
-        <div class="p-5 sm:p-6 border-b border-border-subtle flex items-center justify-between">
-          <div>
-            <h3 id="edit-review-modal-title" class="text-[17px] font-bold text-ink-body">
-              Edit Ulasan Buku
-            </h3>
-            <p id="edit-modal-book-title" class="text-[13px] text-ink-muted mt-0.5">
-              Laskar Aksara Pasundan
-            </p>
-          </div>
-          <button type="button" onclick="closeEditModal()" class="w-8 h-8 rounded-full bg-surface-neutral hover:bg-border-subtle text-ink-body flex items-center justify-center transition-colors cursor-pointer" aria-label="Tutup">
-            <span class="material-symbols-outlined text-[18px]">close</span>
-          </button>
-        </div>
-
-        <!-- Modal Form -->
-        <form class="p-5 sm:p-6 space-y-5" onsubmit="handleSaveEditedReview(event)">
-          <!-- Star Rating Input -->
-          <div class="space-y-1.5">
-            <label class="block text-[13px] font-bold text-ink-body">Penilaian Bintang</label>
-            <div id="edit-stars-container" class="flex items-center gap-1.5">
-              <button type="button" class="edit-star-btn p-1 cursor-pointer" data-star="1" onclick="selectEditRating(1)">
-                <span class="material-symbols-outlined text-[28px]">star</span>
-              </button>
-              <button type="button" class="edit-star-btn p-1 cursor-pointer" data-star="2" onclick="selectEditRating(2)">
-                <span class="material-symbols-outlined text-[28px]">star</span>
-              </button>
-              <button type="button" class="edit-star-btn p-1 cursor-pointer" data-star="3" onclick="selectEditRating(3)">
-                <span class="material-symbols-outlined text-[28px]">star</span>
-              </button>
-              <button type="button" class="edit-star-btn p-1 cursor-pointer" data-star="4" onclick="selectEditRating(4)">
-                <span class="material-symbols-outlined text-[28px]">star</span>
-              </button>
-              <button type="button" class="edit-star-btn p-1 cursor-pointer" data-star="5" onclick="selectEditRating(5)">
-                <span class="material-symbols-outlined text-[28px]">star</span>
-              </button>
-              <span id="edit-stars-label" class="text-[13px] font-bold text-ink-body ml-2">5 Bintang</span>
-            </div>
-          </div>
-
-          <!-- Review Comment Text -->
-          <div class="space-y-1.5">
-            <label for="edit-comment-input" class="block text-[13px] font-bold text-ink-body">Isi Ulasan</label>
-            <textarea id="edit-comment-input" rows="4" class="w-full p-3.5 rounded-2xl bg-surface-neutral border border-border-subtle text-ink-body text-[14px] placeholder:text-ink-muted focus:outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-[#673de633] transition-all resize-none leading-relaxed" placeholder="Tuliskan pengalaman atau ulasan membacamu..."></textarea>
-          </div>
-
-          <!-- Action Buttons -->
-          <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-border-subtle">
-            <button type="button" class="h-10 px-4 rounded-xl border border-border-subtle bg-white hover:bg-surface-neutral text-ink-body text-[13px] font-semibold transition-colors" onclick="closeEditModal()">
-              Batal
-            </button>
-            <button type="submit" class="h-10 px-5 rounded-xl bg-primary hover:bg-primary-hover text-white text-[13px] font-bold transition-all shadow-xs cursor-pointer">
-              Simpan Ulasan
-            </button>
-          </div>
-        </form>
-
-      </div>
-    </div>
-
-  <div id="modal-delete-confirm" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-[#00000099] backdrop-blur-sm" role="dialog" aria-modal="true">
-      <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl border border-border-subtle animate-in fade-in zoom-in-95 duration-200">
-        <div class="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto">
-          <span class="material-symbols-outlined text-[26px]">delete</span>
-        </div>
-        <div class="space-y-1">
-          <h3 class="text-[17px] font-bold text-ink-body">Hapus Ulasan?</h3>
-          <p class="text-[13px] text-ink-muted max-w-xs mx-auto">
-            Penilaian dan ulasan untuk buku ini akan dihapus dari riwayat akun Anda.
-          </p>
-        </div>
-        <div class="flex items-center justify-center gap-2 pt-2">
-          <button type="button" class="flex-1 h-10 px-4 rounded-xl border border-border-subtle bg-white hover:bg-surface-neutral text-ink-body text-[13px] font-semibold transition-colors" onclick="closeDeleteModal()">
-            Batal
-          </button>
-          <button id="btn-confirm-delete" type="button" class="flex-1 h-10 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[13px] font-bold transition-colors cursor-pointer">
-            Hapus Ulasan
-          </button>
-        </div>
-      </div>
-    </div>
-
   <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-ink-body text-white shadow-xl text-[14px] font-medium border border-[#ffffff1a]">
       <span id="toast-icon" class="material-symbols-outlined text-primary-accent text-[20px]">check_circle</span>
       <span id="toast-message">Tindakan berhasil dilakukan</span>
@@ -307,6 +214,6 @@
 
 @push('head')
 <script>
-window.IKAPI_P6_DATA = @json(['initialUserReviews' => $reviews, 'serverBacked' => true]);
+window.IKAPI_P6_DATA = @json(['reviews' => $reviews]);
 </script>
 @endpush
