@@ -198,107 +198,40 @@
             <!-- Events Container (List of Modern Editorial Items) -->
             <div id="events-container" class="flex flex-col gap-4">
 
-              <!-- Event 1 (18 Nov) -->
-              <article class="event-card group relative bg-white hover:bg-[#f5f6ff66] rounded-2xl p-4 sm:p-5 border border-border-subtle hover:border-[#673de666] transition-all shadow-xs flex flex-col sm:flex-row gap-5 items-start sm:items-center" data-event-id="ev-1" data-date="2026-11-18">
-                <a href="#" class="absolute inset-0 z-0 rounded-2xl" aria-label="Lihat detail agenda: Lokakarya Filologi Populer: Mengalihaksarakan Naskah Sunda Kuno"></a>
+              @foreach ($agenda['events'] as $event)
+              <article class="event-card group relative bg-white hover:bg-[#f5f6ff66] rounded-2xl p-4 sm:p-5 border border-border-subtle hover:border-[#673de666] transition-all shadow-xs flex flex-col sm:flex-row gap-5 items-start sm:items-center" data-event-id="{{ $event['id'] }}" data-date="{{ $event['dates'][0] ?? '' }}">
+                <a href="{{ route('agenda.show', $event['slug']) }}" class="absolute inset-0 z-0 rounded-2xl" aria-label="Lihat detail agenda: {{ $event['title'] }}"></a>
                 <div class="w-full sm:w-48 h-36 rounded-xl overflow-hidden shrink-0 relative bg-surface-neutral border border-border-subtle">
-                  <img src="{{ asset('assets/ikapi/events/event-community.jpg') }}" alt="Lokakarya Filologi Populer" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105">
+                  <img src="{{ $event['image'] }}" alt="{{ $event['category'] }}" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105">
                   <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-md bg-[#222225]/85 backdrop-blur-xs text-white text-[11px] font-bold">
-                    18 NOV
+                    {{ $event['badge'] }}
                   </span>
                 </div>
                 <div class="flex-1 min-w-0 flex flex-col justify-between py-0.5">
                   <div>
                     <div class="flex items-center gap-2 text-[12px] text-ink-muted mb-1.5">
-                      <span class="text-primary font-bold">Lokakarya</span>
+                      <span class="text-primary font-bold">{{ $event['category'] }}</span>
                       <span>•</span>
-                      <span>10:00 – 12:30 WIB</span>
+                      <span>{{ $event['time'] }}</span>
                     </div>
                     <h4 class="text-[17px] font-bold text-ink-body leading-snug group-hover:text-primary transition-colors">
-                      Lokakarya Filologi Populer: Mengalihaksarakan Naskah Sunda Kuno
+                      {{ $event['title'] }}
                     </h4>
                     <p class="text-[13px] text-ink-muted mt-1.5 flex items-center gap-1.5">
-                      <span class="material-symbols-outlined text-[16px] text-primary">location_on</span>
-                      <span>Ruang Seminar Graha IKAPI Jabar, Bandung</span>
+                      <span class="material-symbols-outlined text-[16px] text-primary">@if (preg_match('/daring|zoom|online|hybrid/i', $event['location']))language@else location_on @endif</span>
+                      <span>{{ $event['location'] }}</span>
                     </p>
                   </div>
                   <div class="mt-4 pt-2.5 border-t border-border-subtle flex items-center justify-between">
-                    <span class="text-[12px] text-ink-muted">Penyelenggara: <strong class="text-ink-body font-semibold">Kiblat Buku</strong></span>
-                    <button type="button" class="relative z-10 h-8 px-3.5 rounded-lg bg-surface-soft hover:bg-primary text-primary hover:text-white font-semibold text-[13px] flex items-center gap-1.5 transition-colors border border-[#673de633] hover:border-transparent" onclick="downloadIcsFile('Lokakarya Filologi Populer', '20261118T100000', '20261118T123000', 'Graha IKAPI Jabar, Bandung', 'Lokakarya Filologi Populer.')">
+                    <span class="text-[12px] text-ink-muted">Penyelenggara: <strong class="text-ink-body font-semibold">{{ $event['organizer'] }}</strong></span>
+                    <button type="button" class="relative z-10 h-8 px-3.5 rounded-lg bg-surface-soft hover:bg-primary text-primary hover:text-white font-semibold text-[13px] flex items-center gap-1.5 transition-colors border border-[#673de633] hover:border-transparent" onclick="downloadIcsFile(@js($event['title'], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG), @js($event['startIcs']), @js($event['endIcs']), @js($event['location'], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG), @js($event['title'].'.', JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG))">
                       <span class="material-symbols-outlined text-[16px]">calendar_add_on</span>
                       <span>Simpan</span>
                     </button>
                   </div>
                 </div>
               </article>
-
-              <!-- Event 2 (22 Nov) -->
-              <article class="event-card group relative bg-white hover:bg-[#f5f6ff66] rounded-2xl p-4 sm:p-5 border border-border-subtle hover:border-[#673de666] transition-all shadow-xs flex flex-col sm:flex-row gap-5 items-start sm:items-center" data-event-id="ev-2" data-date="2026-11-22">
-                <a href="#" class="absolute inset-0 z-0 rounded-2xl" aria-label="Lihat detail agenda: Bedah Buku &amp; Diskusi Publik: Pendidikan Karakter Berbasis Kearifan Lokal"></a>
-                <div class="w-full sm:w-48 h-36 rounded-xl overflow-hidden shrink-0 relative bg-surface-neutral border border-border-subtle">
-                  <img src="{{ asset('assets/ikapi/events/event-children-story.jpg') }}" alt="Bedah Buku &amp; Diskusi Publik" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105">
-                  <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-md bg-[#222225]/85 backdrop-blur-xs text-white text-[11px] font-bold">
-                    22 NOV
-                  </span>
-                </div>
-                <div class="flex-1 min-w-0 flex flex-col justify-between py-0.5">
-                  <div>
-                    <div class="flex items-center gap-2 text-[12px] text-ink-muted mb-1.5">
-                      <span class="text-primary font-bold">Diskusi Publik</span>
-                      <span>•</span>
-                      <span>13:30 – 16:00 WIB</span>
-                    </div>
-                    <h4 class="text-[17px] font-bold text-ink-body leading-snug group-hover:text-primary transition-colors">
-                      Bedah Buku &amp; Diskusi Publik: Pendidikan Karakter Berbasis Kearifan Lokal
-                    </h4>
-                    <p class="text-[13px] text-ink-muted mt-1.5 flex items-center gap-1.5">
-                      <span class="material-symbols-outlined text-[16px] text-primary">location_on</span>
-                      <span>Aula Pusat Studi Sunda, Bandung</span>
-                    </p>
-                  </div>
-                  <div class="mt-4 pt-2.5 border-t border-border-subtle flex items-center justify-between">
-                    <span class="text-[12px] text-ink-muted">Penyelenggara: <strong class="text-ink-body font-semibold">UPI Press</strong></span>
-                    <button type="button" class="relative z-10 h-8 px-3.5 rounded-lg bg-surface-soft hover:bg-primary text-primary hover:text-white font-semibold text-[13px] flex items-center gap-1.5 transition-colors border border-[#673de633] hover:border-transparent" onclick="downloadIcsFile('Bedah Buku Pendidikan Karakter Sunda', '20261122T133000', '20261122T160000', 'Aula Pusat Studi Sunda, Bandung', 'Bedah Buku.')">
-                      <span class="material-symbols-outlined text-[16px]">calendar_add_on</span>
-                      <span>Simpan</span>
-                    </button>
-                  </div>
-                </div>
-              </article>
-
-              <!-- Event 3 (28 Nov) -->
-              <article class="event-card group relative bg-white hover:bg-[#f5f6ff66] rounded-2xl p-4 sm:p-5 border border-border-subtle hover:border-[#673de666] transition-all shadow-xs flex flex-col sm:flex-row gap-5 items-start sm:items-center" data-event-id="ev-3" data-date="2026-11-28">
-                <a href="#" class="absolute inset-0 z-0 rounded-2xl" aria-label="Lihat detail agenda: Sarasehan Editor &amp; Penulis: Standarisasi E-Book Berlisensi"></a>
-                <div class="w-full sm:w-48 h-36 rounded-xl overflow-hidden shrink-0 relative bg-surface-neutral border border-border-subtle">
-                  <img src="{{ asset('assets/ikapi/events/event-webinar.jpg') }}" alt="Sarasehan Editor &amp; Penulis" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105">
-                  <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-md bg-[#222225]/85 backdrop-blur-xs text-white text-[11px] font-bold">
-                    28 NOV
-                  </span>
-                </div>
-                <div class="flex-1 min-w-0 flex flex-col justify-between py-0.5">
-                  <div>
-                    <div class="flex items-center gap-2 text-[12px] text-ink-muted mb-1.5">
-                      <span class="text-primary font-bold">Webinar</span>
-                      <span>•</span>
-                      <span>09:00 – 12:00 WIB</span>
-                    </div>
-                    <h4 class="text-[17px] font-bold text-ink-body leading-snug group-hover:text-primary transition-colors">
-                      Sarasehan Editor &amp; Penulis: Standarisasi E-Book Berlisensi
-                    </h4>
-                    <p class="text-[13px] text-ink-muted mt-1.5 flex items-center gap-1.5">
-                      <span class="material-symbols-outlined text-[16px] text-primary">language</span>
-                      <span>Daring via Zoom / Hybrid IKAPI Jabar</span>
-                    </p>
-                  </div>
-                  <div class="mt-4 pt-2.5 border-t border-border-subtle flex items-center justify-between">
-                    <span class="text-[12px] text-ink-muted">Penyelenggara: <strong class="text-ink-body font-semibold">IKAPI Jabar</strong></span>
-                    <button type="button" class="relative z-10 h-8 px-3.5 rounded-lg bg-surface-soft hover:bg-primary text-primary hover:text-white font-semibold text-[13px] flex items-center gap-1.5 transition-colors border border-[#673de633] hover:border-transparent" onclick="downloadIcsFile('Sarasehan Editor &amp; Penulis', '20261128T090000', '20261128T120000', 'Daring Zoom / Hybrid', 'Sarasehan Editor.')">
-                      <span class="material-symbols-outlined text-[16px]">calendar_add_on</span>
-                      <span>Simpan</span>
-                    </button>
-                  </div>
-                </div>
-              </article>
+              @endforeach
 
             </div>
 

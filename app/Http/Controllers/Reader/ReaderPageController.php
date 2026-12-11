@@ -4,10 +4,11 @@ namespace App\Http\Controllers\Reader;
 
 use App\Http\Controllers\Controller;
 use App\Models\Book;
+use App\Models\Bookmark;
 use App\Models\User;
 use App\Services\Reader\BookReaderContent;
 use App\Services\Reader\ReadingProgressService;
-use App\Support\Fixtures;
+use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -19,9 +20,6 @@ use Illuminate\Support\Facades\Gate;
  */
 class ReaderPageController extends Controller
 {
-    /** Only this prototype reference book ships demo bookmarks. */
-    private const BOOKMARK_REFERENCE_SLUG = 'laskar-aksara-pasundan';
-
     public function show(
         Request $request,
         string $book,
@@ -56,9 +54,49 @@ class ReaderPageController extends Controller
             ],
             'pages' => $pages,
             'progress' => $payload,
-            'bookmarks' => $model->slug === self::BOOKMARK_REFERENCE_SLUG
-                ? (array) Fixtures::get('reader')['bookmarks']
-                : [],
+            'bookmarks' => $this->bookmarksFor($buyer, $model),
         ]);
+    }
+
+    /**
+     * The buyer's own bookmarks for this book, shaped for the reader bookmark drawer.
+     *
+     * @return list<array{page: int, chapter: string, time: string}>
+     */
+    private function bookmarksFor(User $buyer, Book $book): array
+    {
+        return array_values(Bookmark::query()
+            ->where('user_id', $buyer->id)
+            ->where('book_id', $book->id)
+            ->orderBy('position')
+            ->get()
+            ->map(fn (Bookmark $bookmark): array => [
+                'page' => (int) $bookmark->position,
+                'chapter' => (string) $bookmark->label,
+                'time' => $this->relativeTime($bookmark->created_at),
+            ])
+            ->all());
+    }
+
+    private function relativeTime(mixed $createdAt): string
+    {
+        if ($createdAt === null) {
+            return '';
+        }
+
+        $local = Carbon::parse($createdAt)->timezone('Asia/Jakarta');
+        $now = Carbon::now('Asia/Jakarta');
+
+        if ($local->isSameDay($now)) {
+            return 'Hari ini, '.$local->format('H:i').' WIB';
+        }
+
+        if ($local->isSameDay($now->copy()->subDay())) {
+            return 'Kemarin, '.$local->format('H:i').' WIB';
+        }
+
+        $local->locale('id');
+
+        return $local->translatedFormat('d M Y').', '.$local->format('H:i').' WIB';
     }
 }

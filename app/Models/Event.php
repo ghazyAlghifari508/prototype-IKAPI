@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ContentStatus;
+use Carbon\CarbonImmutable;
 use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,6 +12,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * @property ContentStatus $status
+ * @property CarbonImmutable $starts_at
+ * @property CarbonImmutable|null $ends_at
+ * @property CarbonImmutable|null $published_at
+ * @property array<string, mixed>|null $details
+ * @property int|null $fee
+ * @property string|null $slug
+ * @property string|null $title
+ * @property string|null $location
+ * @property string|null $cover_path
+ * @property string|null $description
+ * @property string|null $body
+ * @property User|null $creator
  */
 class Event extends Model
 {
@@ -18,7 +31,7 @@ class Event extends Model
     use HasFactory;
 
     protected $fillable = [
-        'title', 'slug', 'description', 'body', 'cover_path', 'starts_at', 'ends_at', 'location', 'fee', 'status', 'created_by_user_id', 'published_at',
+        'title', 'slug', 'description', 'body', 'details', 'cover_path', 'starts_at', 'ends_at', 'location', 'fee', 'status', 'created_by_user_id', 'published_at',
     ];
 
     protected function casts(): array
@@ -26,6 +39,7 @@ class Event extends Model
         return [
             'status' => ContentStatus::class,
             'fee' => 'integer',
+            'details' => 'array',
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
             'published_at' => 'datetime',

@@ -1,8 +1,8 @@
 <?php
 
+use App\Models\Event;
 use App\Models\NewsArticle;
 use App\Models\User;
-use App\Support\Fixtures;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -118,10 +118,60 @@ it('uses the author name when present and falls back to Redaksi otherwise', func
         ->and($articles['tanpa-penulis']['author'])->toBe('Redaksi IKAPI Jawa Barat');
 });
 
-it('keeps the events fixture untouched while articles come from the database', function () {
-    $agenda = $this->get('/agenda')->assertOk()->viewData('agenda');
+it('injects published events from the database shaped for the listing, excluding drafts', function () {
+    Event::factory()->create([
+        'slug' => 'agenda-uji',
+        'title' => 'Agenda Uji',
+        'starts_at' => '2026-11-18 10:00:00',
+        'ends_at' => '2026-11-20 12:30:00',
+        'location' => 'Graha IKAPI, Bandung',
+        'fee' => 25000,
+        'details' => ['category' => 'Lokakarya', 'organizer' => 'Panitia Uji'],
+    ]);
+    Event::factory()->draft()->create(['slug' => 'agenda-draf']);
 
-    expect(array_values($agenda['events']))->toBe(array_values(Fixtures::get('agenda')['events']));
+    $events = $this->get('/agenda')->assertOk()->viewData('agenda')['events'];
+
+    expect(array_column($events, 'id'))->toBe(['agenda-uji'])
+        ->and($events[0]['dates'])->toBe(['2026-11-18', '2026-11-19', '2026-11-20'])
+        ->and($events[0]['displayDate'])->toBe('18 November 2026')
+        ->and($events[0]['badge'])->toBe('18 NOV')
+        ->and($events[0]['category'])->toBe('Lokakarya')
+        ->and($events[0]['organizer'])->toBe('Panitia Uji');
+});
+
+it('shows a published event detail by slug and 404s unknown or draft slugs', function () {
+    Event::factory()->create([
+        'slug' => 'agenda-detail-uji',
+        'title' => 'Agenda Detail Uji',
+        'starts_at' => '2026-11-22 13:30:00',
+        'ends_at' => '2026-11-22 16:00:00',
+        'location' => 'Aula Uji, Bandung',
+        'fee' => 25000,
+        'body' => "Paragraf satu.\n\nParagraf dua.",
+        'details' => [
+            'category' => 'Diskusi Publik',
+            'format' => 'Tatap muka',
+            'organizer' => 'Panitia Uji',
+            'rundown' => [['13:30', 'Pembukaan']],
+            'speakers' => [['Narasumber Uji', 'Pembicara']],
+            'notes' => ['Bawa catatan.'],
+        ],
+    ]);
+    Event::factory()->draft()->create(['slug' => 'agenda-detail-draf']);
+
+    $response = $this->get('/agenda/agenda-detail-uji')->assertOk();
+    $event = $response->viewData('events')['agenda-detail-uji'];
+
+    expect($event['title'])->toBe('Agenda Detail Uji')
+        ->and($event['dateText'])->toBe('Minggu, 22 November 2026')
+        ->and($event['fee'])->toBe('Rp 25.000')
+        ->and($event['description'])->toBe(['Paragraf satu.', 'Paragraf dua.'])
+        ->and($event['rundown'])->toBe([['13:30', 'Pembukaan']])
+        ->and($event['dateIcs'])->toBe(['20261122T133000', '20261122T160000']);
+
+    $this->get('/agenda/tidak-ada')->assertNotFound();
+    $this->get('/agenda/agenda-detail-draf')->assertNotFound();
 });
 
 it('renders the newest article card instead of the hardcoded prototype cards', function () {

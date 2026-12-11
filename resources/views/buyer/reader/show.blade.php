@@ -406,6 +406,7 @@
         'endpoints' => [
             'progress' => route('reader.progress', ['book' => $book['slug']]),
             'update' => route('reader.progress.update', ['book' => $book['slug']]),
+            'bookmarks' => route('reader.bookmarks.store', ['book' => $book['slug']]),
             'library' => route('library'),
         ],
     ];

@@ -8,7 +8,7 @@
     shelf  user/beranda_desktop.html shelves: cover, title, author, price + round cart button (no card chrome).
 
   Props
-    book    array with the fixture keys id, title, author, category, publisher, price, cover (resources/data/ikapi/books.json)
+    book    array with the database row keys id, title, author, category, publisher, price, cover (CatalogQuery::bookRow())
     variant 'grid' | 'shelf'
     href    detail link (named route; defaults to '#' when the detail route is not registered yet)
   The cart button keeps the prototype attributes (data-book-id/-title/-price) so P05 can hook behaviour without

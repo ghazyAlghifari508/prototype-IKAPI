@@ -25,7 +25,7 @@
       <p class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-muted">
         <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[17px]">palette</span> token terukur dari prototype</span>
         <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[17px]">image</span> {{ count($assetSample) }} aset contoh dari public/assets/ikapi</span>
-        <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[17px]">database</span> fixture dibaca dari resources/data/ikapi</span>
+        <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[17px]">database</span> buku dibaca dari tabel books (MySQL)</span>
       </p>
     </header>
 
@@ -112,8 +112,8 @@
 
     <section class="grid gap-6 lg:grid-cols-2">
       <div class="rounded-2xl border border-border-subtle bg-surface p-5">
-        <h2 class="text-[18px] font-bold text-ink-body">Fixture buku ({{ count($books) }} item)</h2>
-        <p class="mt-1 text-[13px] text-ink-muted">Dibaca dari <code class="font-mono">resources/data/ikapi/books.json</code> - hasil ekstraksi prototype, bukan data baru.</p>
+        <h2 class="text-[18px] font-bold text-ink-body">Buku dari database ({{ count($books) }} item)</h2>
+        <p class="mt-1 text-[13px] text-ink-muted">Dibaca dari tabel <code>books</code> melalui <code>CatalogQuery::bookRow()</code> — data katalog yang sama dengan halaman publik.</p>
         <div class="mt-4 grid gap-4 sm:grid-cols-2">
           @foreach (array_slice($books, 0, 2) as $book)
             <article class="overflow-hidden rounded-2xl border border-border-subtle">

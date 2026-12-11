@@ -9,7 +9,6 @@ onReady(function () {
 
     // Non-authoritative preferences may stay in localStorage; the reading position may not.
         const SETTINGS_KEY = 'ikapi_reader_settings';
-        const BOOKMARKS_KEY = 'ikapi_reader_bookmarks';
 
         const runtime = window.IKAPI_P6_DATA || {};
         const bookPagesData = runtime.bookPagesData || [];
@@ -27,7 +26,7 @@ onReady(function () {
         let currentFontSize = '18px';
         let currentLineHeight = '1.8';
 
-        const bookmarksData = window.IKAPI_P6_DATA.bookmarksData;;
+        let bookmarksData = Array.isArray(runtime.bookmarksData) ? [...runtime.bookmarksData] : [];
 
         let toastTimer = null;
         function showToast(message, icon = 'info') {
@@ -301,7 +300,11 @@ onReady(function () {
           } catch (e) {}
         }
 
-        // BOOKMARKS ENGINE
+        // BOOKMARKS ENGINE (server-backed: rows in `bookmarks`, readBook gate on every call)
+        function escapeBookmarkText(value) {
+          return String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[ch]));
+        }
+
         function renderBookmarksList() {
           const container = document.getElementById('bookmarks-list-container');
           const countHeader = document.getElementById('bm-count-heading');
@@ -322,8 +325,8 @@ onReady(function () {
             <div class="p-3.5 rounded-2xl border theme-border hover:border-primary transition-all flex justify-between items-start gap-2 theme-paper">
               <button type="button" class="text-left flex-1 min-w-0 cursor-pointer" onclick="goToPageNumber(${bm.page})">
                 <span class="text-[12px] font-bold text-primary block">Halaman ${bm.page}</span>
-                <p class="text-[13px] font-bold theme-text truncate mt-0.5">${bm.chapter}</p>
-                <p class="text-[11px] theme-muted mt-1">${bm.time}</p>
+                <p class="text-[13px] font-bold theme-text truncate mt-0.5">${escapeBookmarkText(bm.chapter)}</p>
+                <p class="text-[11px] theme-muted mt-1">${escapeBookmarkText(bm.time)}</p>
               </button>
               <button type="button" aria-label="Hapus Penanda" class="text-gray-400 hover:text-red-500 p-1 transition-colors cursor-pointer" onclick="removeBookmark(${bm.page})">
                 <span class="material-symbols-outlined text-[18px]">delete</span>
@@ -332,7 +335,7 @@ onReady(function () {
           `).join('');
         }
 
-        function addCurrentBookmark() {
+        async function addCurrentBookmark() {
           const curPage = bookPagesData[currentPageIndex].pageNumber;
           const isExist = bookmarksData.some(b => b.page === curPage);
 
@@ -341,34 +344,48 @@ onReady(function () {
             return;
           }
 
-          bookmarksData.push({
-            page: curPage,
-            chapter: `${bookPagesData[currentPageIndex].chapter}: ${bookPagesData[currentPageIndex].chapterTitle}`,
-            time: 'Baru saja'
-          });
+          if (!progressEndpoints.bookmarks) {
+            showToast('Penanda tidak tersedia.', 'info');
+            return;
+          }
 
           try {
-            localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(bookmarksData));
-          } catch (e) {}
+            const response = await requestJson(progressEndpoints.bookmarks, {
+              method: 'POST',
+              body: { position: Number(curPage) },
+            });
 
-          renderBookmarksList();
-          showToast(`Halaman ${curPage} berhasil ditandai!`, 'bookmark_added');
+            if (Array.isArray(response?.data?.bookmarks)) {
+              bookmarksData = response.data.bookmarks;
+            }
+
+            renderBookmarksList();
+            showToast(`Halaman ${curPage} berhasil ditandai!`, 'bookmark_added');
+          } catch (e) {
+            showToast('Gagal menyimpan penanda. Coba lagi.', 'info');
+          }
         }
 
-        function removeBookmark(pageNo) {
-          bookmarksData = bookmarksData.filter(b => b.page !== pageNo);
-          try {
-            localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(bookmarksData));
-          } catch (e) {}
-          renderBookmarksList();
-          showToast('Penanda buku dihapus.', 'delete');
-        }
+        async function removeBookmark(pageNo) {
+          if (!progressEndpoints.bookmarks) {
+            showToast('Penanda tidak tersedia.', 'info');
+            return;
+          }
 
-        function loadSavedBookmarks() {
           try {
-            const raw = localStorage.getItem(BOOKMARKS_KEY);
-            if (raw) bookmarksData = JSON.parse(raw);
-          } catch (e) {}
+            const response = await requestJson(`${progressEndpoints.bookmarks}/${pageNo}`, {
+              method: 'DELETE',
+            });
+
+            bookmarksData = Array.isArray(response?.data?.bookmarks)
+              ? response.data.bookmarks
+              : bookmarksData.filter(b => b.page !== pageNo);
+
+            renderBookmarksList();
+            showToast('Penanda buku dihapus.', 'delete');
+          } catch (e) {
+            showToast('Gagal menghapus penanda. Coba lagi.', 'info');
+          }
         }
 
         // DRAWER & MODAL MANAGEMENT
@@ -441,7 +458,6 @@ onReady(function () {
         // Initializer
         (() => {
           loadSavedSettings();
-          loadSavedBookmarks();
           applyInitialPosition();
           renderCurrentPage();
           renderBookmarksList();

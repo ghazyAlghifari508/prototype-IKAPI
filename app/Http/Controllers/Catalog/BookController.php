@@ -7,7 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Book;
 use App\Models\Review;
 use App\Services\Catalog\BookDetailQuery;
-use App\Support\Fixtures;
+use App\Services\Reader\BookReaderContent;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -32,7 +32,7 @@ class BookController extends Controller
         ]);
     }
 
-    public function preview(string $book, BookDetailQuery $details): View
+    public function preview(string $book, BookDetailQuery $details, BookReaderContent $content): View
     {
         $model = $details->findBySlug($book);
 
@@ -40,8 +40,68 @@ class BookController extends Controller
 
         return view('buyer.books.preview', [
             'book' => $details->payload($model),
-            'preview' => Fixtures::preview(),
+            'preview' => $this->previewPayload($model, $content),
         ]);
+    }
+
+    /**
+     * First preview pages from the book's own reader content, shaped for the preview module.
+     *
+     * @return array{pages: list<array{num: int, chapter: string, title: string, paragraphs: list<string>}>, counter: string}
+     */
+    private function previewPayload(Book $book, BookReaderContent $content): array
+    {
+        $pages = [];
+
+        foreach (array_slice($content->pages($book), 0, 4) as $page) {
+            $pages[] = [
+                'num' => (int) $page['pageNumber'],
+                'chapter' => (string) $page['chapter'],
+                'title' => (string) $page['chapterTitle'],
+                'paragraphs' => $this->previewParagraphs((string) $page['contentHtml']),
+            ];
+        }
+
+        return [
+            'pages' => $pages,
+            'counter' => 'Cuplikan 1 dari '.count($pages),
+        ];
+    }
+
+    /**
+     * Plain-text paragraphs of one reader page: `<p>` blocks when present, otherwise
+     * block-level elements split into lines.
+     *
+     * @return list<string>
+     */
+    private function previewParagraphs(string $html): array
+    {
+        if (preg_match_all('/<p[^>]*>(.*?)<\/p>/s', $html, $matches) > 0) {
+            $paragraphs = [];
+
+            foreach ($matches[1] as $part) {
+                $text = trim(html_entity_decode(strip_tags($part), ENT_QUOTES, 'UTF-8'));
+
+                if ($text !== '') {
+                    $paragraphs[] = $text;
+                }
+            }
+
+            return $paragraphs;
+        }
+
+        $text = html_entity_decode(strip_tags(preg_replace('/<\/(p|li|div|h[1-6])>/i', "\n", $html) ?? $html), ENT_QUOTES, 'UTF-8');
+        $paragraphs = [];
+
+        foreach (preg_split('/\R+/', $text) ?: [] as $line) {
+            $line = trim($line);
+
+            if ($line !== '') {
+                $paragraphs[] = $line;
+            }
+        }
+
+        return $paragraphs;
     }
 
     /**

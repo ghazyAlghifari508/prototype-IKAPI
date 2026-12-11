@@ -8,7 +8,6 @@ use App\Models\Community;
 use App\Models\CommunityReply;
 use App\Models\CommunityTopic;
 use App\Models\User;
-use App\Support\Fixtures;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -415,24 +414,16 @@ class CommunityController extends Controller
 
     /**
      * Curated "Fokus dan Aktivitas" bullets of a community. They are presentation content with no column of
-     * their own, so they are read from the same fixture the community rows were seeded from, keyed by slug.
+     * their own, so they live in `config/community-focus.php`, keyed by slug.
      *
      * @return array<int, string>
      */
     private function focusPoints(string $slug): array
     {
-        foreach (Fixtures::get('community-seed')['communities'] ?? [] as $row) {
-            if (! is_array($row) || ($row['id'] ?? null) !== $slug) {
-                continue;
-            }
+        $points = config('community-focus.'.$slug, []);
 
-            $points = $row['focusPoints'] ?? [];
-
-            return is_array($points)
-                ? array_values(array_filter($points, static fn ($point): bool => is_string($point) && $point !== ''))
-                : [];
-        }
-
-        return [];
+        return is_array($points)
+            ? array_values(array_filter($points, static fn ($point): bool => is_string($point) && $point !== ''))
+            : [];
     }
 }

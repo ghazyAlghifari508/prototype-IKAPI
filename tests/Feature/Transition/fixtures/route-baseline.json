@@ -221,6 +221,26 @@
         ]
     },
     {
+        "method": "POST",
+        "uri": "akun/perpustakaan/{book}/penanda",
+        "name": "reader.bookmarks.store",
+        "middleware": [
+            "web",
+            "auth",
+            "active"
+        ]
+    },
+    {
+        "method": "DELETE",
+        "uri": "akun/perpustakaan/{book}/penanda/{position}",
+        "name": "reader.bookmarks.destroy",
+        "middleware": [
+            "web",
+            "auth",
+            "active"
+        ]
+    },
+    {
         "method": "GET|HEAD",
         "uri": "akun/pesanan",
         "name": "orders",

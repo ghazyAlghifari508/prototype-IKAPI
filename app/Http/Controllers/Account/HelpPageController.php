@@ -3,19 +3,19 @@
 namespace App\Http\Controllers\Account;
 
 use App\Http\Controllers\Controller;
-use App\Support\Fixtures;
 use Illuminate\Contracts\View\View;
 
 /**
- * Help centre and chatbot pages. FAQ content stays fixture-backed until its owner lands a
- * persistence contract; B9 does not invent one.
+ * Help centre and chatbot pages. FAQ copy lives in `config/faq.php`.
  */
 class HelpPageController extends Controller
 {
     public function show(): View
     {
+        $faqs = config('faq.faqs', []);
+
         return view('buyer.account.help', [
-            'faqs' => Fixtures::get('faq')['faqs'],
+            'faqs' => is_array($faqs) ? $faqs : [],
         ]);
     }
 
